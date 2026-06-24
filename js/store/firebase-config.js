@@ -18,7 +18,8 @@ const firebaseConfig = {
 };
 
 // reCAPTCHA v3 site key · App Check. "PREENCHER..." desativa.
-const RECAPTCHA_V3_SITE_KEY = "PREENCHER_DESATIVADO_NO_TESTE";
+// No ar24-teste o App Check está OFF (handoff) · deixar desativado.
+const RECAPTCHA_V3_SITE_KEY = "PREENCHER_SE_USARES_APPCHECK_NO_TESTE";
 
 // ─── Bootstrap · exporta promise para garantir ordem ─────────────────
 async function bootstrapFirebase() {
@@ -80,11 +81,17 @@ async function bootstrapFirebase() {
       signInWithRedirect: authMod.signInWithRedirect,
       getRedirectResult: authMod.getRedirectResult,
       signOut: authMod.signOut,
-      onAuthStateChanged: authMod.onAuthStateChanged
+      onAuthStateChanged: authMod.onAuthStateChanged,
+      // ── Bloco 1 · login do condómino por email/password ──
+      signInWithEmailAndPassword: authMod.signInWithEmailAndPassword,
+      updatePassword: authMod.updatePassword,
+      sendPasswordResetEmail: authMod.sendPasswordResetEmail,
+      reauthenticateWithCredential: authMod.reauthenticateWithCredential,
+      EmailAuthProvider: authMod.EmailAuthProvider
     }
   };
 
-  console.log('%c[Firebase] AMBIENTE DE TESTE · projeto:', 'color:#fff;background:#c0392b;padding:2px 6px;border-radius:4px', firebaseConfig.projectId);
+  console.log('[Firebase] Inicializado · projeto:', firebaseConfig.projectId);
   return window.__firebase;
 }
 
