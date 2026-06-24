@@ -323,6 +323,7 @@ export async function changeOwnPassword(currentPassword, newPassword) {
 // ─── logout ───────────────────────────────────────────────
 
 export async function logout() {
+  const eraCondomino = currentSession?.role === 'condomino';
   // Se foi sessão Firebase Admin, fazer signOut do Firebase
   if (currentSession?.role === 'admin' && currentSession?.firebaseUid) {
     try {
@@ -333,6 +334,14 @@ export async function logout() {
   currentSession = null;
   sessionStorage.removeItem(SESSION_KEY);
   notifyListeners();
+
+  // Bloco 3 · o store subscreveu de forma diferente consoante o utilizador
+  // (condómino = filtrado). Para não deixar cache "preso" do utilizador anterior,
+  // recarregamos a página no logout · o próximo login arranca do zero, limpo.
+  try {
+    window.location.hash = 'login';
+    window.location.reload();
+  } catch (e) { /* ambiente sem window · ignora */ }
 }
 
 // ─── sessão atual ─────────────────────────────────────────
