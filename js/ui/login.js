@@ -160,7 +160,11 @@ export async function render(container) {
         // Fallback · via antiga (sem Firebase configurado · ex.: modo local)
         await auth.loginCondomino(email, password);
       }
-      router.navigate('condomino/home');
+      // Bloco 3 · reload para o store re-subscrever JÁ filtrado pelo tenantId.
+      // (No 2.º arranque a sessão existe, e o firestore-store lê só o que é do condómino.)
+      // O destino fica no hash · routeByAuthState/hash leva à home após o reload.
+      window.location.hash = 'condomino/home';
+      window.location.reload();
     } catch (e) {
       showError(e.message);
       btn.disabled = false;
