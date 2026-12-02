@@ -16,16 +16,9 @@ import * as store from '../store/local-store.js';
  * @returns {Promise<{numero: number, formatado: string}>}
  */
 export async function nextReceiptNumber(year) {
-  const meta = await store.getDoc('meta', 'config');
-  if (!meta) throw new Error('Meta config não encontrada.');
-
-  if (!meta.nextNumberByYear) meta.nextNumberByYear = {};
-  const current = meta.nextNumberByYear[year] || 1;
-  const next = current + 1;
-
-  meta.nextNumberByYear[year] = next;
-  await store.setDoc('meta', meta);
-
+  // v2.15 · transação atómica: só incrementa meta.config.nextNumberByYear[year].
+  // Ano novo sem contador → começa em 1 (ex.: 001/ADM2027).
+  const current = await store.incrementarContador('meta', 'config', ['nextNumberByYear', String(year)], 1);
   return {
     numero: current,
     formatado: `${String(current).padStart(3, '0')}/ADM${year}`

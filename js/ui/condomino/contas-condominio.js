@@ -8,6 +8,7 @@
  *  - Agregado de atrasos (X em Y, sem nomes)
  */
 
+import * as exercicio from '../../modules/exercicio.js';
 import * as router from '../router.js';
 import * as analise from '../../modules/analise.js';
 import * as orcamento from '../../modules/orcamento.js';
@@ -20,6 +21,7 @@ let containerRef = null;
 
 export async function render(container) {
   containerRef = container;
+  const anoOpts = await exercicio.opcoesAnoHTML(state.ano, { desde: 2025 });  // v2.15 · anos dinâmicos
   container.innerHTML = `
     <div class="app">
       <header class="header">
@@ -44,9 +46,7 @@ export async function render(container) {
             </div>
             <div style="margin-left:auto">
               <select id="f-ano" class="ano-select">
-                <option value="2025" ${state.ano === '2025' ? 'selected' : ''}>2025</option>
-                <option value="2026" ${state.ano === '2026' ? 'selected' : ''}>2026</option>
-                <option value="2027" ${state.ano === '2027' ? 'selected' : ''}>2027</option>
+                ${anoOpts}
               </select>
             </div>
           </div>

@@ -3,6 +3,7 @@
  * Lista filtrável de despesas + modal de detalhe (cancelar).
  */
 
+import * as exercicio from '../../modules/exercicio.js';
 import * as despesas from '../../modules/despesas.js';
 import * as rubricas from '../../modules/rubricas.js';
 import * as router from '../router.js';
@@ -72,9 +73,7 @@ async function renderFilters() {
     return `<option value="${r.id}" ${state.rubricaId === r.id ? 'selected' : ''}>${r.nome}${terminada}</option>`;
   }).join('');
 
-  const yearOpts = ['2024', '2025', '2026'].map(y =>
-    `<option value="${y}" ${state.ano === y ? 'selected' : ''}>${y}</option>`
-  ).join('');
+  const yearOpts = await exercicio.opcoesAnoHTML(state.ano);  // v2.15
 
   containerRef.querySelector('#filters').innerHTML = `
     <div class="filter-group">
@@ -112,6 +111,10 @@ async function renderList() {
 
   // Totais por rúbrica
   const agg = await despesas.totalPorRubrica(state.ano);
+  // Mostrar também as rúbricas ATIVAS (mesmo com 0€); as que têm pagamentos
+  // no ano já vêm de totalPorRubrica (mesmo que entretanto inativadas).
+  const ativasList = await rubricas.listar({ ativasApenas: true });
+  ativasList.forEach(r => { if (!agg[r.id]) agg[r.id] = { nome: r.nome, total: 0 }; });
   const totalAno = Object.values(agg).reduce((s, r) => s + r.total, 0);
 
   let aggHtml = '';

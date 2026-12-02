@@ -56,6 +56,26 @@ export const importarSnapshot = (...a) =>
   activeStore.importarSnapshot ? activeStore.importarSnapshot(...a) : activeStore.importAll(...a);
 export const clearAll = (...a) => activeStore.clearAll(...a);
 
+/**
+ * v2.15 · contador atómico (Firestore: transação). Em localStorage não há
+ * concorrência, por isso basta ler-somar-gravar.
+ * @returns valor antes do incremento
+ */
+export async function incrementarContador(col, id, caminho, inicial = 1) {
+  if (typeof activeStore.incrementarContador === 'function') {
+    return activeStore.incrementarContador(col, id, caminho, inicial);
+  }
+  const d = await activeStore.getDoc(col, id);
+  if (!d) throw new Error(`Documento ${col}/${id} não existe.`);
+  let o = d;
+  for (const k of caminho.slice(0, -1)) { if (!o[k] || typeof o[k] !== 'object') o[k] = {}; o = o[k]; }
+  const ult = caminho[caminho.length - 1];
+  const cur = (typeof o[ult] === 'number' && o[ult] > 0) ? o[ult] : inicial;
+  o[ult] = cur + 1;
+  await activeStore.setDoc(col, d);
+  return cur;
+}
+
 // verifyDocOnServer · só existe em Firestore (no localStorage retorna true sempre,
 // porque a "verificação no servidor" não se aplica)
 export const verifyDocOnServer = async (col, id) => {

@@ -52,7 +52,8 @@ export async function render(container) {
     </div>
   `;
 
-  container.querySelector('#back-home').addEventListener('click', () => router.navigate('home'));
+  container.querySelector('#back-home').addEventListener('click', () => router.navigate('admin/home'));
+  container.querySelector('#hamburger').addEventListener('click', () => router.navigate('admin/home'));
 
   await renderAll();
 }
@@ -166,7 +167,7 @@ async function renderAll() {
                 <span class="ea-total-val neg">${formatMoney(p.totalPendente)}</span>
               </div>
             </div>
-            <div class="ea-card-detail">${p.nPrestacoes} prestação(ões) por liquidar</div>
+            <div class="ea-card-detail">${p.nPrestacoes} prestação(ões) por liquidar${p.jaPago > 0 ? ` · já pago ${formatMoney(p.jaPago)}` : ''}</div>
           </div>
         `).join('')}
       </div>

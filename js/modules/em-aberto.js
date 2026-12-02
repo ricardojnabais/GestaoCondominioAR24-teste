@@ -10,45 +10,61 @@ import * as store from '../store/local-store.js';
 import * as quotasLedger from './quotas-ledger.js';
 
 /**
- * Dívidas arrastadas explícitas registadas no meta.
+ * Dívidas arrastadas de anos anteriores.
+ *  1. Explícitas, registadas em meta.config.dividasAnoAnterior[ano] (dívidas antigas importadas).
+ *  2. v2.15 · CALCULADAS a partir do ledger de cada ano anterior >= 2026
+ *     (quota esperada − pago). Calculadas, não guardadas: quando alguém paga
+ *     em 2027 um mês de 2026, o ledger 2026 é atualizado e a dívida desce sozinha.
  */
 export async function dividasArrastadas(anoCorrente = new Date().getFullYear()) {
   const config = await store.getDoc('meta', 'config');
   const dividas = config?.dividasAnoAnterior?.[String(anoCorrente)];
-  if (!dividas) return [];
-  return Object.values(dividas).map(d => ({
+  const out = dividas ? Object.values(dividas).map(d => ({
     tenantId: d.tenantId,
     tenantName: d.tenantName,
     fraction: d.fraction,
     valor_centimos: d.valor_centimos,
     origem: d.origem || `Dívida ano anterior`,
     detalhe: d.detalhe || '',
-  }));
+  })) : [];
+
+  const tenants = await store.listDocs('tenants');
+  const hoje = new Date();
+  for (let y = quotasLedger.ANO_LEDGER_MIN; y < Number(anoCorrente); y++) {
+    const atrasos = await atrasoDoAno(String(y), tenants, hoje);
+    for (const a of atrasos) {
+      out.push({
+        tenantId: a.tenantId,
+        tenantName: a.tenantName,
+        fraction: a.fraction,
+        valor_centimos: a.totalEmFalta,
+        origem: `Quotas ${y} em falta`,
+        detalhe: a.mesesFalta.map(m => MES_ABREV[m - 1]).join(', ') + ` ${y}`,
+        calculada: true,
+        ano: String(y),
+        mesesFaltaRef: a.mesesFaltaRef,
+      });
+    }
+  }
+  return out;
 }
 
-/**
- * Quotas em atraso do ano corrente · só meses já passados (incluindo o atual).
- * Usa r.mesReferencia para calcular cobertura.
- */
-export async function quotasAtrasoAnoCorrente(ano = new Date().getFullYear()) {
-  const anoStr = String(ano);
-  const tenants = await store.listDocs('tenants');
+const MES_ABREV = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
 
-  // Construir matriz cobertura: tenantId → 'YYYY-MM' → valor_cent pago
+/** Matriz de cobertura (tenantId → 'YYYY-MM' → cêntimos pagos) de um ano. */
+async function coberturaDoAno(anoStr) {
   const cobertura = {};
-
-  // v1.0.35 · 2026 vem SEMPRE do ledger explícito (nunca dos recibos → sem duplicação).
-  if (anoStr === quotasLedger.ANO) {
-    const ledger2026 = await quotasLedger.getLedger();
-    if (ledger2026?.pagamentos) {
-      for (const [tid, meses] of Object.entries(ledger2026.pagamentos)) {
+  // v1.0.35/v2.15 · anos com ledger (>= 2026) vêm SEMPRE do ledger desse ano.
+  if (quotasLedger.anoTemLedger(anoStr)) {
+    const ledger = await quotasLedger.getLedger(anoStr);
+    if (ledger?.pagamentos) {
+      for (const [tid, meses] of Object.entries(ledger.pagamentos)) {
         cobertura[tid] = { ...meses };
       }
     }
   } else {
     const receipts = await store.listDocs('receipts');
     receipts.forEach(r => {
-      // Recibos marcados como "histórico/auditoria-only" não contam para quotas
       if (r.excluirDeContagem) return;
       if (r.cancelado || r.tipo !== 'quota') return;
       if (!Array.isArray(r.mesReferencia) || r.mesReferencia.length === 0) return;
@@ -59,9 +75,13 @@ export async function quotasAtrasoAnoCorrente(ano = new Date().getFullYear()) {
       });
     });
   }
+  return cobertura;
+}
 
-  const hoje = new Date();
-
+/** Quotas em atraso de UM ano (meses já vencidos, regra do dia 8). */
+async function atrasoDoAno(anoStr, tenants, hoje) {
+  const ano = Number(anoStr);
+  const cobertura = await coberturaDoAno(anoStr);
   const resultado = [];
   for (const t of tenants) {
     if (t.inativoEm) continue;
@@ -70,34 +90,73 @@ export async function quotasAtrasoAnoCorrente(ano = new Date().getFullYear()) {
 
     let totalEmFalta = 0;
     const mesesFalta = [];
+    const mesesFaltaRef = [];
     for (let m = 1; m <= 12; m++) {
       const mref = `${anoStr}-${String(m).padStart(2, '0')}`;
       const pago = cobertura[t.id]?.[mref] || 0;
-      // v1.0.40 · só é "em atraso" depois do dia 8; o período 1-8 do mês corrente
-      // está "a pagamento" e NÃO entra nas dívidas.
+      // v1.0.40 · só é "em atraso" depois do dia 8.
       const estado = quotasLedger.estadoQuotaMes({
         pago_centimos: pago, quota_centimos: quotaMensal, ano, mes: m, hoje,
       });
       if (estado === 'atraso' && pago < quotaMensal - 100) { // tolerância 1€
         totalEmFalta += quotaMensal - pago;
         mesesFalta.push(m);
+        mesesFaltaRef.push(mref);
       }
     }
-
     if (totalEmFalta > 0) {
       resultado.push({
-        tenantId: t.id,
-        tenantName: t.name,
-        fraction: t.fraction,
-        totalEmFalta,
-        mesesFalta,
-        quotaMensal,
+        tenantId: t.id, tenantName: t.name, fraction: t.fraction,
+        totalEmFalta, mesesFalta, mesesFaltaRef, quotaMensal,
       });
     }
   }
-
   resultado.sort((a, b) => b.totalEmFalta - a.totalEmFalta);
   return resultado;
+}
+
+/**
+ * Quotas em atraso do ano corrente · só meses já passados (incluindo o atual após dia 8).
+ */
+export async function quotasAtrasoAnoCorrente(ano = new Date().getFullYear()) {
+  const tenants = await store.listDocs('tenants');
+  return atrasoDoAno(String(ano), tenants, new Date());
+}
+
+/**
+ * v2.15 · Quotas em atraso de TODOS os anos com ledger até ao ano corrente,
+ * somadas por condómino. Usar sempre que a pergunta é "este condómino deve
+ * alguma coisa?" (Declaração de Não Dívida, Avisos de Atraso).
+ * Inclui também as dívidas antigas explícitas (meta.config.dividasAnoAnterior).
+ *
+ * @returns [{ tenantId, tenantName, fraction, totalEmFalta, mesesFalta (ano corrente),
+ *             mesesFaltaRef (todos, 'YYYY-MM'), porAno: { '2026': cent, ... } }]
+ */
+export async function quotasAtrasoTotal(anoCorrente = new Date().getFullYear()) {
+  const atual = await quotasAtrasoAnoCorrente(anoCorrente);
+  const anteriores = await dividasArrastadas(anoCorrente);
+  const porTenant = new Map();
+  for (const a of atual) {
+    porTenant.set(a.tenantId, {
+      ...a, mesesFaltaRef: [...(a.mesesFaltaRef || [])],
+      porAno: { [String(anoCorrente)]: a.totalEmFalta },
+    });
+  }
+  for (const d of anteriores) {
+    const k = d.tenantId;
+    if (!porTenant.has(k)) {
+      porTenant.set(k, {
+        tenantId: k, tenantName: d.tenantName, fraction: d.fraction,
+        totalEmFalta: 0, mesesFalta: [], mesesFaltaRef: [], porAno: {},
+      });
+    }
+    const e = porTenant.get(k);
+    e.totalEmFalta += d.valor_centimos || 0;
+    if (d.mesesFaltaRef) e.mesesFaltaRef.unshift(...d.mesesFaltaRef);
+    const chave = d.ano || 'anterior';
+    e.porAno[chave] = (e.porAno[chave] || 0) + (d.valor_centimos || 0);
+  }
+  return [...porTenant.values()].sort((a, b) => b.totalEmFalta - a.totalEmFalta);
 }
 
 /**
@@ -119,10 +178,12 @@ export async function prestacoesAtraso() {
     // Agrupar por tenant
     const porTenant = {};
     prestPlano.forEach(p => {
-      if (!porTenant[p.tenantId]) porTenant[p.tenantId] = { pendentes: [], totalPendente: 0 };
-      if (p.estado !== 'paga' && (p.valor_centimos || 0) > 0) {
+      if (!porTenant[p.tenantId]) porTenant[p.tenantId] = { pendentes: [], totalPendente: 0, jaPago: 0 };
+      const falta = (p.valor_centimos || 0) - (p.valorPago_centimos || 0);
+      if (p.estado !== 'paga' && falta > 0) {
         porTenant[p.tenantId].pendentes.push(p);
-        porTenant[p.tenantId].totalPendente += p.valor_centimos;
+        porTenant[p.tenantId].totalPendente += falta;
+        porTenant[p.tenantId].jaPago += (p.valorPago_centimos || 0);
       }
     });
 
@@ -136,6 +197,7 @@ export async function prestacoesAtraso() {
         tenantName: t?.name || '?',
         fraction: t?.fraction || '',
         totalPendente: info.totalPendente,
+        jaPago: info.jaPago,
         nPrestacoes: info.pendentes.length,
       });
     }

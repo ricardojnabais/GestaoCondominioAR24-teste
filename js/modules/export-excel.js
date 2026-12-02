@@ -493,7 +493,7 @@ async function addFolhaBanco(wb, ano) {
   const outros = (await store.queryDocs('outrosRecebimentos', { ano }))
     .map(o => ({ data: o.data, descricao: o.descricao, valor: o.valor_centimos, tipo: o.cancelado ? 'CANCELADO · Outro' : 'Outro Recebimento', origem: o.origem || '' }));
   const desps = (await store.queryDocs('pagamentosDespesa', { ano }))
-    .map(d => ({ data: d.data, descricao: d.descricao, valor: -Math.abs(d.valor_centimos), tipo: d.cancelada ? 'CANCELADO · Despesa' : (d.estornoDe ? 'Estorno Despesa' : 'Despesa'), origem: d.fornecedor || '' }));
+    .map(d => ({ data: d.data, descricao: d.descricao, valor: d.estornoDe ? Math.abs(d.valor_centimos) : -Math.abs(d.valor_centimos), tipo: d.cancelada ? 'ANULADO · Despesa' : (d.estornoDe ? 'Estorno Despesa (reposição)' : 'Despesa'), origem: d.fornecedor || '' }));
 
   const all = [...recs, ...outros, ...desps].sort((a, b) => (a.data || '').localeCompare(b.data || ''));
 
@@ -512,7 +512,7 @@ async function addFolhaBanco(wb, ano) {
   const firstMovRow = r;
   let acumulado = saldoInicial;
   for (const m of all) {
-    if (!m.tipo.startsWith('CANCELADO')) acumulado += m.valor;
+    acumulado += m.valor; // v2.13 · anulado + estorno somam 0 (como no extrato)
     sheet.getCell(r, 1).value = m.data || '';
     sheet.getCell(r, 2).value = m.tipo;
     sheet.getCell(r, 3).value = m.descricao || '';

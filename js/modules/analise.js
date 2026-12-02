@@ -105,16 +105,16 @@ export async function movimentosMensais(ano) {
     // Receitas: recibos do mês (data do recibo, não mesReferencia)
     // Recibos marcados "histórico/auditoria-only" são ignorados nesta análise
     const recs = (await store.queryDocs('receipts', { ano }))
-      .filter(r => !r.cancelado && !r.excluirDeContagem && r.data && r.data.startsWith(m));
+      .filter(r => !r.cancelado && !r.estornoDe && r.tipo !== 'estorno' && !r.excluirDeContagem && r.data && r.data.startsWith(m));
     const receitasMes = recs.reduce((s, r) => s + (r.valor_centimos || 0), 0);
 
     const outros = (await store.queryDocs('outrosRecebimentos', { ano }))
-      .filter(o => !o.cancelado && o.data && o.data.startsWith(m));
+      .filter(o => !o.cancelado && !o.estornoDe && o.data && o.data.startsWith(m));
     const outrosMes = outros.reduce((s, o) => s + (o.valor_centimos || 0), 0);
 
     // Despesas: pagamentos do mês
     const desp = (await store.queryDocs('pagamentosDespesa', { ano }))
-      .filter(d => !d.cancelada && d.data && d.data.startsWith(m));
+      .filter(d => !d.cancelada && !d.cancelado && !d.estornoDe && d.data && d.data.startsWith(m));
     const despesasMes = desp.reduce((s, d) => s + (d.valor_centimos || 0), 0);
 
     const totalReceitas = receitasMes + outrosMes;
@@ -198,6 +198,35 @@ export async function topAtrasos(ano, limit = 5) {
 
   lista.sort((a, b) => b.emFalta_centimos - a.emFalta_centimos);
   return lista.slice(0, limit);
+}
+
+/**
+ * KPIs do MÊS CORRENTE (para o dashboard):
+ *  - despesasMes_centimos: total de despesas com data no mês atual.
+ *  - quotasRecebidasMTD_centimos: total de recibos do tipo 'quota' com data
+ *    entre o dia 1 do mês e hoje (month-to-date).
+ * Ambos usam o campo `data` (ISO YYYY-MM-DD) e comparam o prefixo do mês.
+ */
+export async function kpisMes() {
+  const mesAtual = currentMonthRef();  // 'YYYY-MM'
+
+  // Despesas pagas no mês corrente (todas as rubricas)
+  const todasDespesas = await despesas.listar({});
+  const despesasMes = todasDespesas
+    .filter(d => (d.data || '').startsWith(mesAtual))
+    .reduce((s, d) => s + (d.valor_centimos || 0), 0);
+
+  // Quotas recebidas MTD (recibos tipo 'quota', não cancelados, data neste mês)
+  const todosRecibos = await receipts.listar({});
+  const quotasMTD = todosRecibos
+    .filter(r => r.tipo === 'quota' && !r.cancelado && (r.data || '').startsWith(mesAtual))
+    .reduce((s, r) => s + (r.valor_centimos || 0), 0);
+
+  return {
+    mes: mesAtual,
+    despesasMes_centimos: despesasMes,
+    quotasRecebidasMTD_centimos: quotasMTD,
+  };
 }
 
 /**

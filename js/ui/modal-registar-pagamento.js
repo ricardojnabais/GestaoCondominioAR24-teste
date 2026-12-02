@@ -164,7 +164,7 @@ function buildHTML(opts) {
 
       <div class="modal-foot">
         <button class="btn ghost" id="rp-cancel">Cancelar</button>
-        <button class="btn primary" id="rp-submit" disabled>Emitir Recibo</button>
+        <button class="btn primary" id="rp-submit">Emitir Recibo</button>
       </div>
     </div>
   `;
@@ -188,7 +188,7 @@ function bindEvents() {
       ? 'Prestações Pendentes · Clica para selecionar'
       : 'Mês(es) Abrangidos · Clica para selecionar';
     modalEl.querySelector('#rp-chips-hint').textContent = isPrest
-      ? 'Cada chip é uma prestação. Podes selecionar várias para pagar de uma vez.'
+      ? 'Toca na prestação para a selecionar (fica azul). Podes selecionar várias.'
       : 'Selecciona vários para pagamentos semestrais ou anuais';
     await refreshChips();
     refreshComputation();
@@ -284,12 +284,15 @@ async function refreshChips() {
     }
     grid.innerHTML = pend.map(p => {
       const isAtraso = p.estado === 'em_atraso';
+      const jaPago = p.valorPago_centimos || 0;
+      const falta = prestacoes.emFalta(p);
+      const parcial = jaPago > 0;
       const [y, m] = p.mesReferencia.split('-');
       const meses = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
       return `
-        <button type="button" class="chip-month chip-prest ${isAtraso ? 'partial' : ''}" data-kind="prest" data-prest-id="${p.id}" data-month="${p.mesReferencia}" data-valor="${p.valor_centimos}" title="${isAtraso ? 'Em atraso · ' : ''}${formatMoney(p.valor_centimos)}">
-          <div>${meses[parseInt(m, 10) - 1]} ${y.slice(2)}</div>
-          <div style="font-size:10.5px;opacity:.8">${formatMoney(p.valor_centimos, false)}</div>
+        <button type="button" class="chip-month chip-prest ${isAtraso || parcial ? 'partial' : ''}" data-kind="prest" data-prest-id="${p.id}" data-month="${p.mesReferencia}" data-valor="${falta}" title="${isAtraso ? 'Em atraso · ' : ''}${parcial ? `Já pago ${formatMoney(jaPago)} de ${formatMoney(p.valor_centimos)} · ` : ''}Em falta ${formatMoney(falta)}">
+          <div>${meses[parseInt(m, 10) - 1]} ${y.slice(2)}${parcial ? ' · parcial' : ''}</div>
+          <div style="font-size:10.5px;opacity:.8">${formatMoney(falta, false)}</div>
         </button>
       `;
     }).join('');
@@ -324,7 +327,7 @@ async function refreshComputation() {
 
   if (!tenantId || selectedChips.length === 0) {
     panel.style.display = 'none';
-    submit.disabled = true;
+    submit.disabled = false;
     usarWrap.style.display = 'none';
     return;
   }
@@ -363,16 +366,18 @@ async function refreshComputation() {
     }
   } else if (tipo === 'prestacao') {
     for (const chip of selectedChips) {
-      const v = parseInt(chip.dataset.valor, 10) || 0;
+      const v = parseInt(chip.dataset.valor, 10) || 0; // em falta
       const m = chip.dataset.month;
       esperado += v;
       const prest = prestacoesAtuais.find(p => p.id === chip.dataset.prestId);
       const numLabel = prest ? `Prestação ${prest.numeroPrestacao}/${prest.totalPrestacoes}` : 'Prestação';
       const isAtraso = prest?.estado === 'em_atraso';
+      const jaPago = prest?.valorPago_centimos || 0;
       rowsHtml.push(`
-        <div class="dp-row ${isAtraso ? 'dp-row-partial' : ''}">
+        <div class="dp-row ${isAtraso || jaPago > 0 ? 'dp-row-partial' : ''}">
           <div class="dp-row-info">
             <div class="dp-month">${formatMonth(m)} <span class="dp-tag" style="background:var(--primary)">${numLabel}</span>${isAtraso ? '<span class="dp-tag">em atraso</span>' : ''}</div>
+            ${jaPago > 0 ? `<div class="dp-detail">Já pago ${formatMoney(jaPago)} de ${formatMoney(prest.valor_centimos)}</div>` : ''}
           </div>
           <strong>${formatMoney(v)}</strong>
         </div>
@@ -436,7 +441,7 @@ async function refreshComputation() {
   }
 
   panel.style.display = 'block';
-  submit.disabled = !(tenantId && selectedChips.length > 0 && valor > 0);
+  submit.disabled = false;
 
   modalEl.dataset.excesso = excesso;
   modalEl.dataset.saldoUsado = saldoUsado;
@@ -453,6 +458,14 @@ async function submit() {
   const saldoUsado = parseInt(modalEl.dataset.saldoUsado || '0', 10);
 
   const chips = getSelectedChips();
+
+  // Validação com mensagem clara (em vez de botão inativo silencioso)
+  if (!tenantId) return alert('Falta escolher o condómino.');
+  if (chips.length === 0) {
+    return alert('Toca na prestação (ou mês) que queres pagar para a selecionar — fica azul quando selecionada. Só depois "Emitir Recibo".');
+  }
+  if (!valor || valor <= 0) return alert('Indica o valor recebido.');
+
   let payload;
 
   if (tipo === 'quota') {

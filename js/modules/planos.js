@@ -210,6 +210,21 @@ export async function cancelar(planoId, motivo, operatorName) {
 }
 
 /**
+ * Concluir um plano (marca como 'concluido'). Não altera prestações.
+ */
+export async function concluir(planoId, operatorName) {
+  const p = await store.getDoc('planos', planoId);
+  if (!p) throw new Error('Plano não encontrado.');
+  if (p.estado === 'cancelado') throw new Error('Um plano cancelado não pode ser concluído.');
+  if (p.estado === 'concluido') throw new Error('O plano já estava concluído.');
+  p.estado = 'concluido';
+  p.concluidoEm = Date.now();
+  p.concluidoPor = operatorName || null;
+  await store.setDoc('planos', p);
+  return { plano: p };
+}
+
+/**
  * Listar planos.
  */
 export async function listar(filtros = {}) {
@@ -239,9 +254,10 @@ export async function progresso(planoId) {
   const canceladas = prestacoes.filter(p => p.estado === 'cancelada').length;
 
   const valorTotalEsperado = prestacoes.reduce((s, p) => s + (p.valor_centimos || 0), 0);
-  const valorPago = prestacoes
-    .filter(p => p.estado === 'paga')
-    .reduce((s, p) => s + (p.valor_centimos || 0), 0);
+  const valorPago = prestacoes.reduce((s, p) => {
+    if (p.estado === 'paga') return s + (p.valor_centimos || 0);
+    return s + (p.valorPago_centimos || 0); // pagamentos parciais de prestações ainda em dívida
+  }, 0);
 
   return {
     total, pagas, pendentes, emAtraso, canceladas,
