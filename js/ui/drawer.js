@@ -91,18 +91,25 @@ async function buildAdminItems() {
     { sep: true, label: 'Operações' },
     { route: 'admin/quotas',         icon: 'ic-quota-in',     label: 'Quotas' },
     { route: 'admin/recibos',        icon: 'ic-receipt',      label: 'Recibos' },
+    { route: 'admin/declaracoes',    icon: 'ic-receipt',      label: 'Declarações' },
     { route: 'admin/banco',          icon: 'ic-bank',         label: 'Situação Bancária' },
     { route: 'admin/despesas',       icon: 'ic-payment-out',  label: 'Despesas' },
     { route: 'admin/planos',         icon: 'ic-quota-in',     label: 'Planos de Pagamento' },
     { route: 'admin/em-aberto',      icon: 'ic-payment-out',  label: 'Em Aberto' },
+    { route: 'admin/avisos',         icon: 'ic-receipt',      label: 'Avisos de Atraso' },
     { sep: true, label: 'Visão e Gestão' },
     { route: 'admin/analise',        icon: 'ic-dashboard',    label: 'Análise' },
     { route: 'admin/despesas-mensal',icon: 'ic-dashboard',    label: 'Mapa Mensal de Despesas' },
     { route: 'admin/orcamento',      icon: 'ic-quota-in',     label: 'Orçamento' },
+    { route: 'admin/reuniao',        icon: 'ic-calendar',     label: 'Preparação da Reunião' },
+    { route: 'admin/fecho',          icon: 'ic-calendar',     label: 'Fecho de Exercício' },   // v2.15
     { route: 'admin/comunicacoes',   icon: 'ic-chat',         label: 'Comunicações' },
+    { route: 'admin/manutencao',     icon: 'ic-calendar',     label: 'Agenda' },
     { sep: true, label: 'Definições' },
     { route: 'admin/condominos',     icon: 'ic-settings',     label: 'Condóminos' },
-    { route: 'admin/utilizadores',   icon: 'ic-settings',     label: 'Acessos ao Portal' },
+    // 'Acessos ao Portal' (admin/utilizadores) APOSENTADO na v2.2 ·
+    // a gestão de contas faz-se agora em "Condóminos" + script gerir-contas.js.
+    // A rota continua registada mas sem entrada no menu (sistema 'users' legado).
     { route: 'admin/rubricas',       icon: 'ic-settings',     label: 'Rúbricas' },
     { route: 'admin/definicoes-dados', icon: 'ic-settings',   label: 'Dados do Condomínio' },
     // { route: 'admin/notificacoes',     icon: 'ic-settings',   label: 'Notificações Push' },  // v2.0

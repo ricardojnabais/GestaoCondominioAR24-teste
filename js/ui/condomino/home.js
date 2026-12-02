@@ -10,6 +10,7 @@ import * as store from '../../store/local-store.js';
 import * as router from '../router.js';
 import * as receipts from '../../modules/receipts.js';
 import * as quotasLedger from '../../modules/quotas-ledger.js';
+import * as emAberto from '../../modules/em-aberto.js';
 import * as comunicacoes from '../../modules/comunicacoes.js';
 import * as push from '../../modules/push.js';
 import { icon } from '../icons.js';
@@ -45,6 +46,13 @@ export async function render(container) {
     if (estado === 'atraso')      totalAtraso += Math.max(0, quotaMensal - pago);
     if (estado === 'a_pagamento') totalAPagamento += Math.max(0, quotaMensal - pago);
   }
+  // v2.15 · quotas em falta de anos anteriores (ex.: dezembro 2026 visto em janeiro 2027)
+  try {
+    const anteriores = await emAberto.dividasArrastadas(Number(ano));
+    totalAtraso += anteriores
+      .filter(d => d.tenantId === tenantId)
+      .reduce((s, d) => s + (d.valor_centimos || 0), 0);
+  } catch (e) { /* silencioso · não bloqueia o início */ }
   let statusLabel, statusCls, statusVal;
   if (saldo > 0) {
     statusLabel = 'Saldo a favor';

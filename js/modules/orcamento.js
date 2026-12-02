@@ -30,6 +30,7 @@
  */
 
 import * as store from '../store/local-store.js';
+import * as exercicio from './exercicio.js';
 import * as rubricas from './rubricas.js';
 import * as despesas from './despesas.js';
 
@@ -162,6 +163,9 @@ export async function aprovar(orcamentoId, operatorName) {
   orc.aprovadoPor = operatorName || null;
   await store.setDoc('orcamentos', orc);
   await aplicarQuotasAosTenants(orc);
+  // v2.15 · se o ano tinha quotas provisórias (copiadas no fecho), passam a aprovadas
+  try { await exercicio.marcarQuotasAprovadas(orc.ano, operatorName); }
+  catch (e) { console.warn('[orcamento] marcarQuotasAprovadas:', e); }
   return orc;
 }
 

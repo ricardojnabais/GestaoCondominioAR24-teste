@@ -8,6 +8,7 @@
  */
 
 import * as store from '../store/local-store.js';
+import * as exercicio from './exercicio.js';
 import { todayISO } from '../utils/format.js';
 
 /**
@@ -25,6 +26,7 @@ export async function registar(data, operatorName) {
 
   const dataRec = data.data || todayISO();
   const ano = dataRec.split('-')[0];
+  await exercicio.assertAberto(dataRec, 'registar recebimentos');  // v2.15
 
   let tenantName = null;
   if (data.tenantId) {
@@ -55,6 +57,7 @@ export async function cancelar(id, motivo, operatorName) {
   const original = await store.getDoc('outrosRecebimentos', id);
   if (!original) throw new Error('Recebimento não encontrado.');
   if (original.cancelado) throw new Error('Recebimento já cancelado.');
+  await exercicio.assertAberto(original.data || original.ano, 'cancelar recebimentos');  // v2.15
 
   original.cancelado = true;
   original.canceladoEm = Date.now();

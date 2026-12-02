@@ -5,23 +5,26 @@
  * Permite consultar histórico, abrir detalhe, e (em breve) emitir PDF.
  */
 
+import * as exercicio from '../../modules/exercicio.js';
 import * as receipts from '../../modules/receipts.js';
 import * as store from '../../store/local-store.js';
 import * as router from '../router.js';
 import * as modalRP from '../modal-registar-pagamento.js';
 import * as modalNR from '../modal-novo-recebimento.js';
 import * as modalDR from '../modal-detalhe-recibo.js';
+import * as exportRecibos from '../../modules/export-recibos-lista.js';
 import { icon } from '../icons.js';
 import { formatMoney, formatDate, formatMonth } from '../../utils/format.js';
 
 let state = {
-  ano: new Date().getFullYear().toString(),
+  ano: 'todos',
   tenantId: '',
   tipo: '',
   incluirCancelados: false
 };
 
 let containerRef = null;
+let ultimaLista = [];  // última lista filtrada (para exportar)
 
 export async function render(container) {
   containerRef = container;
@@ -56,6 +59,10 @@ export async function render(container) {
               ${icon('ic-receipt', 'btn-icon-sm')}
               <span>Recibo de Recebimento</span>
             </button>
+            <button class="btn ghost" id="btn-export-recibos" style="margin-left:8px">
+              ${icon('ic-receipt', 'btn-icon-sm')}
+              <span>Exportar Excel</span>
+            </button>
           </div>
         </div>
 
@@ -78,6 +85,31 @@ export async function render(container) {
   container.querySelector('#btn-new-receb').addEventListener('click', () => {
     modalNR.open({ onSuccess: () => renderList() });
   });
+
+  container.querySelector('#btn-export-recibos').addEventListener('click', async () => {
+    const btn = container.querySelector('#btn-export-recibos');
+    const original = btn.innerHTML;
+    btn.disabled = true;
+    btn.querySelector('span').textContent = 'A exportar…';
+    try {
+      // Nome do condómino selecionado (se houver) para o nome do ficheiro
+      let tenantNome = '';
+      if (state.tenantId) {
+        const t = await store.getDoc('tenants', state.tenantId);
+        tenantNome = t?.name || '';
+      }
+      await exportRecibos.exportarRecibos(ultimaLista, {
+        ano: state.ano,
+        tenantNome,
+        tipo: state.tipo
+      });
+    } catch (e) {
+      alert(e.message || 'Erro ao exportar.');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = original;
+    }
+  });
 }
 
 async function renderFilters() {
@@ -88,9 +120,7 @@ async function renderFilters() {
     `<option value="${t.id}" ${state.tenantId === t.id ? 'selected' : ''}>${t.fraction} · ${t.name}</option>`
   ).join('');
 
-  const yearOpts = ['2024', '2025', '2026'].map(y =>
-    `<option value="${y}" ${state.ano === y ? 'selected' : ''}>${y}</option>`
-  ).join('');
+  const yearOpts = await exercicio.opcoesAnoHTML(state.ano, { todos: true });  // v2.15
 
   const html = `
     <div class="filter-group">
@@ -130,14 +160,23 @@ async function renderFilters() {
 }
 
 async function renderList() {
-  const filters = { ano: state.ano };
+  // Não passamos 'ano' ao módulo (ele compara com === e falha quando 'ano'
+  // está como número nuns recibos e string noutros). Filtramos aqui.
+  const filters = {};
   if (state.tenantId) filters.tenantId = state.tenantId;
   if (state.tipo) filters.tipo = state.tipo;
 
   let list = await receipts.listar(filters);
+
+  // Filtro por ano · "todos" mostra tudo; senão compara como STRING
+  if (state.ano && state.ano !== 'todos') {
+    list = list.filter(r => String(r.ano) === String(state.ano));
+  }
   if (!state.incluirCancelados) {
     list = list.filter(r => !r.cancelado && r.tipo !== 'estorno');
   }
+
+  ultimaLista = list;  // guardar para exportação
 
   const totalEntradas = list.filter(r => r.valor_centimos > 0).reduce((s, r) => s + r.valor_centimos, 0);
   const totalSaidas = list.filter(r => r.valor_centimos < 0).reduce((s, r) => s + r.valor_centimos, 0);

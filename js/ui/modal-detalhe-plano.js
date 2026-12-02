@@ -92,12 +92,17 @@ function buildHTML(plano, prog, porTenant) {
 
   const bodyRows = tenantsOrdered.map(t => {
     const cells = t.prests.map(p => {
-      const cls = `ppt-cell ppt-${p.estado}`;
-      const tooltip = `${ESTADO_LABEL[p.estado]} · ${formatMoney(p.valor_centimos)}`;
-      return `<td class="${cls}" title="${tooltip}">${formatMoney(p.valor_centimos, false)}</td>`;
+      const jaPago = p.valorPago_centimos || 0;
+      const parcial = p.estado !== 'paga' && jaPago > 0;
+      const cls = `ppt-cell ppt-${p.estado}${parcial ? ' ppt-parcial' : ''}`;
+      const tooltip = parcial
+        ? `Parcial · pago ${formatMoney(jaPago)} de ${formatMoney(p.valor_centimos)} · falta ${formatMoney(p.valor_centimos - jaPago)}`
+        : `${ESTADO_LABEL[p.estado]} · ${formatMoney(p.valor_centimos)}`;
+      const valorCelula = parcial ? (p.valor_centimos - jaPago) : p.valor_centimos;
+      return `<td class="${cls}" title="${tooltip}">${formatMoney(valorCelula, false)}</td>`;
     }).join('');
     const totalDevido = t.prests.reduce((s, p) => s + p.valor_centimos, 0);
-    const totalPago = t.prests.filter(p => p.estado === 'paga').reduce((s, p) => s + p.valor_centimos, 0);
+    const totalPago = t.prests.reduce((s, p) => s + (p.estado === 'paga' ? (p.valor_centimos || 0) : (p.valorPago_centimos || 0)), 0);
     return `
       <tr>
         <td class="ppt-tenant">
@@ -178,6 +183,7 @@ function buildHTML(plano, prog, porTenant) {
 
       <div class="modal-foot">
         <button class="btn ghost" id="pd-close-bottom">Fechar</button>
+        ${plano.estado === 'ativo' ? `<button class="btn primary" id="pd-concluir">Concluir Plano</button>` : ''}
         ${plano.estado === 'ativo' ? `<button class="btn danger" id="pd-cancelar">Cancelar Plano</button>` : ''}
       </div>
     </div>
@@ -188,6 +194,31 @@ function bindEvents(plano) {
   modalEl.querySelector('#pd-close').addEventListener('click', close);
   modalEl.querySelector('#pd-close-bottom').addEventListener('click', close);
   modalEl.addEventListener('click', (e) => { if (e.target === modalEl) close(); });
+
+  const concluirBtn = modalEl.querySelector('#pd-concluir');
+  if (concluirBtn) {
+    concluirBtn.addEventListener('click', async () => {
+      const porLiquidar = (prog.pendentes || 0) + (prog.emAtraso || 0);
+      const falta = (prog.valorTotalEsperado_centimos || 0) - (prog.valorPago_centimos || 0);
+      let msg = `Concluir o plano "${plano.nome}"?`;
+      if (porLiquidar > 0) {
+        msg += `\n\n⚠ Ainda há ${porLiquidar} prestação(ões) por liquidar (falta ${formatMoney(falta)}).`
+             + `\nAo concluir, o plano deixa de aparecer em "Em aberto" e essas prestações deixam de ser cobradas.`;
+      } else {
+        msg += `\n\nTodas as prestações estão pagas.`;
+      }
+      msg += `\n\nConfirmar?`;
+      if (!confirm(msg)) return;
+      try {
+        const session = auth.getSession();
+        await planos.concluir(plano.id, session?.operatorName);
+        alert('Plano concluído.');
+        await render();
+      } catch (e) {
+        alert('Erro: ' + e.message);
+      }
+    });
+  }
 
   const cancelBtn = modalEl.querySelector('#pd-cancelar');
   if (cancelBtn) {

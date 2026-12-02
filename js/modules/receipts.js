@@ -13,6 +13,8 @@
 import * as store from '../store/local-store.js';
 import * as numeracao from './numeracao.js';
 import * as quotasLedger from './quotas-ledger.js';
+import * as exercicio from './exercicio.js';
+import * as prestacoes from './prestacoes.js';
 import { todayISO } from '../utils/format.js';
 
 /**
@@ -45,6 +47,7 @@ export async function emitir(data) {
 
   const dataRecibo = data.data || todayISO();
   const ano = dataRecibo.split('-')[0];
+  await exercicio.assertAberto(dataRecibo, 'emitir recibos');  // v2.15
 
   // Atribuir número sequencial
   const { numero, formatado } = await numeracao.nextReceiptNumber(ano);
@@ -100,20 +103,25 @@ export async function emitir(data) {
     }
   }
 
-  // Se for de prestações, marcar cada uma como paga
+  // Se for de prestações, aplicar o valor coberto às prestações (suporta PARCIAL)
   if (data.tipo === 'prestacao' && data.prestacoesIds) {
+    let restante = (doc.valor_centimos || 0)
+      + (doc.saldoUsado_centimos || 0)
+      - (doc.excesso_centimos || 0);
+    const alloc = [];
     for (const prestId of data.prestacoesIds) {
+      if (restante <= 0) break;
       try {
-        const p = await store.getDoc('prestacoes', prestId);
-        if (p && p.estado !== 'paga' && p.estado !== 'cancelada') {
-          p.estado = 'paga';
-          p.reciboId = saved.id;
-          p.pagoEm = Date.now();
-          await store.setDoc('prestacoes', p);
-        }
+        const r = await prestacoes.aplicarPagamento(prestId, restante, saved.id);
+        if (r.aplicado > 0) { alloc.push({ prestId, valor: r.aplicado }); restante -= r.aplicado; }
       } catch (e) {
-        console.warn(`Falhou marcar prestação ${prestId} como paga:`, e);
+        console.warn(`Falhou aplicar pagamento à prestação ${prestId}:`, e);
       }
+    }
+    // Guardar a alocação no recibo, para reverter com precisão no cancelamento
+    if (alloc.length) {
+      saved.prestacoesAlloc = alloc;
+      await store.setDoc('receipts', saved);
     }
   }
 
@@ -172,6 +180,7 @@ export async function cancelar(receiptId, motivo) {
   const original = await store.getDoc('receipts', receiptId);
   if (!original) throw new Error('Recibo não encontrado.');
   if (original.cancelado) throw new Error('Recibo já estornado.');
+  await exercicio.assertAberto(original.data || original.ano, 'cancelar recibos');  // v2.15
 
   // Marcar o original
   original.cancelado = true;
@@ -179,22 +188,45 @@ export async function cancelar(receiptId, motivo) {
   original.motivoCancelamento = motivo || 'Cancelado pelo administrador';
   await store.setDoc('receipts', original);
 
-  // Se era recibo de prestações, reverter o estado das prestações
+  // v2.x · CORREÇÃO: cancelar um recibo de QUOTA tem de reverter o ledger 2026,
+  // senão o mês continua a contar como pago (bug: estorno criado mas ledger intacto).
+  // Reverte exatamente a quota que este recibo cobriu.
+  if (original.tipo === 'quota' && !original.excluirDeContagem && !original.auditoria) {
+    try {
+      const quotaCoberta = (original.valor_centimos || 0)
+        + (original.saldoUsado_centimos || 0)
+        - (original.excesso_centimos || 0);
+      await quotasLedger.reverterPagamento(original.tenantId, original.mesReferencia, quotaCoberta);
+    } catch (e) {
+      console.warn('[receipts] Falhou reverter ledger de quotas no cancelamento:', e);
+    }
+  }
+
+  // Se era recibo de prestações, reverter o que foi aplicado a cada prestação
   if (original.tipo === 'prestacao' && original.prestacoesIds) {
-    for (const prestId of original.prestacoesIds) {
-      try {
-        const p = await store.getDoc('prestacoes', prestId);
-        if (p && p.estado === 'paga' && p.reciboId === receiptId) {
-          // Voltar a pendente ou em_atraso baseado na data
-          const { currentMonthRef } = await import('../utils/format.js');
-          const mesAtual = currentMonthRef();
-          p.estado = (p.mesReferencia && p.mesReferencia < mesAtual) ? 'em_atraso' : 'pendente';
-          p.reciboId = null;
-          p.pagoEm = null;
-          await store.setDoc('prestacoes', p);
+    if (original.prestacoesAlloc && original.prestacoesAlloc.length) {
+      // Recibos novos: reverter o valor exato aplicado a cada prestação
+      for (const a of original.prestacoesAlloc) {
+        try { await prestacoes.reverterPagamento(a.prestId, a.valor); }
+        catch (e) { console.warn(`Falhou reverter prestação ${a.prestId}:`, e); }
+      }
+    } else {
+      // Recibos antigos (sem alocação registada): reverter totalmente
+      for (const prestId of original.prestacoesIds) {
+        try {
+          const p = await store.getDoc('prestacoes', prestId);
+          if (p && p.reciboId === receiptId) {
+            const { currentMonthRef } = await import('../utils/format.js');
+            const mesAtual = currentMonthRef();
+            p.estado = (p.mesReferencia && p.mesReferencia < mesAtual) ? 'em_atraso' : 'pendente';
+            p.reciboId = null;
+            p.pagoEm = null;
+            p.valorPago_centimos = 0;
+            await store.setDoc('prestacoes', p);
+          }
+        } catch (e) {
+          console.warn(`Falhou desmarcar prestação ${prestId}:`, e);
         }
-      } catch (e) {
-        console.warn(`Falhou desmarcar prestação ${prestId}:`, e);
       }
     }
   }
@@ -329,6 +361,7 @@ export async function emitirRecebimento(data) {
 
   const dataRecibo = data.data || todayISO();
   const ano = dataRecibo.split('-')[0];
+  await exercicio.assertAberto(dataRecibo, 'emitir recibos');  // v2.15
   const { numero, formatado } = await numeracao.nextReceiptNumber(ano);
 
   const doc = {

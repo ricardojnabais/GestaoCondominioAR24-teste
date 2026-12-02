@@ -4,6 +4,7 @@
  * Botão de export Excel anual.
  */
 
+import * as exercicio from '../../modules/exercicio.js';
 import * as analise from '../../modules/analise.js';
 import * as orcamento from '../../modules/orcamento.js';
 import * as exportExcel from '../../modules/export-excel.js';
@@ -18,6 +19,7 @@ let containerRef = null;
 export async function render(container) {
   containerRef = container;
 
+  const anoOpts = await exercicio.opcoesAnoHTML(state.ano);  // v2.15 · anos dinâmicos
   container.innerHTML = `
     <div class="app">
       <header class="header">
@@ -42,9 +44,7 @@ export async function render(container) {
             </div>
             <div style="margin-left:auto;display:flex;gap:8px;align-items:center">
               <select id="f-ano" class="ano-select">
-                <option value="2024" ${state.ano === '2024' ? 'selected' : ''}>2024</option>
-                <option value="2025" ${state.ano === '2025' ? 'selected' : ''}>2025</option>
-                <option value="2026" ${state.ano === '2026' ? 'selected' : ''}>2026</option>
+                ${anoOpts}
               </select>
               <button class="btn primary" id="btn-excel">📊 Exportar Excel</button>
             </div>

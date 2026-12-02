@@ -13,8 +13,22 @@
  *   Para anos posteriores ao marco:
  *     saldoCalculado = saldoInicial(year) + Σ(receipts year) + Σ(outros year) − Σ(despesas year)
  *     (todos os movimentos contam · são todos pós-marco)
+ *
+ *   v2.x · ESTORNOS (tipo/estornoDe) NUNCA contam para o saldo · são apenas
+ *   documento de auditoria. Sem isto, cancelar um movimento subtraía a dobrar
+ *   (o cancelado sai + o estorno somava negativo).
  */
 import * as store from '../store/local-store.js';
+
+/** Um movimento é estorno se tem tipo 'estorno' ou aponta estornoDe. */
+function ehEstorno(m) {
+  return m?.tipo === 'estorno' || !!m?.estornoDe;
+}
+
+/** v2.13 · as despesas marcam a anulação em `cancelada` (recibos/outros usam `cancelado`). */
+function ehCancelado(m) {
+  return !!(m?.cancelado || m?.cancelada);
+}
 
 /**
  * Calcula o saldo bancário previsto para o ano dado.
@@ -24,11 +38,24 @@ import * as store from '../store/local-store.js';
 export async function calcularSaldo(year) {
   const yearStr = String(year);
   const meta = await store.getDoc('meta', 'config');
-  const saldoInicial = (meta?.saldoInicial?.[yearStr]) || 0;
   const saldoConhecido = meta?.saldoConhecido || null;
   const dataInicio = meta?.dataInicioGestao || null;
   const anoMarco = dataInicio ? dataInicio.slice(0, 4) : null;
   const ehAnoMarco = (anoMarco === yearStr);
+
+  // v2.15 · saldo inicial transitado. Se o ano não tem saldo inicial gravado
+  // (o Fecho de Exercício grava-o) e é posterior ao ano do marco de gestão,
+  // usa o saldo final calculado do ano anterior. Evita que 2027 arranque a 0 €.
+  let saldoInicial = meta?.saldoInicial?.[yearStr];
+  let saldoInicialEstimado = false;
+  if (saldoInicial === undefined || saldoInicial === null) {
+    if (anoMarco && Number(yearStr) > Number(anoMarco)) {
+      saldoInicial = (await calcularSaldo(Number(yearStr) - 1)).saldo;
+      saldoInicialEstimado = true;
+    } else {
+      saldoInicial = 0;
+    }
+  }
 
   // Carregar dados
   const allReceipts = await store.queryDocs('receipts', { ano: yearStr });
@@ -36,18 +63,19 @@ export async function calcularSaldo(year) {
   const todasDespesas = await store.listDocs('pagamentosDespesa');
   const despesasAno = todasDespesas.filter(d => d.data && d.data.startsWith(yearStr));
 
-  // Aplicar filtros segundo o ano em relação ao marco
+  // Aplicar filtros segundo o ano em relação ao marco.
+  // Em TODOS os casos, estornos são excluídos (não contam para o saldo).
   let receiptsValidos, outrosValidos, despesasValidas;
   if (ehAnoMarco) {
     // Tudo o que foi importado tem excluirDoSaldo=true · só contam emissões pós-go-live
-    receiptsValidos = allReceipts.filter(r => !r.cancelado && !r.excluirDoSaldo);
-    outrosValidos = allOutros.filter(o => !o.excluirDoSaldo);
-    despesasValidas = despesasAno.filter(d => !d.cancelado && !d.excluirDoSaldo);
+    receiptsValidos = allReceipts.filter(r => !r.cancelado && !r.excluirDoSaldo && !ehEstorno(r));
+    outrosValidos = allOutros.filter(o => !o.excluirDoSaldo && !ehEstorno(o));
+    despesasValidas = despesasAno.filter(d => !ehCancelado(d) && !d.excluirDoSaldo && !ehEstorno(d));
   } else {
     // Ano histórico ou futuro · cálculo tradicional (ignora flag)
-    receiptsValidos = allReceipts.filter(r => !r.cancelado);
-    outrosValidos = allOutros;
-    despesasValidas = despesasAno.filter(d => !d.cancelado);
+    receiptsValidos = allReceipts.filter(r => !r.cancelado && !ehEstorno(r));
+    outrosValidos = allOutros.filter(o => !ehEstorno(o));
+    despesasValidas = despesasAno.filter(d => !ehCancelado(d) && !ehEstorno(d));
   }
 
   const totReceipts = receiptsValidos.reduce((s, r) => s + (r.valor_centimos || 0), 0);
@@ -68,6 +96,7 @@ export async function calcularSaldo(year) {
     receitas,
     despesas: totDespesas,
     saldoInicial,
+    saldoInicialEstimado,   // v2.15 · true = transitado do ano anterior (ainda sem Fecho de Exercício)
     saldoConhecido,
     diferenca,
     marco: ehAnoMarco ? { dataInicio, ano: anoMarco } : null
@@ -127,6 +156,4 @@ export async function marcarInicioGestao(dataISO, saldoInicial_centimos) {
       await store.setDoc('outrosRecebimentos', o);
     }
   }
-
-  return { dataInicioGestao: dataISO, saldoInicial: saldoInicial_centimos };
 }
