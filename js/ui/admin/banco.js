@@ -340,7 +340,15 @@ function abrirModalSaldoReal(atual) {
       return;
     }
     try {
-      await saldoBanco.setSaldoConhecido({ data, contaOrdem_centimos: co, contaPoupanca_centimos: poup, notas });
+      // v2.15 · corrigido: chamava setSaldoConhecido (não existe) → erro ao guardar.
+      await saldoBanco.atualizarSaldoConhecido({
+        dataISO: data,
+        total_centimos: co,   // comparável com o saldo calculado: só a Conta à Ordem (poupança = reserva, como no resto da app)
+        contaOrdem_centimos: co,
+        contaPoupanca_centimos: poup,
+        fonte: 'manual',
+        notas,
+      });
       close();
       await renderAll();
     } catch (e) {
