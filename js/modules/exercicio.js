@@ -121,7 +121,7 @@ export async function definirQuotasProvisorias(anoNovo, anoBase, operador) {
     definidasPor: operador || null,
     copiadasDe: base,
   };
-  await store.setDoc('meta', c);
+  await store.setDoc('meta', limpo(c));
   return { copiadas };
 }
 
@@ -141,10 +141,18 @@ export async function marcarQuotasAprovadas(ano, operador) {
     substituidasPor: operador || null,
   };
   delete c.quotasProvisorias[String(ano)];
-  await store.setDoc('meta', c);
+  await store.setDoc('meta', limpo(c));
 }
 
 // ───────────────────────── FECHO DE EXERCÍCIO ─────────────────────────
+
+/**
+ * O Firestore recusa campos `undefined` (ex.: despesas importadas sem rubricaNome).
+ * Remove-os (e troca undefined em listas por null) antes de gravar.
+ */
+function limpo(o) {
+  return JSON.parse(JSON.stringify(o, (k, v) => (v === undefined ? null : v)));
+}
 
 function eur(c) {
   return ((c || 0) / 100).toLocaleString('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
@@ -282,15 +290,15 @@ export async function executarFecho(ano, operador) {
     numeracao: p.numeracao,
     quotasAnoSeguinteProvisorias: p.quotas.provisorias,
   };
-  await store.setDoc('meta', retrato);
+  await store.setDoc('meta', limpo(retrato));
 
   // 3. Transitar · ledger do ano novo (vazio, se ainda não existir)
   const ledgerSeg = await quotasLedger.getLedger(seg);
   if (!ledgerSeg) {
-    await store.setDoc('meta', {
+    await store.setDoc('meta', limpo({
       id: quotasLedger.ledgerIdDoAno(seg), ano: seg, pagamentos: {},
       criadoEm: agora, origem: `criado no fecho do exercício ${a}`,
-    });
+    }));
   }
 
   // 3+5. Saldo inicial do ano novo + trancar (uma só escrita do config, lido fresco)
@@ -306,8 +314,12 @@ export async function executarFecho(ano, operador) {
     saldoFinal_centimos: p.saldo.saldo,
     historico: [...(anterior.historico || []), { acao: 'fechado', em: agora, por: operador || null }],
   };
-  await store.setDoc('meta', c);
+  await store.setDoc('meta', limpo(c));
 
+  // Confirmar que ficou mesmo gravado
+  if (!(await isFechado(a))) {
+    throw new Error('O fecho foi enviado mas o estado não ficou "fechado". Tira uma captura de ecrã e avisa.');
+  }
   return { retrato, saldoInicialSeguinte: p.saldo.saldo };
 }
 
@@ -327,7 +339,7 @@ export async function reabrir(ano, motivo, operador) {
     estado: 'aberto',
     historico: [...(e.historico || []), { acao: 'reaberto', em: agora, por: operador || null, motivo: motivo.trim() }],
   };
-  await store.setDoc('meta', c);
+  await store.setDoc('meta', limpo(c));
 }
 
 /** Estado + histórico de um ano (para a página). */
