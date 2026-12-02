@@ -208,8 +208,12 @@ function bindAberto(p) {
       `• Saldo inicial ${p.anoSeguinte}: ${formatMoney(p.saldo.saldo)}\n` +
       `• ${p.ano} fica só de consulta\n\n` +
       `Para confirmar escreve FECHAR ${p.ano}`);
-    if ((ok || '').trim().toUpperCase() !== `FECHAR ${p.ano}`) return;
     const msg = containerRef.querySelector('#fx-msg');
+    if (ok === null) return;  // cancelou
+    if (ok.replace(/\s+/g, ' ').trim().toUpperCase() !== `FECHAR ${p.ano}`) {
+      msg.innerHTML = `<div style="color:#b3402f">Texto de confirmação diferente de "FECHAR ${p.ano}". Nada foi gravado · tenta de novo.</div>`;
+      return;
+    }
     msg.innerHTML = `<div style="color:#888">A fechar…</div>`;
     try {
       await exercicio.executarFecho(p.ano, operador);
