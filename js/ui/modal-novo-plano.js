@@ -15,7 +15,7 @@
 import * as planos from '../modules/planos.js';
 import * as store from '../store/local-store.js';
 import * as auth from '../auth/local-auth.js';
-import { formatMoney, parseMoney, todayISO } from '../utils/format.js';
+import { formatMoney, parseMoney } from '../utils/format.js';
 
 let modalEl = null;
 let tenants = [];
@@ -228,7 +228,6 @@ function refreshPreview() {
 
 function refreshPreviewFooter() {
   const valor = parseMoney(modalEl.querySelector('#np-valor').value) || 0;
-  const num = parseInt(modalEl.querySelector('#np-num').value, 10) || 0;
   const base = modalEl.querySelector('input[name="base"]:checked').value;
 
   let soma = 0;

@@ -13,7 +13,6 @@ import * as store from './store/local-store.js';
 import * as router from './ui/router.js';
 import { seedIfEmpty } from './store/seed-data.js';
 import { mountIconSprite } from './ui/icons.js';
-import { makePlaceholder } from './ui/placeholder.js';
 
 import * as loginPage from './ui/login.js';
 import * as adminHome from './ui/admin/home.js';
@@ -32,7 +31,6 @@ import * as adminComunicacoes from './ui/admin/comunicacoes.js';
 import * as adminUtilizadores from './ui/admin/utilizadores.js';
 import * as adminCondominos from './ui/admin/condominos.js';
 import * as adminImportarDados from './ui/admin/importar-dados.js';
-import * as adminNotificacoes from './ui/admin/notificacoes.js';
 import * as adminDespesasMensal from './ui/admin/despesas-mensal.js';
 import * as adminEmAberto from './ui/admin/em-aberto.js';
 import * as adminManutencao from './ui/admin/manutencao.js';
@@ -51,7 +49,7 @@ import * as adminFecho from './ui/admin/fecho.js';
 // ─── Bootstrap ────────────────────────────────────────────
 
 async function main() {
-  console.log('[app] Gestão do Condomínio AR24 · v2.15 · produção');
+  console.log('[app] Gestão do Condomínio AR24 · v2.28 · produção');
   console.log('[app] Backend: Firestore (Via B · login seguro + RGPD)');
 
   // 1. Montar SVG sprite (ícones disponíveis para toda a app)
@@ -112,7 +110,6 @@ async function main() {
   router.register('admin/utilizadores',    adminUtilizadores,    { requiresAuth: 'admin' });
   router.register('admin/condominos',      adminCondominos,      { requiresAuth: 'admin' });
   router.register('admin/importar-dados',  adminImportarDados,   { requiresAuth: 'admin' });
-  router.register('admin/notificacoes',    adminNotificacoes,    { requiresAuth: 'admin' });
   router.register('admin/despesas-mensal', adminDespesasMensal,  { requiresAuth: 'admin' });
   router.register('admin/em-aberto',       adminEmAberto,        { requiresAuth: 'admin' });
   router.register('admin/reuniao',         adminReuniao,         { requiresAuth: 'admin' });  // v2.12
@@ -120,11 +117,6 @@ async function main() {
   router.register('admin/consultar',       adminRecibos,         { requiresAuth: 'admin' });  // alias
 
   router.register('condomino/comunicacoes', condominoComunicacoes, { requiresAuth: 'condomino' });
-
-  // Rotas placeholder (a implementar nas próximas fases)
-  router.register('admin/quotas-nova',  makePlaceholder('Inserir Quota', 'Modal · Registar Pagamento'), { requiresAuth: 'admin' });
-  router.register('admin/despesa-nova', makePlaceholder('Inserir Pagamento', 'Despesa do condomínio'),  { requiresAuth: 'admin' });
-  router.register('admin/config',       makePlaceholder('Definições', 'Configurações da app'),          { requiresAuth: 'admin' });
 
   // 5. Rota inicial
   // Se há hash na URL e está autenticado, vai para esse hash; senão para login.
@@ -165,10 +157,26 @@ if (document.readyState === 'loading') {
 
 // ─── Registar Service Worker (PWA installable) ───────────────
 if ('serviceWorker' in navigator) {
+  // v2.23 · atualização garantida: há telemóveis que ficavam semanas numa versão antiga
+  // (ex.: separador do Chrome restaurado sem recarregar → v2.11 no ecrã de login).
+  //  - updateViaCache 'none': o browser nunca usa cache HTTP para verificar o sw.js
+  //  - verifica nova versão ao abrir e sempre que a app volta a ficar visível
+  //  - quando a nova versão assume o controlo, recarrega UMA vez (não na 1.ª instalação)
+  const tinhaControlador = !!navigator.serviceWorker.controller;
+  let recarregado = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!tinhaControlador || recarregado) return;
+    recarregado = true;
+    window.location.reload();
+  });
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js')
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
       .then((reg) => {
         console.log('[app] Service Worker registado, scope:', reg.scope);
+        reg.update().catch(() => {});
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') reg.update().catch(() => {});
+        });
       })
       .catch((err) => {
         console.warn('[app] Service Worker não registou:', err);

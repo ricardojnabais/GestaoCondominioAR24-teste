@@ -10,8 +10,8 @@
 
 import * as exercicio from '../../modules/exercicio.js';
 import * as router from '../router.js';
-import * as analise from '../../modules/analise.js';
-import * as orcamento from '../../modules/orcamento.js';
+import * as resumoPublico from '../../modules/resumo-publico.js';
+import { renderExecucaoOrcamento } from '../admin/analise.js';
 import * as charts from '../charts.js';
 import { icon } from '../icons.js';
 import { formatMoney } from '../../utils/format.js';
@@ -69,77 +69,89 @@ export async function render(container) {
 
 async function renderBody() {
   const bodyEl = containerRef.querySelector('#body');
-  bodyEl.innerHTML = `<div class="placeholder"><p>A calcular...</p></div>`;
+  bodyEl.innerHTML = `<div class="placeholder"><p>A carregar...</p></div>`;
 
-  const [kpis, despRubricas, orcSumario] = await Promise.all([
-    analise.kpisYTD(state.ano),
-    analise.despesasPorRubrica(state.ano),
-    orcamento.execucaoSumario(state.ano)
-  ]);
+  // v2.26 · números calculados pela administração (acesso total) e publicados sem nomes.
+  // Antes eram calculados aqui só com os dados que o condómino pode ler → saldo e receitas errados.
+  let r = null;
+  try { r = await resumoPublico.ler(state.ano); }
+  catch (e) {
+    bodyEl.innerHTML = `<div class="placeholder"><p>Não foi possível ler o resumo de ${state.ano}.<br><small style="color:var(--text-muted)">Detalhe técnico para a administração: ${String(e.message || e).replace(/</g, '&lt;')}</small></p></div>`;
+    return;
+  }
+  if (!r) {
+    bodyEl.innerHTML = `<div class="placeholder"><p>O resumo de ${state.ano} ainda não está disponível.<br>É atualizado sempre que a administração abre a app.</p></div>`;
+    return;
+  }
+  const qm = r.quotasMes || { pagas: 0, total: 0, mesNome: '' };
+  const pctMes = qm.total ? Math.round(qm.pagas / qm.total * 100) : 0;
+  const atualizado = r.atualizadoEm ? new Date(r.atualizadoEm).toLocaleString('pt-PT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
 
   bodyEl.innerHTML = `
     <div class="info-card" style="background:var(--blue-50);border-color:var(--blue-tint);margin-bottom:14px">
       <p style="margin:0;font-size:12.5px;color:var(--text)">
-        <strong>Transparência:</strong> esta secção mostra o estado das contas do condomínio em ${state.ano}.
-        Para preservar a privacidade, não são divulgados nomes de condóminos em atraso · apenas o número agregado.
+        <strong>Transparência:</strong> estado das contas do condomínio em ${state.ano}, com os mesmos valores que a administração vê.
+        Por privacidade, não são divulgados nomes · apenas números agregados. <span style="color:var(--text-muted)">Atualizado em ${atualizado}.</span>
       </p>
     </div>
 
     <div class="home-kpis">
       <div class="kpi-card kpi-primary">
         <div class="kpi-lbl">Saldo Bancário</div>
-        <div class="kpi-val">${formatMoney(kpis.saldoBancarioAtual_centimos)}</div>
-        <div class="kpi-sub">Atual</div>
+        <div class="kpi-val">${formatMoney(r.saldoBancario_centimos)}</div>
+        <div class="kpi-sub">Conta à Ordem</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-lbl">Receitas YTD</div>
-        <div class="kpi-val">${formatMoney(kpis.recebidoYTD_centimos + kpis.outrosRecYTD_centimos)}</div>
+        <div class="kpi-lbl">Receitas ${state.ano}</div>
+        <div class="kpi-val">${formatMoney(r.receitasYTD_centimos)}</div>
         <div class="kpi-sub">quotas + outros</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-lbl">Despesas YTD</div>
-        <div class="kpi-val">${formatMoney(kpis.despesasYTD_centimos)}</div>
-        <div class="kpi-sub">no ano ${state.ano}</div>
+        <div class="kpi-lbl">Despesas ${state.ano}</div>
+        <div class="kpi-val">${formatMoney(r.despesasYTD_centimos)}</div>
+        <div class="kpi-sub">pagas no ano</div>
       </div>
     </div>
 
-    <!-- Situação geral dos condóminos (agregado, sem nomes) -->
+    <div class="dashboard-section">
+      <h3>Quotas de ${qm.mesNome}</h3>
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px">
+        <span style="font-size:15px"><strong style="font-size:22px">${qm.pagas}</strong> de ${qm.total} frações já pagaram</span>
+        <span style="font-weight:700;color:var(--gray-500)">${pctMes}%</span>
+      </div>
+      <div class="pt-bar"><div style="width:${pctMes}%"></div></div>
+    </div>
+
     <div class="dashboard-section">
       <h3>Situação Geral dos Condóminos</h3>
       <div class="agreg-grid">
         <div class="agreg-item agreg-green">
-          <div class="ai-num">${kpis.totalCondominos - kpis.condominosEmAtraso}</div>
-          <div class="ai-lbl">em dia ou com saldo a favor</div>
+          <div class="ai-num">${r.condominos.emDia}</div>
+          <div class="ai-lbl">em dia</div>
         </div>
-        <div class="agreg-item ${kpis.condominosEmAtraso > 0 ? 'agreg-red' : 'agreg-muted'}">
-          <div class="ai-num">${kpis.condominosEmAtraso}</div>
+        <div class="agreg-item ${r.condominos.emAtraso > 0 ? 'agreg-red' : 'agreg-muted'}">
+          <div class="ai-num">${r.condominos.emAtraso}</div>
           <div class="ai-lbl">em atraso</div>
         </div>
         <div class="agreg-item agreg-muted">
-          <div class="ai-num">${kpis.totalCondominos}</div>
-          <div class="ai-lbl">total</div>
+          <div class="ai-num">${r.condominos.total}</div>
+          <div class="ai-lbl">frações</div>
         </div>
       </div>
-      ${kpis.totalEmAtraso_centimos > 0 ? `
-        <p class="orc-help" style="margin-top:10px">
-          Valor total em falta no ano: <strong>${formatMoney(kpis.totalEmAtraso_centimos)}</strong>.
-          Taxa de cobrança: <strong>${kpis.taxaCobrancaYTD}%</strong>.
-        </p>
-      ` : `
-        <p class="orc-help" style="margin-top:10px;color:var(--green)">
-          ✓ Sem condóminos em atraso. Taxa de cobrança: <strong>${kpis.taxaCobrancaYTD}%</strong>.
-        </p>
-      `}
+      <p class="orc-help" style="margin-top:10px">
+        ${r.totalEmAtraso_centimos > 0 ? `Valor total em falta: <strong>${formatMoney(r.totalEmAtraso_centimos)}</strong>. ` : '✓ Sem quotas em atraso. '}
+        Taxa de cobrança: <strong>${r.taxaCobranca}%</strong>.
+      </p>
     </div>
 
-    <!-- Despesas por rúbrica -->
     <div class="dashboard-section">
       <h3>Despesas por Rúbrica</h3>
-      ${despRubricas.length > 0 ? charts.donutChartRubricas(despRubricas) : '<div class="chart-empty">Sem despesas registadas em ' + state.ano + '.</div>'}
+      ${(r.despesasPorRubrica || []).length > 0 ? charts.donutChartRubricas(r.despesasPorRubrica) : '<div class="chart-empty">Sem despesas registadas em ' + state.ano + '.</div>'}
     </div>
 
-    <!-- Orçamento -->
-    ${renderOrcamentoBlock(orcSumario)}
+    ${r.orcamento && r.orcamento.estado === 'aprovado'
+      ? renderExecucaoOrcamento(r.orcamento, r.execucao || [])
+      : renderOrcamentoBlock(r.orcamento)}
   `;
 }
 

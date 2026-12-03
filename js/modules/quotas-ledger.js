@@ -33,7 +33,6 @@
 
 import * as store from '../store/local-store.js';
 
-export const LEDGER_ID = 'quotas2026';   // ledger histórico (forçado) · mantido por compatibilidade
 export const ANO = '2026';               // ano do ledger forçado · mantido por compatibilidade
 
 /* v2.15 · LEDGER POR ANO
@@ -62,45 +61,6 @@ function agruparPorAno(meses) {
   return out;
 }
 
-/** Quota mensal por fração em 2026 (cêntimos) · folha "Quotas 2026", linha 5. */
-export const QUOTA_MENSAL_2026 = {
-  cond_01: 3200, // R/C Esq · João Vaz
-  cond_02: 3700, // R/C Dto · Filipe Solha
-  cond_03: 4800, // 1.º Esq · Leonel Venâncio  (48 € — corrige os 47 € do seed antigo)
-  cond_04: 3600, // 1.º Dto · Sílvia Gonçalves
-  cond_05: 4900, // 2.º Esq · Ricardo Nabais Cordeiro
-  cond_06: 3600, // 2.º Dto · António Figueiredo
-  cond_07: 4700, // 3.º Esq · Nuno Pereira Silva
-  cond_08: 3600, // 3.º Dto · Lurdes Serafim
-  cond_09: 5100, // 4.º Esq · J. C. Monteiro
-  cond_10: 3600, // 4.º Dto · Vitor Barata
-};
-
-/**
- * Último mês PAGO por fração (inclusive), em 2026.
- * Fonte: folha "Quotas 2026" (bloco Receitas 2026 + linha 23 "Última quota paga").
- *   cond_07 só pagou Jan-Mar (em atraso Abr/Mai) → 94 € em falta.
- *   cond_03 pagou até Junho · cond_09 pagou o ano todo (Jan-Dez).
- * Total recebido 2026 = 2.351,00 € (validado).
- */
-const ULTIMO_MES_PAGO_2026 = {
-  cond_01: 5,  cond_02: 5,  cond_03: 6,  cond_04: 5,  cond_05: 5,
-  cond_06: 5,  cond_07: 3,  cond_08: 5,  cond_09: 12, cond_10: 5,
-};
-
-/** Constrói a matriz de pagamentos forçada (cêntimos) a partir das tabelas acima. */
-export function construirMatrizForcada() {
-  const pagamentos = {};
-  for (const [tid, ultimoMes] of Object.entries(ULTIMO_MES_PAGO_2026)) {
-    pagamentos[tid] = {};
-    for (let m = 1; m <= ultimoMes; m++) {
-      const mref = `${ANO}-${String(m).padStart(2, '0')}`;
-      pagamentos[tid][mref] = QUOTA_MENSAL_2026[tid];
-    }
-  }
-  return pagamentos;
-}
-
 /** Lê o ledger de um ano (default 2026, por compatibilidade). null se não existir. */
 export async function getLedger(ano = ANO) {
   return store.getDoc('meta', ledgerIdDoAno(ano));
@@ -120,12 +80,59 @@ export async function valorPagoNoMes(tenantId, mesRef) {
   return ledger?.pagamentos?.[tenantId]?.[mesRef] || 0;
 }
 
-/** Alias antigo (v1.0.34) · agora serve qualquer ano com ledger. */
-export const valorPagoNoMes2026 = valorPagoNoMes;
 
-/** Quota mensal de referência de um condómino (cêntimos). */
-export function quotaMensal(tenantId) {
-  return QUOTA_MENSAL_2026[tenantId] || 0;
+// ───────────────────────── QUOTA DE CADA MÊS (v2.28) ─────────────────────────
+/*
+ * tenant.rentByYear[ano]            → quota mensal em vigor no ano (valor atual)
+ * tenant.rentChangeByYear[ano]      → { desdeMes, anterior, alteradoEm, alteradoPor, origem }
+ *     Quando a assembleia aprova uma quota nova SEM efeito retroativo, os meses
+ *     1..desdeMes-1 mantêm o valor `anterior` (provisório). Sem esta entrada,
+ *     o valor do ano aplica-se a todos os meses (= retroativo a janeiro).
+ */
+
+/** Quota devida por um condómino num mês 'AAAA-MM' (cêntimos). */
+export function quotaDoMes(tenant, mref) {
+  if (!tenant || !mref) return 0;
+  const ano = String(mref).slice(0, 4);
+  const mes = Number(String(mref).slice(5, 7));
+  const atual = tenant.rentByYear?.[ano] || 0;
+  const alt = tenant.rentChangeByYear?.[ano];
+  if (alt && alt.desdeMes > 1 && mes < alt.desdeMes) return alt.anterior || 0;
+  return atual;
+}
+
+/** Alteração de quota a meio do ano (ou null). */
+export function alteracaoQuota(tenant, ano) {
+  return tenant?.rentChangeByYear?.[String(ano)] || null;
+}
+
+/**
+ * Distribui um valor pelos meses de um recibo: enche cada mês (por ordem) até à
+ * quota desse mês, descontando o que já estava pago; o que sobrar vai para o
+ * último mês. Sem quota conhecida, divide por igual (regra antiga).
+ * @returns {Object<string, number>} { 'AAAA-MM': cêntimos }
+ */
+export function alocarPagamento(tenant, meses, valorTotal_centimos, jaPago = {}) {
+  const lista = [...new Set(meses || [])].sort();
+  const aloc = {};
+  if (!lista.length) return aloc;
+  const total = Math.max(0, Math.round(valorTotal_centimos || 0));
+  const quotas = lista.map(m => quotaDoMes(tenant, m));
+  if (!tenant || quotas.some(q => !q)) {
+    const porMes = Math.floor(total / lista.length);
+    let resto = total - porMes * lista.length;
+    for (const m of lista) { aloc[m] = porMes + (resto > 0 ? 1 : 0); if (resto > 0) resto--; }
+    return aloc;
+  }
+  let restante = total;
+  lista.forEach((m, i) => {
+    const falta = Math.max(0, quotas[i] - (jaPago[m] || 0));
+    const v = Math.min(restante, falta);
+    aloc[m] = v; restante -= v;
+  });
+  if (restante > 0) aloc[lista[lista.length - 1]] += restante;
+  for (const m of Object.keys(aloc)) if (!aloc[m]) delete aloc[m];
+  return aloc;
 }
 
 /**
@@ -133,71 +140,72 @@ export function quotaMensal(tenantId) {
  * @param {string} tenantId
  * @param {Array<string>} meses - ['2026-12', '2027-01', ...]
  * @param {number} valorTotal_centimos - valor coberto pelas quotas (sem extras)
+ * @returns {Promise<Object<string,number>>} alocação por mês (guardada no recibo)
  *
  * v2.15 · meses de anos diferentes vão para o ledger do respetivo ano.
- * O valor é distribuído por igual por TODOS os meses do recibo com ledger
- * (mesma regra de sempre); suporta pagamentos parciais.
+ * v2.28 · cada mês recebe até à SUA quota (suporta quotas diferentes ao longo do ano
+ *         e acertos de diferenças); o excedente fica no último mês.
  */
 export async function registarPagamento(tenantId, meses, valorTotal_centimos) {
-  const porAno = agruparPorAno(meses);
-  const nMeses = Object.values(porAno).reduce((s, l) => s + l.length, 0);
-  if (nMeses === 0) return null;
-  const porMes = Math.round((valorTotal_centimos || 0) / nMeses);
+  const lista = [...new Set(meses || [])].sort();
+  if (!lista.length) return {};
+  const tenant = await store.getDoc('tenants', tenantId).catch(() => null);
+  const ledgers = {};
+  const jaPago = {};
+  for (const ano of Object.keys(agruparPorAno(lista))) {
+    ledgers[ano] = await getLedger(ano);
+    for (const m of agruparPorAno(lista)[ano]) jaPago[m] = ledgers[ano]?.pagamentos?.[tenantId]?.[m] || 0;
+  }
+  const aloc = alocarPagamento(tenant, lista, valorTotal_centimos, jaPago);
 
-  let last = null;
-  for (const [ano, lista] of Object.entries(porAno)) {
-    let ledger = await getLedger(ano);
+  for (const [ano, mesesAno] of Object.entries(agruparPorAno(Object.keys(aloc)))) {
+    let ledger = ledgers[ano];
     if (!ledger) {
-      // v1.0.35 · cria ledger VAZIO (NUNCA a matriz forçada).
+      // v1.0.35 · cria ledger VAZIO
       ledger = {
         id: ledgerIdDoAno(ano), ano,
         pagamentos: {},
         criadoEm: new Date().toISOString(),
         origem: 'criado por registo de pagamento',
       };
-      if (ano === ANO) ledger.quotaMensal = { ...QUOTA_MENSAL_2026 };
     }
     if (!ledger.pagamentos) ledger.pagamentos = {};
     if (!ledger.pagamentos[tenantId]) ledger.pagamentos[tenantId] = {};
-    for (const mref of lista.sort()) {
-      const atual = ledger.pagamentos[tenantId][mref] || 0;
-      ledger.pagamentos[tenantId][mref] = atual + porMes;
+    for (const mref of mesesAno) {
+      ledger.pagamentos[tenantId][mref] = (ledger.pagamentos[tenantId][mref] || 0) + aloc[mref];
     }
     ledger.atualizadoEm = new Date().toISOString();
-    last = await store.setDoc('meta', ledger);
+    await store.setDoc('meta', ledger);
   }
-  return last;
+  return aloc;
 }
 
 /**
- * REVERTE (remove) do(s) ledger(s) o pagamento de quotas de um ou mais meses.
- * Usado ao cancelar um recibo de quota ou ao eliminar um pagamento na matriz.
- *
- * @param {string} tenantId
- * @param {Array<string>} meses - ['2026-12', '2027-01', ...]
- * @param {number} [valorTotal_centimos] - valor a remover, distribuído por igual
- *        por todos os meses com ledger. Se omitido, zera cada mês.
- *
- * Nunca deixa valores negativos. Se um mês ficar a 0, remove a chave do mês.
+ * Reverte um pagamento no ledger.
+ *  - `alocacao` ({mref: cêntimos}, guardada no recibo desde v2.28) → reverte exatamente.
+ *  - Sem alocação (recibos antigos): divide `valorTotal_centimos` por igual.
+ *  - valorTotal null e sem alocação → apaga os meses (usado na tabela de quotas).
  */
-export async function reverterPagamento(tenantId, meses, valorTotal_centimos = null) {
-  const porAno = agruparPorAno(meses);
+export async function reverterPagamento(tenantId, meses, valorTotal_centimos = null, alocacao = null) {
+  const lista = alocacao ? Object.keys(alocacao) : (meses || []);
+  const porAno = agruparPorAno(lista);
   const nMeses = Object.values(porAno).reduce((s, l) => s + l.length, 0);
   if (nMeses === 0) return null;
-  const porMes = (valorTotal_centimos != null)
+  const porMes = (!alocacao && valorTotal_centimos != null)
     ? Math.round(valorTotal_centimos / nMeses)
     : null;
 
   let last = null;
-  for (const [ano, lista] of Object.entries(porAno)) {
+  for (const [ano, mesesAno] of Object.entries(porAno)) {
     const ledger = await getLedger(ano);
     if (!ledger || !ledger.pagamentos || !ledger.pagamentos[tenantId]) continue;
-    for (const mref of lista) {
+    for (const mref of mesesAno) {
       if (!(mref in ledger.pagamentos[tenantId])) continue;
-      if (porMes == null) {
+      const tirar = alocacao ? alocacao[mref] : porMes;
+      if (tirar == null) {
         delete ledger.pagamentos[tenantId][mref];
       } else {
-        const novo = (ledger.pagamentos[tenantId][mref] || 0) - porMes;
+        const novo = (ledger.pagamentos[tenantId][mref] || 0) - tirar;
         if (novo > 0) ledger.pagamentos[tenantId][mref] = novo;
         else delete ledger.pagamentos[tenantId][mref];
       }
@@ -211,39 +219,9 @@ export async function reverterPagamento(tenantId, meses, valorTotal_centimos = n
   return last;
 }
 
-/**
- * FORÇA a matriz 2026 para coincidir exactamente com a folha "Quotas 2026".
- * Sobrescreve o ledger inteiro (operação idempotente).
- */
-export async function forcarMatriz({ silent = false } = {}) {
-  const doc = {
-    id: LEDGER_ID,
-    ano: ANO,
-    quotaMensal: { ...QUOTA_MENSAL_2026 },
-    pagamentos: construirMatrizForcada(),
-    forcadoEm: new Date().toISOString(),
-    origem: 'Contas_Condominio · folha "Quotas 2026" · forçado v1.0.34',
-  };
-  const saved = await store.setDoc('meta', doc);
-  if (!silent) {
-    const total = Object.values(doc.pagamentos)
-      .reduce((s, m) => s + Object.values(m).reduce((a, b) => a + b, 0), 0);
-    console.log(`[quotas-ledger] Matriz 2026 forçada · total recebido = ${(total / 100).toFixed(2)} €`);
-  }
-  return saved;
-}
-
 /** Total de quotas recebidas num ano segundo o ledger (cêntimos). */
 export async function totalRecebidoAno(ano) {
   const ledger = await getLedger(ano);
-  if (!ledger?.pagamentos) return 0;
-  return Object.values(ledger.pagamentos)
-    .reduce((s, m) => s + Object.values(m).reduce((a, b) => a + b, 0), 0);
-}
-
-/** Total de quotas recebidas em 2026 segundo o ledger (cêntimos). */
-export async function totalRecebido2026() {
-  const ledger = await getLedger(ANO);
   if (!ledger?.pagamentos) return 0;
   return Object.values(ledger.pagamentos)
     .reduce((s, m) => s + Object.values(m).reduce((a, b) => a + b, 0), 0);
@@ -258,13 +236,6 @@ export async function totalRecebido2026() {
  *   - 'futuro'       : mês ainda não começou
  * ──────────────────────────────────────────────────────────────────────── */
 export const DIA_LIMITE_PAGAMENTO = 8;
-
-export const ESTADO_QUOTA = {
-  pago:        { label: 'Pago',        cor: '#047857', bg: 'rgba(16,185,129,.12)' },
-  a_pagamento: { label: 'A pagamento', cor: '#1d4ed8', bg: 'rgba(59,130,246,.12)' },
-  atraso:      { label: 'Em atraso',   cor: '#B91C1C', bg: 'rgba(239,68,68,.10)'  },
-  futuro:      { label: 'A vencer',    cor: '#6b7280', bg: 'transparent'          },
-};
 
 /**
  * Calcula o estado de uma quota mensal tendo em conta a data-limite (dia 8).

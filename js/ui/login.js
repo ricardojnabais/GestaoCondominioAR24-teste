@@ -34,7 +34,7 @@ export async function render(container) {
         <div class="login-desc">Escolhe como queres entrar</div>
 
         <div class="login-tabs">
-          <button class="login-tab active" data-tab="admin">
+          <button class="login-tab" data-tab="admin">
             ${icon('ic-settings', 'lt-icon')}
             <span>Administrador</span>
           </button>
@@ -44,7 +44,7 @@ export async function render(container) {
           </button>
         </div>
 
-        <div id="login-admin-form">
+        <div id="login-admin-form" style="display:none">
           ${firebaseReady ? `
             <p class="login-method-info">
               Entrar com a conta Google da administração
@@ -75,18 +75,21 @@ export async function render(container) {
           `}
         </div>
 
-        <div id="login-condomino-form" style="display:none">
-          <p class="login-method-info">Entrada com email e password</p>
+        <div id="login-condomino-form" class="login-cond">
           <div class="field">
-            <label>Email</label>
-            <input type="email" id="cond-email" placeholder="o.teu.email@exemplo.pt" autocomplete="email">
+            <label for="cond-email">O seu email</label>
+            <input type="email" id="cond-email" placeholder="nome@exemplo.pt" autocomplete="username" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false">
           </div>
           <div class="field">
-            <label>Password</label>
-            <input type="password" id="cond-password" placeholder="••••••••" autocomplete="current-password">
+            <label for="cond-password">Palavra-passe</label>
+            <div class="login-pass-row">
+              <input type="password" id="cond-password" autocomplete="current-password">
+              <button type="button" class="login-show" id="btn-show-pass">Mostrar</button>
+            </div>
+            <div class="login-hint-big">Na primeira vez é o seu NIF.</div>
           </div>
-          <button class="btn-google" id="btn-login-condomino">Entrar</button>
-          <button class="login-link" id="link-forgot">Esqueci-me da password</button>
+          <button class="btn-google login-enter" id="btn-login-condomino">Entrar</button>
+          <button class="login-link" id="link-forgot">Esqueci-me da palavra-passe</button>
         </div>
 
         <div id="login-error" style="margin-top:12px;color:var(--red);font-size:13px;text-align:center;display:none"></div>
@@ -96,16 +99,29 @@ export async function render(container) {
     </div>
   `;
 
-  // Tab switching
+  // v2.24.1 · separadores Administrador | Condómino (como na v2.22).
+  // Abre no último usado neste aparelho; sem histórico, abre em Condómino.
+  const aplicarModo = (mode) => {
+    container.querySelectorAll('.login-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === mode));
+    container.querySelector('#login-admin-form').style.display = mode === 'admin' ? 'block' : 'none';
+    container.querySelector('#login-condomino-form').style.display = mode === 'condomino' ? 'block' : 'none';
+    try { localStorage.setItem('ar24:loginModo', mode); } catch (e) { /* ignora */ }
+    clearError();
+  };
+  let modoInicial = 'condomino';
+  try { if (localStorage.getItem('ar24:loginModo') === 'admin') modoInicial = 'admin'; } catch (e) { /* ignora */ }
+  aplicarModo(modoInicial);
   container.querySelectorAll('.login-tab').forEach(tab => {
-    tab.addEventListener('click', () => {
-      const mode = tab.dataset.tab;
-      container.querySelectorAll('.login-tab').forEach(t => t.classList.remove('active'));
-      tab.classList.add('active');
-      container.querySelector('#login-admin-form').style.display = mode === 'admin' ? 'block' : 'none';
-      container.querySelector('#login-condomino-form').style.display = mode === 'condomino' ? 'block' : 'none';
-      clearError();
-    });
+    tab.addEventListener('click', () => aplicarModo(tab.dataset.tab));
+  });
+  container.querySelector('#btn-show-pass')?.addEventListener('click', (e) => {
+    const inp = container.querySelector('#cond-password');
+    const mostrar = inp.type === 'password';
+    inp.type = mostrar ? 'text' : 'password';
+    e.currentTarget.textContent = mostrar ? 'Esconder' : 'Mostrar';
+  });
+  container.querySelector('#cond-password')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') container.querySelector('#btn-login-condomino')?.click();
   });
 
   // Admin login · Google
@@ -145,7 +161,7 @@ export async function render(container) {
   // Condómino login
   container.querySelector('#btn-login-condomino').addEventListener('click', async () => {
     clearError();
-    const email = container.querySelector('#cond-email').value;
+    const email = container.querySelector('#cond-email').value.trim().toLowerCase();  // v2.24 · teclados Android acrescentam espaço/maiúscula
     const password = container.querySelector('#cond-password').value;
     try {
       // Via B · autenticação pelo Firebase Auth (não a coleção 'users' antiga).

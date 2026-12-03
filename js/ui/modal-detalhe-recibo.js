@@ -6,6 +6,7 @@
  *  - Descarregar PDF (placeholder até Fase 4)
  */
 
+import * as outrosRec from '../modules/outros-recebimentos.js';
 import * as store from '../store/local-store.js';
 import * as receipts from '../modules/receipts.js';
 import * as exportPdf from '../modules/export-pdf.js';
@@ -108,6 +109,9 @@ function buildHTML(r) {
       <div class="modal-foot">
         <button class="btn ghost" id="dr-cancel-btn">Fechar</button>
         <button class="btn" id="dr-pdf-btn">📄 PDF</button>
+        ${!isCancelled && !isEstorno && ['outro', 'recebimento'].includes(r.tipo) && !r.outroRecebimentoId ? `
+        <button class="btn primary" id="dr-contab-btn" title="Mostra este valor em Receitas · Outras receitas (Preparação da Reunião e Análise). Não altera o saldo bancário.">Contar como receita</button>
+        ` : ''}
         ${!isCancelled && !isEstorno ? `
         <button class="btn danger" id="dr-estornar-btn">Cancelar Recibo</button>
         ` : ''}
@@ -137,7 +141,7 @@ function bindEvents(recibo) {
     btn.textContent = '⏳ A gerar...';
     try {
       const session = auth.getSession();
-      const filename = await exportPdf.gerarReciboPDF(recibo.id, session?.operatorName);
+      await exportPdf.gerarReciboPDF(recibo.id, session?.operatorName);
       btn.textContent = '✓ Descarregado';
       setTimeout(() => {
         btn.textContent = '📄 PDF';
@@ -150,6 +154,26 @@ function bindEvents(recibo) {
       btn.disabled = false;
     }
   });
+
+  // v2.15 · contar um "Outro recebimento" nas receitas do exercício
+  const contabBtn = modalEl.querySelector('#dr-contab-btn');
+  if (contabBtn) {
+    contabBtn.addEventListener('click', async () => {
+      const valor = ((recibo.valor_centimos || 0) / 100).toLocaleString('pt-PT', { minimumFractionDigits: 2 });
+      if (!confirm(
+        `Contar o recibo ${recibo.recibo_numero} (${valor} €) como receita?\n\n` +
+        `• Passa a aparecer em Receitas › Outras receitas (Preparação da Reunião e Análise).\n` +
+        `• O saldo bancário NÃO muda (o valor já lá está).`)) return;
+      try {
+        await outrosRec.contabilizarRecibo(recibo.id, auth.getSession()?.operatorName);
+        alert(`✓ Recibo ${recibo.recibo_numero} contabilizado em Outras receitas.`);
+        close();
+        if (onUpdateCallback) onUpdateCallback();
+      } catch (e) {
+        alert('Erro: ' + e.message);
+      }
+    });
+  }
 
   const estornarBtn = modalEl.querySelector('#dr-estornar-btn');
   if (estornarBtn) {

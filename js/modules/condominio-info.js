@@ -39,12 +39,3 @@ export async function atualizar(updates) {
   return await store.setDoc('meta', novo);
 }
 
-/**
- * NIF formatado com espaços (ex: "901 589 381").
- */
-export function nifFormatado(nif) {
-  if (!nif) return '';
-  const s = String(nif).replace(/\s/g, '');
-  if (s.length !== 9) return s;
-  return `${s.slice(0, 3)} ${s.slice(3, 6)} ${s.slice(6, 9)}`;
-}

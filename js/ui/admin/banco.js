@@ -88,56 +88,47 @@ export async function render(container) {
 
 async function renderAll() {
   const ano = state.ano;
-  const { saldo, receitas, despesas, saldoInicial, saldoInicialEstimado, saldoConhecido, diferenca, marco } = await saldoBanco.calcularSaldo(ano);
+  const { saldo, receitas, despesas, saldoInicial, saldoInicialEstimado, saldoConhecido, marco } = await saldoBanco.calcularSaldo(ano);
 
-  // Bloco superior · saldo real BPI + saldo calculado + diferença
-  const saldoConhecidoHtml = saldoConhecido ? `
-    <div class="bank-real-card">
+  // v2.19 · Bloco superior simplificado: o saldo calculado já bate com o BPI
+  // (extrato BPI Net de 03/12/2026: 3.285,86 €), por isso deixa de haver o cartão
+  // "Saldo real BPI" com a diferença. Ficam só as duas contas.
+  const anoCorrente = String(new Date().getFullYear()) === String(ano);
+  const poup = saldoConhecido?.contaPoupanca_centimos;
+  const contasHtml = `
+    <div class="bank-real-card bank-contas">
       <div class="brc-head">
-        <span class="brc-lbl">Saldo Real BPI · ${formatDate(saldoConhecido.data)}</span>
-        <button class="btn-link" id="btn-edit-saldo-real">Atualizar</button>
+        <span class="brc-lbl">Contas BPI${anoCorrente ? '' : ` · a 31/12/${ano}`}</span>
+        <button class="btn-link" id="btn-edit-saldo-real" title="Registar o saldo do extrato BPI (necessário no Fecho de Exercício, a 31/12)">Registar saldo BPI</button>
       </div>
-      <div class="brc-total">${formatMoney(saldoConhecido.contaOrdem_centimos || saldoConhecido.total_centimos)}</div>
-      <div class="brc-breakdown">
-        <span><strong>${formatMoney(saldoConhecido.contaOrdem_centimos || saldoConhecido.total_centimos)}</strong> Conta à Ordem · em gestão</span>
-        ${saldoConhecido.contaPoupanca_centimos ? `<span class="poup-aside"><strong>${formatMoney(saldoConhecido.contaPoupanca_centimos)}</strong> Poupança · reservado</span>` : ''}
-      </div>
-      ${diferenca !== null && Math.abs(diferenca) >= 100 ? `
-        <div class="brc-diff ${diferenca > 0 ? 'pos' : 'neg'}">
-          Diferença vs calculado:
-          <strong>${diferenca > 0 ? '+' : ''}${formatMoney(diferenca)}</strong>
-          ${diferenca > 0 ? '· o BPI tem mais do que o esperado' : '· o BPI tem menos do que o esperado'}
+      <div class="bank-contas-grid">
+        <div>
+          <div class="bc-lbl">Conta à Ordem${anoCorrente ? '' : ''}</div>
+          <div class="bc-val">${formatMoney(saldo)}</div>
+          <div class="bc-sub">em gestão</div>
         </div>
-      ` : (diferenca !== null && Math.abs(diferenca) < 100 ? `
-        <div class="brc-diff ok">✓ Calculado bate com o real (margem < 1€)</div>
-      ` : '')}
-    </div>
-  ` : `
-    <div class="bank-real-card empty">
-      <div class="brc-head">
-        <span class="brc-lbl">Saldo Real BPI</span>
-        <button class="btn-link" id="btn-edit-saldo-real">Registar</button>
+        <div>
+          <div class="bc-lbl">Conta Poupança</div>
+          <div class="bc-val">${poup != null ? formatMoney(poup) : '—'}</div>
+          <div class="bc-sub">reservado${poup != null && saldoConhecido?.data ? ` · registo de ${formatDate(saldoConhecido.data)}` : ''}</div>
+        </div>
       </div>
-      <p style="margin:6px 0 0 0;font-size:12px;color:var(--text-muted)">
-        Sem registo · clica em "Registar" para introduzir o saldo atual do BPI.
-      </p>
     </div>
   `;
 
-  // Resumo no topo
+  // v2.19 · No ano do início de gestão (2026) os valores só contam desde o marco → asterisco.
+  const ast = marco ? '*' : '';
   containerRef.querySelector('#saldo-resumo').innerHTML = `
-    ${saldoConhecidoHtml}
+    ${contasHtml}
     <div class="bank-summary">
-      <div class="bs-lbl">Saldo Calculado · ${ano}${marco ? ` · desde ${formatDate(marco.dataInicio)}` : ''}</div>
+      <div class="bs-lbl">${anoCorrente ? `Saldo atual · ${ano}` : `Saldo a 31/12/${ano}`}</div>
       <div class="bs-value">${formatMoney(saldo)}</div>
-      <div class="bs-formula">
-        <span title="${marco ? `Saldo inicial à data ${formatDate(marco.dataInicio)}` : 'Saldo inicial'}">${formatMoney(saldoInicial)}${saldoInicialEstimado ? ' <small title="Transitado do saldo calculado do ano anterior · fica definitivo no Fecho de Exercício" style="color:#b45309">(provisório)</small>' : ''}</span>
-        <span class="op">+</span>
-        <span class="rec" title="${marco ? 'Receitas após o marco' : 'Receitas'}">${formatMoney(receitas)}</span>
-        <span class="op">−</span>
-        <span class="desp" title="${marco ? 'Despesas após o marco' : 'Despesas'}">${formatMoney(despesas)}</span>
+      <div class="bs-parts">
+        <div><span class="bs-part-lbl">Saldo inicial a 1 de janeiro${ast}</span><span class="bs-part-val">${formatMoney(saldoInicial)}${saldoInicialEstimado ? ' <small title="Transitado do saldo calculado do ano anterior · fica definitivo no Fecho de Exercício">(provisório)</small>' : ''}</span></div>
+        <div><span class="bs-part-lbl">Entradas${ast}</span><span class="bs-part-val rec">+ ${formatMoney(receitas)}</span></div>
+        <div><span class="bs-part-lbl">Saídas${ast}</span><span class="bs-part-val desp">− ${formatMoney(despesas)}</span></div>
       </div>
-      ${marco ? `<div class="bs-marco-hint">Início de gestão: <strong>${formatDate(marco.dataInicio)}</strong> · movimentos anteriores são apenas histórico</div>` : ''}
+      ${marco ? `<div class="bs-marco-hint">* Valores apenas posteriores a ${formatDate(marco.dataInicio)} (início de gestão na app). O saldo inicial é o saldo nessa data.</div>` : ''}
     </div>
   `;
 
@@ -163,7 +154,7 @@ async function renderAll() {
     cancelado: r.cancelado
   }));
 
-  const outros = (await store.queryDocs('outrosRecebimentos', { ano })).filter(filtroMarco).map(o => ({
+  const outros = (await store.queryDocs('outrosRecebimentos', { ano })).filter(o => !o.espelhoDeRecibo).filter(filtroMarco).map(o => ({
     id: 'o-' + o.id,
     data: o.data,
     descricao: o.descricao,

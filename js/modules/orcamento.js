@@ -33,6 +33,7 @@ import * as store from '../store/local-store.js';
 import * as exercicio from './exercicio.js';
 import * as rubricas from './rubricas.js';
 import * as despesas from './despesas.js';
+import * as quotasLedger from './quotas-ledger.js';
 
 function uid() {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
@@ -154,31 +155,102 @@ export async function atualizar(orcamentoId, updates) {
   return await store.setDoc('orcamentos', merged);
 }
 
-export async function aprovar(orcamentoId, operatorName) {
+/**
+ * v2.28 · Simula a aprovação: compara a quota nova de cada condómino com a atual
+ * (provisória) e calcula a diferença a acertar se o efeito for retroativo.
+ * @param {object} opts { efeito: 'retroativo' | 'desde', desdeMes: 1..12 }
+ * @returns {Promise<{linhas, erros, efeito, desdeMes, totalDiferenca_centimos}>}
+ */
+export async function simularAprovacao(orcamentoId, opts = {}) {
+  const orc = await store.getDoc('orcamentos', orcamentoId);
+  if (!orc) throw new Error('Orçamento não encontrado.');
+  const ano = String(orc.ano);
+  const efeito = opts.efeito === 'desde' ? 'desde' : 'retroativo';
+  const desdeMes = efeito === 'desde' ? Math.min(12, Math.max(1, parseInt(opts.desdeMes, 10) || 1)) : 1;
+  const novas = orc.quotas?.quotasMensaisPorTenant || {};
+  const tenants = (await store.listDocs('tenants')).filter(t => !t.inativoEm)
+    .sort((a, b) => (a.fraction || '').localeCompare(b.fraction || ''));
+  const ledger = await quotasLedger.getLedger(ano);
+
+  const linhas = [], erros = [];
+  let totalDiferenca = 0;
+  for (const t of tenants) {
+    if (novas[t.id] === undefined) continue;
+    const nova = novas[t.id] || 0;
+    const atual = t.rentByYear?.[ano] || 0;
+    if (atual && nova < atual) {
+      erros.push(`${t.fraction}: a quota nova (${eur(nova)}) é inferior à atual (${eur(atual)}). As quotas não podem descer.`);
+    }
+    if (efeito === 'desde' && desdeMes > 1 && t.rentChangeByYear?.[ano] && nova !== atual) {
+      erros.push(`${t.fraction}: já tem uma alteração de quota em ${ano}. Para mudar de novo, usa "retroativo a janeiro".`);
+    }
+    // diferença a acertar = meses já pagos (total ou parcialmente) que passam a valer a quota nova
+    let diferenca = 0; const meses = [];
+    if (nova > atual) {
+      const pags = ledger?.pagamentos?.[t.id] || {};
+      for (let m = desdeMes; m <= 12; m++) {
+        const mref = `${ano}-${String(m).padStart(2, '0')}`;
+        const pago = pags[mref] || 0;
+        if (pago > 0 && pago < nova) { diferenca += nova - pago; meses.push(mref); }
+      }
+    }
+    totalDiferenca += diferenca;
+    linhas.push({ tenantId: t.id, fraction: t.fraction, name: t.name, atual, nova, diferenca_centimos: diferenca, mesesComDiferenca: meses });
+  }
+  return { ano, efeito, desdeMes, linhas, erros, totalDiferenca_centimos: totalDiferenca };
+}
+
+/**
+ * Aprova o orçamento e aplica as quotas.
+ * @param {object} opts { efeito: 'retroativo' (default) | 'desde', desdeMes }
+ *  - retroativo: a quota nova vale para todos os meses do ano (meses já pagos ficam
+ *    com diferença a pagar).
+ *  - desde: os meses anteriores a `desdeMes` mantêm a quota provisória.
+ */
+export async function aprovar(orcamentoId, operatorName, opts = {}) {
   const orc = await store.getDoc('orcamentos', orcamentoId);
   if (!orc) throw new Error('Orçamento não encontrado.');
   if (orc.estado !== 'rascunho') throw new Error('Apenas rascunhos podem ser aprovados.');
+  const sim = await simularAprovacao(orcamentoId, opts);
+  if (sim.erros.length) throw new Error(sim.erros.join('\n'));
+
   orc.estado = 'aprovado';
   orc.aprovadoEm = Date.now();
   orc.aprovadoPor = operatorName || null;
+  orc.efeitoQuotas = { tipo: sim.efeito, desdeMes: sim.desdeMes };
   await store.setDoc('orcamentos', orc);
-  await aplicarQuotasAosTenants(orc);
+  await aplicarQuotasAosTenants(orc, sim, operatorName);
   // v2.15 · se o ano tinha quotas provisórias (copiadas no fecho), passam a aprovadas
   try { await exercicio.marcarQuotasAprovadas(orc.ano, operatorName); }
   catch (e) { console.warn('[orcamento] marcarQuotasAprovadas:', e); }
-  return orc;
+  return { orcamento: orc, simulacao: sim };
 }
 
-async function aplicarQuotasAosTenants(orc) {
+async function aplicarQuotasAosTenants(orc, sim, operatorName) {
+  const ano = String(orc.ano);
   const quotas = orc.quotas?.quotasMensaisPorTenant || {};
   const tenants = await store.listDocs('tenants');
   for (const t of tenants) {
     if (quotas[t.id] === undefined) continue;
-    t.rentByYear = t.rentByYear || {};
-    t.rentByYear[orc.ano] = quotas[t.id];
+    const nova = quotas[t.id];
+    const atual = t.rentByYear?.[ano] || 0;
+    t.rentByYear = { ...(t.rentByYear || {}), [ano]: nova };
+    const alteracoes = { ...(t.rentChangeByYear || {}) };
+    if (sim.efeito === 'desde' && sim.desdeMes > 1 && atual && nova !== atual) {
+      alteracoes[ano] = {
+        desdeMes: sim.desdeMes, anterior: atual,
+        alteradoEm: new Date().toISOString(), alteradoPor: operatorName || null,
+        origem: `orçamento ${ano} v${orc.versao || 1}`,
+      };
+    } else if (sim.efeito === 'retroativo') {
+      delete alteracoes[ano];   // vale para o ano todo
+    }
+    t.rentChangeByYear = alteracoes;
     await store.setDoc('tenants', t);
   }
 }
+
+function eur(c) { return ((c || 0) / 100).toFixed(2).replace('.', ',') + ' €'; }
 
 export async function descartarRascunho(orcamentoId) {
   const orc = await store.getDoc('orcamentos', orcamentoId);

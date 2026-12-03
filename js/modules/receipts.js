@@ -90,14 +90,19 @@ export async function emitir(data) {
 
   const saved = await store.setDoc('receipts', doc);
 
-  // v1.0.34 · recibos de quota REAIS (não auditoria-only) actualizam o ledger 2026.
+  // Recibos de quota REAIS (não auditoria-only) actualizam o ledger do ano de cada mês.
   // A quota coberta = valor recebido + saldo usado − excesso (igual a quotaCobertaPorRecibo).
   if (data.tipo === 'quota' && !doc.excluirDeContagem && !doc.auditoria) {
     try {
       const quotaCoberta = (doc.valor_centimos || 0)
         + (doc.saldoUsado_centimos || 0)
         - (doc.excesso_centimos || 0);
-      await quotasLedger.registarPagamento(doc.tenantId, doc.mesReferencia, quotaCoberta);
+      const aloc = await quotasLedger.registarPagamento(doc.tenantId, doc.mesReferencia, quotaCoberta);
+      // v2.28 · guarda a distribuição por mês, para reverter exatamente no cancelamento
+      if (aloc && Object.keys(aloc).length) {
+        saved.quotaAlloc = aloc;
+        await store.setDoc('receipts', saved);
+      }
     } catch (e) {
       console.warn('[receipts] Falhou actualizar ledger de quotas:', e);
     }
@@ -181,6 +186,16 @@ export async function cancelar(receiptId, motivo) {
   if (!original) throw new Error('Recibo não encontrado.');
   if (original.cancelado) throw new Error('Recibo já estornado.');
   await exercicio.assertAberto(original.data || original.ano, 'cancelar recibos');  // v2.15
+  // v2.15 · se o recibo tem uma entrada espelho em Outros Recebimentos, cancela-a também
+  if (original.outroRecebimentoId) {
+    const esp = await store.getDoc('outrosRecebimentos', original.outroRecebimentoId);
+    if (esp && esp.espelhoDeRecibo && !esp.cancelado) {
+      esp.cancelado = true;
+      esp.canceladoEm = Date.now();
+      esp.motivoCancelamento = `Recibo ${original.recibo_numero} cancelado`;
+      await store.setDoc('outrosRecebimentos', esp);
+    }
+  }
 
   // Marcar o original
   original.cancelado = true;
@@ -196,7 +211,7 @@ export async function cancelar(receiptId, motivo) {
       const quotaCoberta = (original.valor_centimos || 0)
         + (original.saldoUsado_centimos || 0)
         - (original.excesso_centimos || 0);
-      await quotasLedger.reverterPagamento(original.tenantId, original.mesReferencia, quotaCoberta);
+      await quotasLedger.reverterPagamento(original.tenantId, original.mesReferencia, quotaCoberta, original.quotaAlloc || null);
     } catch (e) {
       console.warn('[receipts] Falhou reverter ledger de quotas no cancelamento:', e);
     }
@@ -312,7 +327,7 @@ function quotaCobertaPorRecibo(recibo) {
 export async function valorPagoNoMes(tenantId, mesRef) {
   // v1.0.34 · 2026 é servido pelo ledger explícito (fonte de verdade forçada).
   // Outros anos mantêm o cálculo derivado dos recibos.
-  const doLedger = await quotasLedger.valorPagoNoMes2026(tenantId, mesRef);
+  const doLedger = await quotasLedger.valorPagoNoMes(tenantId, mesRef);
   if (doLedger !== null) return doLedger;
 
   const recs = await recibosDeCondominoNoMes(tenantId, mesRef);
@@ -320,6 +335,34 @@ export async function valorPagoNoMes(tenantId, mesRef) {
     const meses = (r.mesReferencia || []).length || 1;
     return sum + Math.round(quotaCobertaPorRecibo(r) / meses);
   }, 0);
+}
+
+/**
+ * v2.15 · Regra de caixa para quotas pagas noutro ano.
+ * Um recibo conta no ano em que o dinheiro entra (data do recibo), mesmo que pague
+ * meses de outro ano. O ledger continua por mês de referência (para saber quem deve),
+ * por isso o relatório do exercício precisa deste ajuste:
+ *   anteriores_centimos       → quotas de anos ANTERIORES recebidas em `ano`  (somam a `ano`)
+ *   recebidasDepois_centimos  → quotas de `ano` recebidas em anos SEGUINTES   (saem de `ano`)
+ * Só meses com ledger (>= 2026); divisão por mês igual à do ledger.
+ */
+export async function ajusteCaixaQuotas(ano) {
+  const a = String(ano);
+  const todos = await store.listDocs('receipts');
+  let anteriores = 0, depois = 0;
+  for (const r of todos) {
+    if (r.tipo !== 'quota' || r.cancelado || r.estornoDe || r.excluirDeContagem || r.auditoria) continue;
+    const anoRec = String(r.ano || (r.data || '').slice(0, 4));
+    const meses = (r.mesReferencia || []).filter(m => quotasLedger.anoTemLedger(m.slice(0, 4)));
+    if (!meses.length) continue;
+    const porMes = Math.round(quotaCobertaPorRecibo(r) / meses.length);
+    for (const m of meses) {
+      const anoMes = m.slice(0, 4);
+      if (anoRec === a && anoMes < a) anteriores += porMes;
+      if (anoMes === a && anoRec > a) depois += porMes;
+    }
+  }
+  return { anteriores_centimos: anteriores, recebidasDepois_centimos: depois };
 }
 
 /**

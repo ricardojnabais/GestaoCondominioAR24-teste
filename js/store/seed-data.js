@@ -140,10 +140,3 @@ export async function seedIfEmpty() {
   return true;
 }
 
-/**
- * Reset hard: apaga tudo e re-faz seed. Útil para testes.
- */
-export async function resetAndSeed() {
-  if (!confirm('Apagar todos os dados de teste e voltar ao estado inicial?')) return;
-  store.clearAll();
-}

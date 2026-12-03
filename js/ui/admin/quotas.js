@@ -84,6 +84,7 @@ export async function render(container) {
           </style>
         </div>
 
+        <div id="quotas-aviso"></div>
         <div id="quotas-table"></div>
       </main>
     </div>
@@ -105,6 +106,14 @@ export async function render(container) {
 
 async function renderTable() {
   const ano = state.ano;
+  // v2.28 · aviso de quotas provisórias (até a assembleia aprovar o orçamento)
+  const avisoEl = document.querySelector('#quotas-aviso');
+  if (avisoEl) {
+    const prov = await exercicio.quotasSaoProvisorias(ano).catch(() => false);
+    avisoEl.innerHTML = prov
+      ? `<div class="q-aviso-prov">Quotas de ${ano} <strong>provisórias</strong> (iguais às de ${Number(ano) - 1}) até a assembleia aprovar o orçamento. Ao aprovar, escolhes se a quota nova é retroativa a janeiro ou só a partir de um mês.</div>`
+      : '';
+  }
   const months = monthsOfYear(ano);
   const currentMonth = currentMonthRef();
 
@@ -116,12 +125,12 @@ async function renderTable() {
   let totalSaldosGlobal = 0;
 
   for (const t of tenants) {
-    const quotaMensal = t.rentByYear?.[ano] || 0;
     const cells = [];
     let totalPago = 0;
     let totalEsperado = 0;
 
     for (const m of months) {
+      const quotaMensal = quotasLedger.quotaDoMes(t, m);   // v2.28
       const pago = await receipts.valorPagoNoMes(t.id, m);
       const isPast = m <= currentMonth;
       totalPago += pago;
@@ -172,7 +181,7 @@ async function renderTable() {
         <div class="q-row-tenant">
           <div class="q-frac">${r.tenant.fraction}</div>
           <div class="q-name">${r.tenant.name}</div>
-          <div class="q-quota">${formatMoney(r.tenant.rentByYear?.[ano] || 0)}/mês · ${r.tenant.permilage}‰</div>
+          <div class="q-quota">${quotaLabel(r.tenant, ano)} · ${r.tenant.permilage}‰</div>
         </div>
       </td>
       ${r.cells.map(c => `
@@ -343,3 +352,13 @@ async function renderDividasArrastadas(ano) {
   `;
 }
 
+
+/** "48,00 €/mês" ou, com alteração a meio do ano, "48,00 € → 52,00 €/mês (abr)". */
+function quotaLabel(t, ano) {
+  const atual = t.rentByYear?.[ano] || 0;
+  const alt = quotasLedger.alteracaoQuota(t, ano);
+  if (alt && alt.desdeMes > 1 && alt.anterior !== atual) {
+    return `${formatMoney(alt.anterior)} → ${formatMoney(atual)}/mês (${MESES_SHORT[alt.desdeMes - 1].toLowerCase()})`;
+  }
+  return `${formatMoney(atual)}/mês`;
+}

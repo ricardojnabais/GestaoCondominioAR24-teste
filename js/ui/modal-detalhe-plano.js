@@ -61,7 +61,7 @@ async function render() {
   document.body.appendChild(modalEl);
   document.body.style.overflow = 'hidden';
 
-  bindEvents(plano);
+  bindEvents(plano, prog);
 }
 
 function buildHTML(plano, prog, porTenant) {
@@ -190,7 +190,7 @@ function buildHTML(plano, prog, porTenant) {
   `;
 }
 
-function bindEvents(plano) {
+function bindEvents(plano, prog) {
   modalEl.querySelector('#pd-close').addEventListener('click', close);
   modalEl.querySelector('#pd-close-bottom').addEventListener('click', close);
   modalEl.addEventListener('click', (e) => { if (e.target === modalEl) close(); });

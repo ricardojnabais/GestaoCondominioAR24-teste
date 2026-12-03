@@ -9,7 +9,6 @@
 import * as comunicacoes from '../modules/comunicacoes.js';
 import * as store from '../store/local-store.js';
 import * as auth from '../auth/local-auth.js';
-import * as push from '../modules/push.js';
 
 let modalEl = null;
 let onSuccessCallback = null;
@@ -133,17 +132,15 @@ async function submit() {
     const c = await comunicacoes.criarPorAdmin(data, session?.operatorName || 'Administração');
     close();
 
-    let destinatariosLabel, destinatariosPush;
+    let destinatariosLabel;
     if (tipo === 'institucional') {
       destinatariosLabel = 'TODOS os condóminos';
-      destinatariosPush = 'todos';
     } else {
       const tenant = await store.getDoc('tenants', tenantId);
       destinatariosLabel = tenant?.name || 'destinatário';
-      destinatariosPush = [tenantId];
     }
 
-    await mostrarPosCriacao(c, destinatariosLabel, destinatariosPush);
+    await mostrarPosCriacao(destinatariosLabel);
 
     if (onSuccessCallback) onSuccessCallback(c);
   } catch (e) {
@@ -151,13 +148,7 @@ async function submit() {
   }
 }
 
-async function mostrarPosCriacao(comunicacao, destinatariosLabel, destinatariosPush) {
-  // Verificar se push está configurado
-  const config = await store.getDoc('meta', 'config');
-  // Push adiado para v2.0 · forçar a flag a false para esconder UI
-  const pushConfigurado = false;
-  // const pushConfigurado = !!config?.push?.apiUrl && !!config?.push?.adminApiKey;
-
+async function mostrarPosCriacao(destinatariosLabel) {
   const dlg = document.createElement('div');
   dlg.className = 'modal-overlay';
   dlg.innerHTML = `
@@ -168,22 +159,10 @@ async function mostrarPosCriacao(comunicacao, destinatariosLabel, destinatariosP
       </div>
       <div class="modal-body">
         <p>Comunicação enviada a <strong>${destinatariosLabel}</strong>.</p>
-        <p class="hint" style="font-size:12px">A mensagem fica visível na app dos condóminos.</p>
-
-        ${pushConfigurado ? `
-          <div class="post-actions" style="margin-top:18px;display:flex;gap:10px;flex-wrap:wrap">
-            <button class="btn primary" id="pc-push">🔔 Notificar por Push</button>
-            <button class="btn ghost" id="pc-skip">Saltar</button>
-          </div>
-          <div id="pc-result" style="margin-top:10px;font-size:13px"></div>
-        ` : `
-          <div class="post-actions" style="margin-top:18px;display:flex;gap:10px">
-            <button class="btn primary" id="pc-skip">Fechar</button>
-          </div>
-          <p class="hint" style="margin-top:10px;font-size:11px">
-            Os destinatários vão ver a comunicação ao abrir a app.
-          </p>
-        `}
+        <p class="hint" style="font-size:12px">A mensagem fica visível na app dos condóminos, ao abrirem a app.</p>
+        <div class="post-actions" style="margin-top:18px;display:flex;gap:10px">
+          <button class="btn primary" id="pc-skip">Fechar</button>
+        </div>
       </div>
     </div>
   `;
@@ -191,34 +170,4 @@ async function mostrarPosCriacao(comunicacao, destinatariosLabel, destinatariosP
   const close = () => dlg.remove();
   dlg.querySelector('#pc-close').addEventListener('click', close);
   dlg.querySelector('#pc-skip').addEventListener('click', close);
-
-  const btnPush = dlg.querySelector('#pc-push');
-  if (btnPush) {
-    btnPush.addEventListener('click', async () => {
-      btnPush.disabled = true;
-      btnPush.textContent = 'A enviar…';
-      const elRes = dlg.querySelector('#pc-result');
-      try {
-        const res = await push.notificar({
-          title: comunicacao.assunto,
-          body: comunicacao.mensagem.length > 120
-            ? comunicacao.mensagem.slice(0, 120) + '…'
-            : comunicacao.mensagem,
-          url: '/?route=condomino/comunicacoes',
-          destinatarios: destinatariosPush
-        });
-        elRes.innerHTML = `
-          <div class="push-ok" style="margin:0">
-            ✓ Enviadas <strong>${res.enviados}</strong>
-            ${res.falhados > 0 ? ` · ${res.falhados} falharam` : ''}
-            ${res.removidos > 0 ? ` · ${res.removidos} subscrições expiradas removidas` : ''}
-          </div>`;
-        btnPush.textContent = '✓ Enviado';
-      } catch (e) {
-        elRes.innerHTML = `<div class="push-warn" style="margin:0">✗ ${e.message}</div>`;
-        btnPush.disabled = false;
-        btnPush.textContent = '🔔 Notificar por Push';
-      }
-    });
-  }
 }

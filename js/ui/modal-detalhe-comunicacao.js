@@ -14,7 +14,6 @@
 
 import * as comunicacoes from '../modules/comunicacoes.js';
 import * as store from '../store/local-store.js';
-import { icon } from './icons.js';
 
 let modalEl = null;
 let currentOpts = null;

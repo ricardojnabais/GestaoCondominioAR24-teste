@@ -28,10 +28,6 @@ export function isFirebaseAvailable() {
   return !!(window.__firebase?.auth && window.__firebase?.authFns);
 }
 
-export function currentFirebaseUser() {
-  return window.__firebase?.auth?.currentUser || null;
-}
-
 /**
  * Abrir popup Google Sign-In. Valida email contra whitelist.
  * Em iOS Safari standalone, popup pode não funcionar · usa redirect como fallback.

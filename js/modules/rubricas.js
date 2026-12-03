@@ -13,6 +13,7 @@
  */
 
 import * as store from '../store/local-store.js';
+import * as exercicio from './exercicio.js';
 
 /**
  * Lista todas as rúbricas.
@@ -101,4 +102,75 @@ export async function reactivar(rubricaId) {
  */
 export async function ativas() {
   return listar({ ativasApenas: true });
+}
+
+/**
+ * v2.20 · Conta as despesas de uma rúbrica (todas as datas), para pré-visualizar a mudança.
+ * @returns {Promise<{n:number, total_centimos:number, anos:string[]}>}
+ */
+export async function resumoDespesas(rubricaId) {
+  const todas = await store.listDocs('pagamentosDespesa');
+  const lista = todas.filter(d => d.rubricaId === rubricaId);
+  const validas = lista.filter(d => !d.cancelada && !d.cancelado && !d.estornoDe);
+  return {
+    n: validas.length,
+    nTotal: lista.length,
+    total_centimos: validas.reduce((s, d) => s + (d.valor_centimos || 0), 0),
+    anos: [...new Set(lista.map(d => String(d.ano || (d.data || '').slice(0, 4))))].sort(),
+  };
+}
+
+/**
+ * v2.20 · Move TODAS as despesas de uma rúbrica para outra (inclui anuladas e estornos,
+ * para os pares ficarem juntos). Corrige despesas lançadas na rúbrica errada, por exemplo
+ * "Intervenções Condomínio" → "Obras / Intervenções" (a que tem orçamento).
+ *
+ * - Recusa se alguma despesa for de um exercício fechado.
+ * - Guarda o histórico da mudança em cada despesa (historicoRubrica).
+ * - Opcionalmente desativa a rúbrica de origem (fica vazia).
+ */
+export async function moverDespesas(origemId, destinoId, operatorName, { desativarOrigem = false } = {}) {
+  if (!origemId || !destinoId) throw new Error('Escolhe a rúbrica de destino.');
+  if (origemId === destinoId) throw new Error('A rúbrica de destino tem de ser diferente.');
+  const origem = await store.getDoc('rubricas', origemId);
+  if (!origem) throw new Error('Rúbrica não encontrada.');
+  const todas = await store.listDocs('pagamentosDespesa');
+  const lista = todas.filter(d => d.rubricaId === origemId);
+  const r = await moverListaDespesas(lista, destinoId, operatorName, origem.nome);
+  if (desativarOrigem && !origem.terminadaEm) {
+    origem.terminadaEm = Date.now();
+    origem.terminadaPor = operatorName || null;
+    origem.fundidaEm = destinoId;
+    await store.setDoc('rubricas', origem);
+  }
+  return r;
+}
+
+/**
+ * v2.21 · Move uma LISTA de despesas para a rúbrica de destino (base de moverDespesas e das
+ * migrações, que também apanham despesas importadas só com o nome da rúbrica).
+ */
+export async function moverListaDespesas(lista, destinoId, operatorName, origemNome = null) {
+  const destino = await store.getDoc('rubricas', destinoId);
+  if (!destino) throw new Error('Rúbrica de destino não encontrada.');
+  if (destino.terminadaEm) throw new Error(`A rúbrica "${destino.nome}" está inativa. Ativa-a primeiro.`);
+  const anos = [...new Set(lista.map(d => String(d.ano || (d.data || '').slice(0, 4))))];
+  for (const a of anos) {
+    if (await exercicio.isFechado(a)) {
+      throw new Error(`Há despesas desta rúbrica no exercício ${a}, que está fechado. Reabre-o primeiro.`);
+    }
+  }
+  const agora = new Date().toISOString();
+  let total = 0, n = 0;
+  for (const d of lista) {
+    d.historicoRubrica = [...(d.historicoRubrica || []), {
+      de: d.rubricaId || null, deNome: d.rubricaNome || origemNome || null,
+      para: destinoId, paraNome: destino.nome, em: agora, por: operatorName || null,
+    }];
+    d.rubricaId = destinoId;
+    d.rubricaNome = destino.nome;
+    await store.setDoc('pagamentosDespesa', d);
+    if (!d.cancelada && !d.cancelado && !d.estornoDe) { n++; total += d.valor_centimos || 0; }
+  }
+  return { n, nTotal: lista.length, total_centimos: total };
 }

@@ -180,6 +180,45 @@ export async function bootstrap() {
   return bootstrapPromise;
 }
 
+/**
+ * v2.23 · Lê UM documento diretamente do servidor (sem passar pelo cache das subscrições).
+ * Usado no login do condómino: nesse momento as subscrições foram criadas ANTES do login
+ * (ecrã de entrada, sem sessão) e o cache de 'tenants' está vazio → "Fração não encontrada".
+ */
+export async function lerDocDireto(col, id) {
+  if (!window.__firebase?.db) throw new Error('Firebase não inicializado.');
+  const fs = await import('https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js');
+  const snap = await fs.getDoc(fs.doc(window.__firebase.db, col, id));
+  return snap.exists() ? { id: snap.id, ...snap.data() } : null;
+}
+
+/**
+ * v2.23 · Desfaz as subscrições e o cache para que a próxima leitura volte a subscrever
+ * conforme a sessão ATUAL (admin = tudo; condómino = só o seu). Chamado logo após o login.
+ */
+export function reiniciar() {
+  for (const u of unsubs.values()) { try { u(); } catch (e) { /* ignora */ } }
+  unsubs.clear();
+  cache.clear();
+  bootstrapPromise = null;
+  console.log('[Firestore] subscrições reiniciadas para a nova sessão');
+}
+
+/**
+ * v2.27 · Atualiza UM campo (caminho) de um documento sem reescrever o resto (updateDoc).
+ */
+export async function atualizarCampo(col, id, caminho, valor) {
+  await bootstrap();
+  const fs = await import('https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js');
+  await fs.updateDoc(fs.doc(window.__firebase.db, col, id), new fs.FieldPath(...caminho), valor);
+  const item = ensureCache(col).find(d => d.id === id);
+  if (item) {
+    let o = item;
+    for (const k of caminho.slice(0, -1)) { if (!o[k] || typeof o[k] !== 'object') o[k] = {}; o = o[k]; }
+    o[caminho[caminho.length - 1]] = valor;
+  }
+}
+
 function ensureCache(col) {
   if (!cache.has(col)) cache.set(col, []);
   return cache.get(col);
@@ -197,7 +236,7 @@ export async function getDoc(col, id) {
 
 export async function setDoc(col, data) {
   await bootstrap();
-  const { doc, setDoc: fsSetDoc, collection } = window.__firebase.firestoreFns;
+  const { doc, setDoc: fsSetDoc } = window.__firebase.firestoreFns;
   const db = window.__firebase.db;
   const docData = { ...data };
   if (!docData.id) docData.id = generateId();
@@ -310,7 +349,7 @@ export async function exportAll() {
  */
 export async function importAll(data) {
   await bootstrap();
-  const { doc, writeBatch, collection } = window.__firebase.firestoreFns;
+  const { doc, writeBatch } = window.__firebase.firestoreFns;
   const db = window.__firebase.db;
   let totalDocs = 0;
 

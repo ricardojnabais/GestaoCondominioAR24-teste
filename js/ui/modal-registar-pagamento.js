@@ -10,6 +10,7 @@
 
 import * as store from '../store/local-store.js';
 import * as receipts from '../modules/receipts.js';
+import * as quotasLedger from '../modules/quotas-ledger.js';
 import * as planos from '../modules/planos.js';
 import * as prestacoes from '../modules/prestacoes.js';
 import { todayISO, formatMoney, parseMoney, formatMonth, monthsOfYear } from '../utils/format.js';
@@ -257,8 +258,7 @@ async function refreshChips() {
       const tenant = tenants.find(t => t.id === tenantId);
       for (const chip of grid.querySelectorAll('.chip-month')) {
         const month = chip.dataset.month;
-        const ano = month.split('-')[0];
-        const quotaMensal = tenant?.rentByYear?.[ano] || 0;
+        const quotaMensal = quotasLedger.quotaDoMes(tenant, month);
         const pago = await receipts.valorPagoNoMes(tenantId, month);
         chip.classList.remove('disabled', 'partial');
         if (pago > 0 && pago >= quotaMensal) {
@@ -337,11 +337,9 @@ async function refreshComputation() {
 
   if (tipo === 'quota') {
     const tenant = tenants.find(t => t.id === tenantId);
-    const ano = selectedChips[0].dataset.month.split('-')[0];
-    const quotaMensal = tenant?.rentByYear?.[ano] || 0;
-
     for (const chip of selectedChips) {
       const m = chip.dataset.month;
+      const quotaMensal = quotasLedger.quotaDoMes(tenant, m);   // v2.28
       const jaPago = await receipts.valorPagoNoMes(tenantId, m);
       const emFalta = Math.max(0, quotaMensal - jaPago);
       esperado += emFalta;

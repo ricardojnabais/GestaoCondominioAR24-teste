@@ -12,9 +12,12 @@ import * as receipts from '../../modules/receipts.js';
 import * as quotasLedger from '../../modules/quotas-ledger.js';
 import * as emAberto from '../../modules/em-aberto.js';
 import * as comunicacoes from '../../modules/comunicacoes.js';
-import * as push from '../../modules/push.js';
-import { icon } from '../icons.js';
+import * as condominioInfo from '../../modules/condominio-info.js';
+
 import { formatMoney, currentMonthRef, monthsOfYear } from '../../utils/format.js';
+
+/** IBAN do condomínio (reserva, se ainda não estiver em Dados do condomínio). */
+const IBAN_RESERVA = 'PT50 0010 0000 3632 2570 0014 4';
 
 export async function render(container) {
   const session = auth.getSession();
@@ -36,10 +39,10 @@ export async function render(container) {
   const currMes = currentMonthRef();
   const meses = monthsOfYear(ano).filter(m => m <= currMes);
   const hoje = new Date();
-  let pagoYTD = 0, totalAtraso = 0, totalAPagamento = 0;
+  let totalAtraso = 0, totalAPagamento = 0;
   for (const m of meses) {
+    const quotaMensal = quotasLedger.quotaDoMes(tenant, m);   // v2.28
     const pago = await receipts.valorPagoNoMes(tenantId, m);
-    pagoYTD += pago;
     const estado = quotasLedger.estadoQuotaMref({
       pago_centimos: pago, quota_centimos: quotaMensal, mref: m, hoje,
     });
@@ -53,117 +56,119 @@ export async function render(container) {
       .filter(d => d.tenantId === tenantId)
       .reduce((s, d) => s + (d.valor_centimos || 0), 0);
   } catch (e) { /* silencioso · não bloqueia o início */ }
-  let statusLabel, statusCls, statusVal;
-  if (saldo > 0) {
-    statusLabel = 'Saldo a favor';
-    statusCls = 'kpi-green';
-    statusVal = formatMoney(saldo);
-  } else if (totalAtraso > 0) {
-    statusLabel = 'Em atraso';
-    statusCls = 'kpi-red';
-    statusVal = '−' + formatMoney(totalAtraso);
-  } else if (totalAPagamento > 0) {
-    statusLabel = 'A pagamento (até dia 8)';
-    statusCls = 'kpi-blue';
-    statusVal = formatMoney(totalAPagamento);
-  } else {
-    statusLabel = 'Quotas em dia';
-    statusCls = 'kpi-green';
-    statusVal = '✓';
+  // ── v2.24 · Portal redesenhado (letra e botões grandes, menos escolhas) ──
+  const cond = await condominioInfo.obter().catch(() => ({}));
+  const iban = (cond?.iban || IBAN_RESERVA).trim();
+
+  // Último mês pago (para "Quotas pagas até …") e próximo pagamento
+  let ultimoPago = null;
+  for (const m of monthsOfYear(ano)) {
+    const pago = await receipts.valorPagoNoMes(tenantId, m);
+    const q = quotasLedger.quotaDoMes(tenant, m);
+    if (q > 0 && pago >= q - 100) ultimoPago = m; else if (m <= currMes) break;
+  }
+  let proximo = null;
+  for (const m of [...monthsOfYear(ano), ...monthsOfYear(String(Number(ano) + 1))]) {
+    if (m < currMes) continue;
+    const pago = await receipts.valorPagoNoMes(tenantId, m);
+    const q = quotasLedger.quotaDoMes(tenant, m) || quotaMensal;
+    if (q > 0 && pago < q - 100) { proximo = { mes: m, valor: q - pago }; break; }
   }
 
-  // Pago no mês corrente?
-  const pagoMesAtual = await receipts.valorPagoNoMes(tenantId, currMes);
-  const mesAtualNome = nomeMes(parseInt(currMes.split('-')[1], 10));
-  const mesAtualLabel = pagoMesAtual >= quotaMensal
-    ? '✓ Paga'
-    : (pagoMesAtual > 0 ? 'Parcial' : 'Em aberto');
-  const mesAtualCls = pagoMesAtual >= quotaMensal ? 'kpi-green'
-                    : pagoMesAtual > 0 ? 'kpi-amber'
-                    : 'kpi-red';
+  let estado;
+  if (totalAtraso > 0) {
+    estado = { cls: 'pt-status-red', icone: '!', titulo: `Tem ${formatMoney(totalAtraso)} em atraso`,
+      sub: 'Veja os meses em falta em "A minha conta".' };
+  } else if (totalAPagamento > 0) {
+    estado = { cls: 'pt-status-amber', icone: '€', titulo: 'Quota do mês por pagar',
+      sub: `${formatMoney(totalAPagamento)} · pode pagar até dia 8.` };
+  } else {
+    estado = { cls: 'pt-status-green', icone: '✓', titulo: 'Está em dia',
+      sub: ultimoPago ? `Quotas pagas até ${nomeMes(parseInt(ultimoPago.slice(5, 7), 10)).toLowerCase()} de ${ultimoPago.slice(0, 4)}` : 'Sem quotas em falta' };
+  }
+
+  // Última mensagem
+  let ultima = null;
+  try { ultima = (await comunicacoes.listarParaCondomino(tenantId))[0] || null; } catch (e) { /* sem mensagens */ }
+  const primeiroNome = (tenantName || '').split(' ')[0];
+  const refPag = proximo ? `${fraction} · ${nomeMes(parseInt(proximo.mes.slice(5, 7), 10))} ${proximo.mes.slice(0, 4)}` : '';
 
   container.innerHTML = `
-    <style>.kpi-blue { color: #1d4ed8 !important; }</style>
-    <div class="app">
-      <header class="header">
-        <div class="brand">
-          <div class="brand-mark">${icon('logo-mark', 'brand-mark-svg')}</div>
-          <div class="brand-text">
-            <div class="name">Portal do Condómino</div>
-            <div class="sub">Av. Amália Rodrigues · 24</div>
+    <div class="app pt">
+      <main class="main pt-main">
+        <div class="pt-top">
+          <div>
+            <div class="pt-hello">Olá,</div>
+            <div class="pt-name">${escapeHtml(primeiroNome)}</div>
+            <div class="pt-frac">${escapeHtml(fraction)}</div>
           </div>
-        </div>
-        <div class="header-actions">
-          <div class="header-user">
-            <div class="hu-name">${escapeHtml(tenantName)}</div>
-            <div class="hu-frac">${escapeHtml(fraction)}</div>
-          </div>
-          <button class="btn-hamburger" id="logout-btn" title="Sair">
-            <span class="hl"></span><span class="hl"></span><span class="hl"></span>
-          </button>
-        </div>
-      </header>
-
-      <main class="main">
-        <div class="home-header">
-          <div class="home-greeting">
-            <div class="home-hello">Olá,</div>
-            <div class="home-name">${escapeHtml(tenantName)}</div>
-            <div class="home-frac">${escapeHtml(fraction)}</div>
-          </div>
+          <button class="pt-btn-sm" id="logout-btn">Sair</button>
         </div>
 
-        <div class="home-kpis">
-          <div class="kpi-card kpi-primary">
-            <div class="kpi-lbl">Quota Mensal</div>
-            <div class="kpi-val">${formatMoney(quotaMensal)}</div>
-            <div class="kpi-sub">${tenant?.permilage || 0}‰ permilagem</div>
+        <section class="pt-card pt-status ${estado.cls}">
+          <span class="pt-status-ic" aria-hidden="true">${estado.icone}</span>
+          <div>
+            <div class="pt-status-t">${estado.titulo}</div>
+            <div class="pt-status-s">${estado.sub}</div>
+            ${saldo > 0 ? `<div class="pt-status-s">Tem ${formatMoney(saldo)} de saldo a seu favor.</div>` : ''}
           </div>
-          <div class="kpi-card ${statusCls}">
-            <div class="kpi-lbl">${statusLabel}</div>
-            <div class="kpi-val">${statusVal}</div>
-            <div class="kpi-sub">${pagoYTD > 0 ? formatMoney(pagoYTD) + ' pagos em ' + ano : 'Sem pagamentos em ' + ano}</div>
-          </div>
-          <div class="kpi-card ${mesAtualCls}">
-            <div class="kpi-lbl">${mesAtualNome}</div>
-            <div class="kpi-val">${mesAtualLabel}</div>
-            <div class="kpi-sub">${pagoMesAtual > 0 ? formatMoney(pagoMesAtual) + ' pago' : 'sem registo'}</div>
-          </div>
-        </div>
+        </section>
 
-        <div id="push-banner" style="display:none"></div>
+        ${proximo ? `
+        <section class="pt-card">
+          <div class="pt-cap">Próximo pagamento</div>
+          <div class="pt-row"><span class="pt-strong">Quota de ${nomeMes(parseInt(proximo.mes.slice(5, 7), 10)).toLowerCase()}</span><span class="pt-big">${formatMoney(proximo.valor)}</span></div>
+          <div class="pt-txt">Pagar até <strong>8 de ${nomeMes(parseInt(proximo.mes.slice(5, 7), 10)).toLowerCase()}</strong> por transferência:</div>
+          <div class="pt-iban">
+            <span><span class="pt-cap2">IBAN</span><span class="pt-iban-v">${escapeHtml(iban)}</span></span>
+            <button class="pt-btn" id="copy-iban">Copiar</button>
+          </div>
+          <div class="pt-txt pt-muted">Na descrição da transferência escreva: <strong>${escapeHtml(refPag)}</strong></div>
+        </section>` : ''}
 
-        <div class="menu-tiles">
-          <a class="menu-tile" data-route="condomino/recibos">
-            <div class="mt-icon-wrap">${icon('ic-receipt', 'mt-icon')}</div>
-            <div class="mt-name">Os Meus Recibos</div>
+        <nav class="pt-tiles" aria-label="Menu">
+          <a class="pt-tile pt-tile-primary" data-route="condomino/conta" href="#">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 3h10v18l-5-3-5 3z"/></svg>
+            <span class="pt-tile-t">A minha conta</span><span class="pt-tile-s">Quotas e recibos</span>
           </a>
-          <a class="menu-tile" data-route="condomino/conta">
-            <div class="mt-icon-wrap">${icon('ic-quota-in', 'mt-icon')}</div>
-            <div class="mt-name">A Minha Conta</div>
+          <a class="pt-tile" data-route="condomino/comunicacoes" href="#">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="m4 7 8 6 8-6"/></svg>
+            ${naoLidas > 0 ? `<span class="pt-badge">${naoLidas}</span>` : ''}
+            <span class="pt-tile-t">Mensagens</span><span class="pt-tile-s">${naoLidas > 0 ? `${naoLidas} por ler` : 'Falar com a administração'}</span>
           </a>
-          <a class="menu-tile" data-route="condomino/comunicacoes">
-            <div class="mt-icon-wrap">
-              ${icon('ic-chat', 'mt-icon')}
-              ${naoLidas > 0 ? `<span class="mt-badge">${naoLidas}</span>` : ''}
-            </div>
-            <div class="mt-name">Comunicações${naoLidas > 0 ? ` · ${naoLidas}` : ''}</div>
+          <a class="pt-tile" data-route="condomino/contas" href="#">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+            <span class="pt-tile-t">Contas do prédio</span><span class="pt-tile-s">Saldo e despesas</span>
           </a>
-          <a class="menu-tile" data-route="condomino/contas">
-            <div class="mt-icon-wrap">${icon('ic-bank', 'mt-icon')}</div>
-            <div class="mt-name">Contas do Condomínio</div>
+          <a class="pt-tile" data-route="condomino/dados" href="#">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>
+            <span class="pt-tile-t">Os meus dados</span><span class="pt-tile-s">Contacto e palavra-passe</span>
           </a>
-          <a class="menu-tile span-2" data-route="condomino/dados">
-            <div class="mt-icon-wrap">${icon('ic-settings', 'mt-icon')}</div>
-            <div class="mt-name">Os Meus Dados</div>
-          </a>
-        </div>
+        </nav>
+
+        ${ultima ? `
+        <a class="pt-card pt-msg" data-route="condomino/comunicacoes" href="#">
+          <div class="pt-cap">Última mensagem</div>
+          <div class="pt-strong">${escapeHtml(ultima.assunto || 'Mensagem')}</div>
+          <div class="pt-txt">${escapeHtml(String(ultima.mensagem || '').slice(0, 140))}${String(ultima.mensagem || '').length > 140 ? '…' : ''}</div>
+          <span class="pt-link">Ler mensagem ›</span>
+        </a>` : ''}
+
+        <div class="pt-foot">Quota mensal ${formatMoney(quotaMensal)} · ${tenant?.permilage || 0}‰</div>
       </main>
     </div>
   `;
 
   const doLogout = () => { auth.logout(); router.navigate('login'); };
   container.querySelector('#logout-btn').addEventListener('click', doLogout);
+
+  container.querySelector('#copy-iban')?.addEventListener('click', (e) => {
+    const btn = e.currentTarget;
+    const txt = iban.replace(/\s+/g, '');
+    const ok = () => { btn.textContent = 'Copiado ✓'; setTimeout(() => { btn.textContent = 'Copiar'; }, 1800); };
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(txt).then(ok).catch(() => prompt('Copie o IBAN:', iban));
+    else prompt('Copie o IBAN:', iban);
+  });
 
   container.querySelectorAll('[data-route]').forEach(el => {
     el.addEventListener('click', (e) => {
@@ -176,103 +181,7 @@ export async function render(container) {
   // renderPushBanner(container, tenantId, tenantName).catch(e => console.warn('push banner:', e));
 }
 
-async function renderPushBanner(container, tenantId, tenantName) {
-  const el = container.querySelector('#push-banner');
-  if (!el) return;
 
-  const st = await push.estado();
-
-  // Backend não configurado · esconder banner (admin ainda não preparou)
-  if (!st.configurado) return;
-
-  // Browser sem suporte
-  if (!st.suporte) {
-    el.style.display = 'block';
-    el.innerHTML = `
-      <div class="push-warn">
-        <strong>Aviso:</strong> este browser não suporta notificações.
-        Em iOS instala a app no ecrã principal (Partilhar → "Adicionar ao Ecrã Principal").
-      </div>`;
-    return;
-  }
-
-  // iPhone Safari não instalado como PWA · push não funciona
-  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
-  if (isIOS && !st.pwaInstalada) {
-    el.style.display = 'block';
-    el.innerHTML = `
-      <div class="push-warn">
-        <strong>📱 Para receber notificações no iPhone:</strong>
-        toca em <strong>Partilhar</strong> ↑ no Safari e escolhe
-        <strong>"Adicionar ao Ecrã Principal"</strong>. Depois abre a app pelo ícone.
-      </div>`;
-    return;
-  }
-
-  // Já inscrito · botão discreto para desativar
-  if (st.inscrito && st.permissao === 'granted') {
-    el.style.display = 'block';
-    el.innerHTML = `
-      <div class="push-ok">
-        <span>✓ Notificações ativas neste dispositivo</span>
-        <button class="btn-link" id="push-off">Desativar</button>
-      </div>`;
-    el.querySelector('#push-off').addEventListener('click', async () => {
-      if (!confirm('Desativar notificações neste dispositivo?')) return;
-      const r = await push.dessubscrever(tenantId);
-      if (r.ok) renderPushBanner(container, tenantId, tenantName);
-    });
-    return;
-  }
-
-  // Permissão negada · indicação para reverter
-  if (st.permissao === 'denied') {
-    el.style.display = 'block';
-    el.innerHTML = `
-      <div class="push-warn">
-        Notificações foram bloqueadas. Vai a Definições do iOS → Notificações → AR24 e ativa.
-      </div>`;
-    return;
-  }
-
-  // Estado normal · CTA para subscrever
-  el.style.display = 'block';
-  el.innerHTML = `
-    <div class="push-cta">
-      <div class="push-cta-text">
-        <strong>🔔 Receber notificações</strong>
-        <span>Avisos de novas comunicações do condomínio.</span>
-      </div>
-      <button class="btn primary" id="push-on">Ativar</button>
-    </div>`;
-  el.querySelector('#push-on').addEventListener('click', async () => {
-    const btn = el.querySelector('#push-on');
-    btn.disabled = true; btn.textContent = 'A ativar…';
-    try {
-      const r = await push.subscrever({
-        tenantId, tenantName,
-        deviceLabel: detetarDevice()
-      });
-      if (r.ok) {
-        renderPushBanner(container, tenantId, tenantName);
-      } else {
-        alert('Não foi possível ativar: ' + r.error);
-        btn.disabled = false; btn.textContent = 'Ativar';
-      }
-    } catch (e) {
-      alert('Erro: ' + e.message);
-      btn.disabled = false; btn.textContent = 'Ativar';
-    }
-  });
-}
-
-function detetarDevice() {
-  const ua = navigator.userAgent;
-  if (/iPhone/.test(ua)) return 'iPhone';
-  if (/iPad/.test(ua)) return 'iPad';
-  if (/Android/.test(ua)) return 'Android';
-  return 'Web';
-}
 
 function nomeMes(m) {
   return ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'][m - 1];

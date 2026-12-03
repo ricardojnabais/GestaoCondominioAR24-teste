@@ -163,6 +163,7 @@ export function donutChartRubricas(data) {
  * @param {Array} data - [{ label, saldoFimMes_centimos }]
  */
 export function lineChartSaldo(data) {
+  if (!data || !data.length) return `<div class="placeholder"><p>Sem dados de saldo para este ano.</p></div>`;
   const W = 700, H = 220;
   const padding = { top: 20, right: 12, bottom: 36, left: 60 };
   const innerW = W - padding.left - padding.right;

@@ -37,38 +37,6 @@ export async function pendentesParaCondominoPlano(tenantId, planoId) {
 }
 
 /**
- * Marcar prestação como paga, associando o recibo.
- */
-export async function marcarPaga(prestacaoId, reciboId) {
-  const p = await store.getDoc('prestacoes', prestacaoId);
-  if (!p) throw new Error('Prestação não encontrada.');
-  if (p.estado === 'paga') throw new Error('Prestação já está paga.');
-  if (p.estado === 'cancelada') throw new Error('Prestação foi cancelada.');
-
-  p.estado = 'paga';
-  p.reciboId = reciboId;
-  p.pagoEm = Date.now();
-  return await store.setDoc('prestacoes', p);
-}
-
-/**
- * Desmarcar prestação como paga (quando o recibo é cancelado).
- * Volta ao estado pendente/em_atraso.
- */
-export async function desmarcarPaga(prestacaoId) {
-  const p = await store.getDoc('prestacoes', prestacaoId);
-  if (!p) return null;
-  if (p.estado !== 'paga') return p;
-
-  // Decidir se vai voltar a 'em_atraso' ou 'pendente' baseado na data
-  const now = currentMonthRef();
-  p.estado = (p.mesReferencia && p.mesReferencia < now) ? 'em_atraso' : 'pendente';
-  p.reciboId = null;
-  p.pagoEm = null;
-  return await store.setDoc('prestacoes', p);
-}
-
-/**
  * Atualizar estado de prestações pendentes que já passaram o mês de referência.
  * Pendente → em_atraso quando mesReferencia < mês atual.
  * Chamada periodicamente (ao abrir páginas relevantes).
@@ -86,16 +54,6 @@ export async function atualizarEstadosAtraso() {
     }
   }
   return alteradas;
-}
-
-/**
- * Apurar quanto deve um condómino em prestações pendentes + atraso.
- */
-export async function totalEmDivida(tenantId) {
-  const all = await listar({ tenantId });
-  return all
-    .filter(p => p.estado === 'pendente' || p.estado === 'em_atraso')
-    .reduce((s, p) => s + (p.valor_centimos || 0), 0);
 }
 
 /**
