@@ -355,19 +355,41 @@ export async function execucaoPorRubrica(ano) {
   return linhas;
 }
 
+/**
+ * Receitas realizadas de um ano (execução do orçamento).
+ *  - Ano de arranque da app (ano de `dataInicioGestao`, i.e. 2026): soma das quotas
+ *    do ano (registo de quotas, inclui os meses anteriores à app) + outras receitas
+ *    (apoio CMA). Os recibos históricos de jan–mai não servem de base.
+ *  - Anos seguintes: todos os recebimentos do ano (recibos de quotas, planos e
+ *    outros + outras receitas), sem cancelados nem estornos.
+ */
+export async function receitasRealizadas(ano) {
+  const a = String(ano);
+  const anoDe = d => String(d.ano ?? (d.data || '').slice(0, 4));
+  const meta = await store.getDoc('meta', 'config').catch(() => null);
+  const anoArranque = (meta?.dataInicioGestao || '').slice(0, 4);
+
+  const recibos = (await store.listDocs('receipts'))
+    .filter(r => anoDe(r) === a && !r.cancelado && !r.estornoDe && r.tipo !== 'estorno'
+      && !r.excluirDeContagem && !r.auditoria && (r.valor_centimos || 0) > 0);
+  const outros = (await store.listDocs('outrosRecebimentos'))
+    .filter(o => anoDe(o) === a && !o.cancelado && !o.estornoDe && (o.valor_centimos || 0) > 0);
+  const soma = l => l.reduce((s, x) => s + (x.valor_centimos || 0), 0);
+
+  if (a === anoArranque) {
+    const quotas = await quotasLedger.totalRecebidoAno(a);
+    const recOutros = recibos.filter(r => ['outro', 'recebimento'].includes(r.tipo));
+    return quotas + soma(outros) + soma(recOutros);
+  }
+  return soma(recibos) + soma(outros);
+}
+
 export async function execucaoSumario(ano) {
   const orc = await obterAtivo(ano);
   if (!orc) return null;
   const totais = calcularTotais(orc);
   const realizadoDespesas = await despesas.totalAno(ano);
-  // Recibos marcados "histórico/auditoria-only" não contam para realizado vs orçado
-  const recs = (await store.queryDocs('receipts', { ano }))
-    .filter(r => !r.cancelado && !r.excluirDeContagem)
-    .reduce((s, r) => s + (r.valor_centimos || 0), 0);
-  const outros = (await store.queryDocs('outrosRecebimentos', { ano }))
-    .filter(o => !o.cancelado)
-    .reduce((s, o) => s + (o.valor_centimos || 0), 0);
-  const realizadoReceitas = recs + outros;
+  const realizadoReceitas = await receitasRealizadas(ano);
   return {
     estado: orc.estado,
     versao: orc.versao,
