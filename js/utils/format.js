@@ -131,3 +131,27 @@ export function compararFracao(a, b) {
   return ordemFracao(a) - ordemFracao(b) || String(a || '').localeCompare(String(b || ''));
 }
 
+
+/**
+ * Letra da fração na caderneta predial (Av. Amália Rodrigues, 24):
+ * A R/C Dto · B R/C Esq · C 1.º Dto · D 1.º Esq · … · J 4.º Esq.
+ * Um valor guardado no condómino (`tenant.letra`) tem prioridade.
+ */
+export function letraFracao(fraction, letraGuardada) {
+  if (letraGuardada) return String(letraGuardada).toUpperCase();
+  const s = String(fraction || '').toLowerCase();
+  let piso = null;
+  if (/r\s*\/\s*c/.test(s)) piso = 0;
+  else { const m = s.match(/(\d+)/); if (m) piso = parseInt(m[1], 10); }
+  const lado = /dt|dir/.test(s) ? 0 : (/esq/.test(s) ? 1 : null);
+  if (piso === null || lado === null || piso > 12) return '';
+  return String.fromCharCode(65 + piso * 2 + lado);
+}
+
+/** "1.º Esq" → "1.º Esquerdo"; "R/C Dto" → "R/C Direito". */
+export function fracaoPorExtenso(fraction) {
+  return String(fraction || '')
+    .replace(/\bDto\.?$|\bDir\.?$/i, 'Direito')
+    .replace(/\bEsq\.?$/i, 'Esquerdo')
+    .replace(/(\d)\s*º/, '$1.º');
+}
