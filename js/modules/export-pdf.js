@@ -116,24 +116,38 @@ async function prepararExtra(recibo, tenant) {
       linhas.push({ texto, valor_centimos: v });
     }
     if (excesso > 0) linhas.push({ texto: 'Fica a crédito (saldo a favor)', valor_centimos: excesso });
-    // situação: quotas pagas até…
+    // situação: quotas do ano pagas (x/12) · v2.28.10
     const ano = meses[meses.length - 1].slice(0, 4);
-    let ultimo = null;
+    let pagas = 0, comQuota = 0;
     for (let m = 1; m <= 12; m++) {
       const mref = `${ano}-${String(m).padStart(2, '0')}`;
       const q = quotasLedger.quotaDoMes(tenant, mref);
+      if (!q) continue;
+      comQuota++;
       const pago = await receiptsMod.valorPagoNoMes(recibo.tenantId, mref).catch(() => 0);
-      if (q && pago >= q - 100) ultimo = mref; else break;
+      if (pago >= q - 100) pagas++;
     }
-    if (ultimo) notas.push({ rotulo: 'Situação após este recibo', valor: `Quotas pagas até ${nomeMes(ultimo)}` });
+    if (comQuota) notas.push({ rotulo: 'Situação após este recibo', valor: `Quotas de ${ano} pagas: ${pagas}/${comQuota}` });
   } else if (recibo.tipo === 'prestacao' && meses.length) {
     const por = Math.floor((recibo.valor_centimos || 0) / meses.length); let resto = (recibo.valor_centimos || 0) - por * meses.length;
     for (const m of meses) { const v = por + (resto > 0 ? 1 : 0); if (resto > 0) resto--; linhas.push({ texto: `Prestação de ${nomeMes(m)}`, valor_centimos: v }); }
+    // situação: prestações pagas (x/y) deste plano para esta fração · v2.28.10
+    try {
+      const prest = (await store.queryDocs('prestacoes', { planoId: recibo.planoId }))
+        .filter(p => p.tenantId === recibo.tenantId && p.estado !== 'cancelada');
+      if (prest.length) notas.push({ rotulo: 'Situação após este recibo', valor: `Prestações pagas: ${prest.filter(p => p.estado === 'paga').length}/${prest.length}` });
+    } catch (e) { /* sem acesso às prestações */ }
   } else {
     linhas.push({ texto: recibo.descricao || 'Recebimento', valor_centimos: recibo.valor_centimos || 0 });
   }
   if (recibo.saldoUsado_centimos > 0) notas.push({ rotulo: 'Pago com saldo a favor', valor: `${formatValor(recibo.saldoUsado_centimos)} €` });
-  notas.unshift({ rotulo: 'Data do pagamento', valor: (recibo.data || '').split('-').reverse().join('/') });
+  // tipo de pagamento escolhido no registo (a data já está no cabeçalho) · v2.28.10
+  let tipoTxt = { quota: 'Pagamento de quota', prestacao: 'Pagamento de prestação', outro: 'Outro recebimento', recebimento: 'Recebimento' }[recibo.tipo] || 'Pagamento';
+  if (recibo.tipo === 'prestacao' && recibo.planoId) {
+    const plano = await store.getDoc('planos', recibo.planoId).catch(() => null);
+    if (plano?.nome) tipoTxt += ` · ${plano.nome}`;
+  }
+  notas.unshift({ rotulo: 'Tipo de pagamento', valor: tipoTxt });
   return { linhas, notas };
 }
 
@@ -172,15 +186,11 @@ function desenharRecibo(doc, recibo, tenant, cond, descricao, extra = {}) {
   // ── Cartão do recibo ──
   const Y0 = 14;
   let y = Y0 + 8;
-  // logótipo
-  doc.setFillColor(...AC); doc.roundedRect(M + 6, y - 2, 11, 11, 2.5, 2.5, 'F');
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(255, 255, 255);
-  doc.text('24', M + 11.5, y + 5.2, { align: 'center' });
   // condomínio
-  setT(INK); doc.setFontSize(10.5); doc.text(cond.nome || '', M + 20, y + 1.5);
+  doc.setFont('helvetica', 'bold'); setT(INK); doc.setFontSize(10.5); doc.text(cond.nome || '', M + 6, y + 1.5);
   doc.setFont('helvetica', 'normal'); doc.setFontSize(8); setT(MUTED);
-  doc.text(`${cond.morada || ''} · ${cond.codigoPostal || ''} ${capitalize(cond.localidade)}`, M + 20, y + 5.6);
-  doc.text(`NIF ${formatarNif(cond.nif)}${cond.email ? ' · ' + cond.email : ''}`, M + 20, y + 9.4);
+  doc.text(`${cond.morada || ''} · ${cond.codigoPostal || ''} ${capitalize(cond.localidade)}`, M + 6, y + 5.6);
+  doc.text(`NIF ${formatarNif(cond.nif)}${cond.email ? ' · ' + cond.email : ''}`, M + 6, y + 9.4);
   // número + data
   const xR = M + W - 6;
   lbl('Recibo', xR, y - 0.5, { align: 'right' });
