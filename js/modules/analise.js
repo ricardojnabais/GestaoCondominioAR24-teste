@@ -82,6 +82,7 @@ export async function kpisYTD(ano) {
     ano,
     esperadoYTD_centimos: esperadoYTD,
     recebidoYTD_centimos: recebidoYTD,
+    recebidoVencido_centimos: recebidoVencido,   // v2.28.13 · base da taxa de cobrança
     outrosRecYTD_centimos: outrosRec,
     despesasYTD_centimos: despesasYTD,
     saldoBancarioAtual_centimos: saldo,
