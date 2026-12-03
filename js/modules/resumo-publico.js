@@ -31,6 +31,7 @@ export async function publicar(ano = String(new Date().getFullYear())) {
     store.listDocs('tenants'),
   ]);
   const ativos = tenants.filter(t => !t.inativoEm);
+  const receitasAno = await orcamento.receitasRealizadas(a).catch(() => null);
 
   // Quotas do mês corrente pagas (ou de dezembro, para anos passados)
   const hoje = new Date();
@@ -51,7 +52,9 @@ export async function publicar(ano = String(new Date().getFullYear())) {
     ano: a,
     atualizadoEm: new Date().toISOString(),
     saldoBancario_centimos: kpis.saldoBancarioAtual_centimos,
-    receitasYTD_centimos: (kpis.recebidoYTD_centimos || 0) + (kpis.outrosRecYTD_centimos || 0),
+    // v2.27.2 · mesma regra da Análise → Execução do orçamento (2026: quotas do ano + CMA;
+    // a partir de 2027: todos os recebimentos)
+    receitasYTD_centimos: receitasAno ?? ((kpis.recebidoYTD_centimos || 0) + (kpis.outrosRecYTD_centimos || 0)),
     despesasYTD_centimos: kpis.despesasYTD_centimos,
     taxaCobranca: kpis.taxaCobrancaYTD,
     condominos: { total: ativos.length, emAtraso, emDia: ativos.length - emAtraso },
