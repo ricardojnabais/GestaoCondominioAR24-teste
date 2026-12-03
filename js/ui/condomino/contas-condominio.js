@@ -103,7 +103,7 @@ async function renderBody() {
       </div>
       <div class="kpi-card">
         <div class="kpi-lbl">Receitas ${state.ano}</div>
-        <div class="kpi-val">${formatMoney(r.receitasYTD_centimos)}</div>
+        <div class="kpi-val">${formatMoney(r.orcamento?.receitas?.realizado ?? r.receitasYTD_centimos)}</div>
         <div class="kpi-sub">quotas + outros</div>
       </div>
       <div class="kpi-card">
