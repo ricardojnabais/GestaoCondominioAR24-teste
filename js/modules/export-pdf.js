@@ -59,11 +59,6 @@ export async function gerarReciboPDF(reciboId, operatorName) {
   }
 
   const extra = await prepararExtra(recibo, tenant).catch(e => { console.warn('[export-pdf] detalhe:', e); return {}; });
-  try {
-    const cfg = await store.getDoc('meta', 'config');
-    const nomes = cfg?.administracao?.nomes || [];
-    if (nomes.length) extra.assinante = nomes.join(' · ');
-  } catch (e) { /* sem nomes */ }
 
   const doc = new jsPDF('p', 'mm', 'a4');
   desenharRecibo(doc, recibo, tenant, cond, descricao, extra);
@@ -255,7 +250,6 @@ function desenharRecibo(doc, recibo, tenant, cond, descricao, extra = {}) {
   doc.setDrawColor(...INK); doc.setLineWidth(0.3); doc.line(xSig, ySig, M + W, ySig);
   doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); setT(INK);
   doc.text('A Administração', xSig, ySig + 4.5);
-  if (extra.assinante) { doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); setT(MUTED); doc.text(extra.assinante, xSig, ySig + 8.5); }
   desenharCarimbo(doc, cond, xSig + 36, ySig - 12.5);
 
   // ── Rodapé ──
