@@ -7,7 +7,7 @@
  */
 
 import * as store from '../store/local-store.js';
-import { currentMonthRef } from '../utils/format.js';
+import { currentMonthRef, compararFracao } from '../utils/format.js';
 
 /**
  * Listar prestações com filtros opcionais.
@@ -20,7 +20,7 @@ export async function listar(filtros = {}) {
   if (filtros.mesReferencia) all = all.filter(p => p.mesReferencia === filtros.mesReferencia);
   // Ordenar por (tenant, numero)
   all.sort((a, b) => {
-    const c = (a.fraction || '').localeCompare(b.fraction || '');
+    const c = compararFracao(a.fraction, b.fraction);
     if (c !== 0) return c;
     return (a.numeroPrestacao || 0) - (b.numeroPrestacao || 0);
   });

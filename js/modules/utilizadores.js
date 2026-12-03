@@ -15,6 +15,7 @@
 
 import * as store from '../store/local-store.js';
 import { hashPassword } from '../auth/password-hash.js';
+import { compararFracao } from '../utils/format.js';
 
 /**
  * Listar todos os tenants com estado da conta (criada/sem conta).
@@ -27,7 +28,7 @@ export async function listarUtilizadores() {
     if (u.tenantId) userByTenantId[u.tenantId] = u;
   }
 
-  tenants.sort((a, b) => (a.fraction || '').localeCompare(b.fraction || ''));
+  tenants.sort((a, b) => compararFracao(a.fraction, b.fraction));
   return tenants.map(t => ({
     tenant: t,
     user: userByTenantId[t.id] || null

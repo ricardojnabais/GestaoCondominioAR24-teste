@@ -34,6 +34,7 @@ import * as exercicio from './exercicio.js';
 import * as rubricas from './rubricas.js';
 import * as despesas from './despesas.js';
 import * as quotasLedger from './quotas-ledger.js';
+import { compararFracao } from '../utils/format.js';
 
 function uid() {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
@@ -169,7 +170,7 @@ export async function simularAprovacao(orcamentoId, opts = {}) {
   const desdeMes = efeito === 'desde' ? Math.min(12, Math.max(1, parseInt(opts.desdeMes, 10) || 1)) : 1;
   const novas = orc.quotas?.quotasMensaisPorTenant || {};
   const tenants = (await store.listDocs('tenants')).filter(t => !t.inativoEm)
-    .sort((a, b) => (a.fraction || '').localeCompare(b.fraction || ''));
+    .sort((a, b) => compararFracao(a.fraction, b.fraction));
   const ledger = await quotasLedger.getLedger(ano);
 
   const linhas = [], erros = [];

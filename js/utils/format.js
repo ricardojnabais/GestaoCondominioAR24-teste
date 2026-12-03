@@ -116,3 +116,18 @@ export function initials(name) {
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
+
+/** Ordem das frações no prédio: R/C, 1.º … 4.º; Direito antes de Esquerdo (como no ficheiro de contas). */
+export function ordemFracao(fr = '') {
+  const s = String(fr).toLowerCase();
+  let piso = 99;
+  if (/r\s*\/\s*c/.test(s)) piso = 0;
+  else { const m = s.match(/(\d+)/); if (m) piso = parseInt(m[1], 10); }
+  const lado = /dt|dir/.test(s) ? 0 : (/esq/.test(s) ? 1 : 2);
+  return piso * 10 + lado;
+}
+/** Comparador para ordenar listas pela fração (ordem do prédio). */
+export function compararFracao(a, b) {
+  return ordemFracao(a) - ordemFracao(b) || String(a || '').localeCompare(String(b || ''));
+}
+
