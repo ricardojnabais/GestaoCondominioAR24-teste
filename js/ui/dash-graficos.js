@@ -146,3 +146,85 @@ export function chipEstado(real, orcado) {
   if (pct > 100) return '<span class="dg-chip dg-chip-bad">▲ Acima do orçado</span>';
   return '<span class="dg-chip dg-chip-ok">✓ Dentro</span>';
 }
+
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/**
+ * Cartão "Execução do orçamento" (admin e portal). sumario = orcamento.execucaoSumario(ano).
+ * fallback = { recebido, despesas } em cêntimos, usado quando não há orçamento aprovado.
+ */
+export function blocoExecucao(sumario, ano, fallback = {}) {
+  const marca = pctAnoDecorrido(ano);
+  if (!sumario || sumario.estado !== 'aprovado') {
+    const txt = sumario && sumario.estado === 'rascunho'
+      ? `Orçamento de ${ano} em preparação: aguarda aprovação em assembleia.`
+      : `Sem orçamento aprovado para ${ano}: a comparação com o orçado aparece depois da aprovação.`;
+    return `<section class="dh-card">
+      <span class="dh-lbl">Resumo ${ano}</span>
+      <div class="da-rub"><div class="dh-row"><strong>Receitas</strong><strong>${eur0(fallback.recebido)}</strong></div></div>
+      <div class="da-rub"><div class="dh-row"><strong>Despesas</strong><strong>${eur0(fallback.despesas)}</strong></div></div>
+      <div class="dh-mut">${txt}</div>
+    </section>`;
+  }
+  const linha = (titulo, d, inverso) => {
+    const pct = d.orcado > 0 ? Math.round(d.realizado / d.orcado * 100) : 0;
+    const nota = inverso && pct > marca + 10
+      ? '<div class="dh-mut">Acima do ritmo: inclui receitas extraordinárias ou pagamentos adiantados.</div>' : '';
+    return `<div class="da-rub">
+      <div class="dh-row"><strong>${titulo}</strong><span><strong>${eur0(d.realizado)}</strong> <span class="dh-mut">de ${eur0(d.orcado)} · ${pct}%</span></span></div>
+      ${medidor(d.realizado, d.orcado, marca, { inverso })}${nota}
+    </div>`;
+  };
+  const res = sumario.resultadoReal || 0;
+  return `<section class="dh-card">
+    <div class="dh-row"><span class="dh-lbl">Execução do orçamento ${ano}</span><span class="dg-marca-leg">esperado até hoje · ${marca}%</span></div>
+    ${linha('Receitas', sumario.receitas, true)}
+    ${linha('Despesas', sumario.despesas, false)}
+    <div class="da-res"><span class="dh-sub">Resultado até agora<br><span class="dh-mut">previsto no orçamento: ${eur0(sumario.resultadoEsperado)}</span></span>
+      <strong style="color:${res < 0 ? 'var(--red,#BE123C)' : '#0F172A'}">${res < 0 ? '−' : ''}${eur0(Math.abs(res))}</strong></div>
+  </section>`;
+}
+
+/** Cartão "Despesas por rubrica": com orçamento → barras com marca e estado; sem → lista de totais. */
+export function blocoRubricas(sumario, execucao, despRubricas, ano) {
+  const marca = pctAnoDecorrido(ano);
+  const rubs = (sumario && sumario.estado === 'aprovado' ? (execucao || []) : [])
+    .filter(r => r.orcado_centimos > 0 || r.realizado_centimos > 0);
+  if (rubs.length) {
+    return `<section class="dh-card">
+      <div class="dh-row"><span class="dh-lbl">Despesas por rubrica</span><span class="dg-marca-leg">esperado até hoje</span></div>
+      ${rubs.map(r => `<div class="da-rub">
+        <div class="dh-row"><strong>${esc(r.nome)}</strong>${chipEstado(r.realizado_centimos, r.orcado_centimos)}</div>
+        ${medidor(r.realizado_centimos, r.orcado_centimos, marca)}
+        <div class="dh-mut">${eur0(r.realizado_centimos)} de ${r.orcado_centimos ? eur0(r.orcado_centimos) : 'nada orçado'}${r.orcado_centimos ? ` · ${Math.round(r.realizado_centimos / r.orcado_centimos * 100)}%` : ''}</div>
+      </div>`).join('')}
+    </section>`;
+  }
+  const lista = (despRubricas || []).filter(r => (r.total_centimos ?? 0) > 0);
+  if (!lista.length) return `<section class="dh-card"><span class="dh-lbl">Despesas por rubrica</span><div class="dg-vazio">Sem despesas registadas em ${ano}.</div></section>`;
+  return `<section class="dh-card">
+    <span class="dh-lbl">Despesas por rubrica</span>
+    ${lista.map(r => `<div class="da-atr"><span>${esc(r.nome || '—')}</span><strong>${eur0(r.total_centimos)}</strong></div>`).join('')}
+  </section>`;
+}
+
+/** Cartão com entradas e saídas por mês (mensal: [{ mes, receitas_centimos, despesas_centimos }]). */
+export function blocoMensal(mensal) {
+  if (!mensal || !mensal.length) return '';
+  const meses = mensal.map(m => m.mes);
+  return `<section class="dh-card">
+    <div class="dh-row"><span class="dh-lbl">Entradas por mês</span></div>
+    ${barrasMensais(meses, [{ nome: 'Entradas', cor: COR_ENTRADAS, valores: mensal.map(m => m.receitas_centimos) }], { altura: 190, largura: 560 })}
+    <div class="dh-row" style="margin-top:10px"><span class="dh-lbl">Saídas por mês</span><span class="dh-mut">os picos têm o valor indicado</span></div>
+    ${barrasMensais(meses, [{ nome: 'Saídas', cor: COR_SAIDAS, valores: mensal.map(m => m.despesas_centimos) }], { altura: 190, largura: 560 })}
+  </section>`;
+}
+
+/** Cartão do saldo no fim de cada mês (pontos: [{ mes, valor_centimos }]). */
+export function blocoSaldo(pontos, saldoAtual) {
+  if (!pontos || !pontos.length) return '';
+  return `<section class="dh-card">
+    <div class="dh-row"><span class="dh-lbl">Saldo bancário no fim de cada mês</span><strong>${eur0(saldoAtual)}</strong></div>
+    ${linhaSaldo(pontos)}
+  </section>`;
+}

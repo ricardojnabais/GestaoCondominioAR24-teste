@@ -22,13 +22,15 @@ export function docId(ano) { return `resumoPublico${ano}`; }
 /** Calcula e grava o resumo de um ano (só o admin deve chamar). */
 export async function publicar(ano = String(new Date().getFullYear())) {
   const a = String(ano);
-  const [kpis, despRubricas, orcSumario, orcExecucao, atrasos, tenants] = await Promise.all([
+  const [kpis, despRubricas, orcSumario, orcExecucao, atrasos, tenants, mensal, evolSaldo] = await Promise.all([
     analise.kpisYTD(a),
     analise.despesasPorRubrica(a),
     orcamento.execucaoSumario(a).catch(() => null),
     orcamento.execucaoPorRubrica(a).catch(() => []),
     emAberto.quotasAtrasoTotal(Number(a)).catch(() => []),
     store.listDocs('tenants'),
+    analise.movimentosMensais(a).catch(() => []),     // v2.28.14 · gráficos do portal
+    analise.evolucaoSaldo(a).catch(() => []),
   ]);
   const ativos = tenants.filter(t => !t.inativoEm);
   const receitasAno = await orcamento.receitasRealizadas(a).catch(() => null);
@@ -57,6 +59,11 @@ export async function publicar(ano = String(new Date().getFullYear())) {
     receitasYTD_centimos: receitasAno ?? ((kpis.recebidoYTD_centimos || 0) + (kpis.outrosRecYTD_centimos || 0)),
     despesasYTD_centimos: kpis.despesasYTD_centimos,
     taxaCobranca: kpis.taxaCobrancaYTD,
+    // v2.28.14 · só números agregados, sem nomes (painel igual ao da Análise)
+    recebidoVencido_centimos: kpis.recebidoVencido_centimos ?? null,
+    esperadoVencido_centimos: kpis.esperadoYTD_centimos ?? null,
+    mensal: (mensal || []).map(m => ({ mes: m.mes, receitas_centimos: m.receitas_centimos || 0, despesas_centimos: m.despesas_centimos || 0 })),
+    saldoMensal: (evolSaldo || []).map(p => ({ mes: p.mes, saldo_centimos: p.saldoFimMes_centimos })),
     condominos: { total: ativos.length, emAtraso, emDia: ativos.length - emAtraso },
     totalEmAtraso_centimos: atrasos.reduce((s, x) => s + (x.totalEmFalta || 0), 0),
     quotasMes: { mes: mref, mesNome: MESES[mesNum - 1], pagas: pagasMes, total: comQuota },
