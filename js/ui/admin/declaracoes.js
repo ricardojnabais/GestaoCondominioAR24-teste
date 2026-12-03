@@ -264,6 +264,7 @@ async function gerar(formEl) {
   const payload = {
     numero, ano,
     fracao: tenant.fraction || '',
+    letra: tenant.letra || '',
     andar: dados.andar,
     nomeCondomino: tenant.name || '',
     quotaMensalTxt: dados.quotaTxt,
@@ -286,6 +287,7 @@ async function gerar(formEl) {
       tenantId: tenant.id,
       tenantNome: tenant.name || '',
       fracao: tenant.fraction || '',
+      letra: tenant.letra || '',
       andar: dados.andar || '',
       nif: tenant.nif || '',
       semDividas,
@@ -361,6 +363,7 @@ async function reabrir(registo) {
       numero: registo.numero,
       ano: registo.ano,
       fracao: registo.fracao || '',
+      letra: registo.letra || '',
       andar: registo.andar || '',
       nomeCondomino: registo.tenantNome || '',
       quotaMensalTxt: registo.quotaMensalTxt || formatMoney(registo.quotaMensal_centimos || 0),

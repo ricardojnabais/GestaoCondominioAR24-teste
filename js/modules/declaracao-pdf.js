@@ -11,6 +11,7 @@
  * Nome do ficheiro: declaracao_XXX_YYYY_FRACAO.pdf
  */
 
+import { letraFracao, fracaoPorExtenso } from '../utils/format.js';
 import * as condominioInfo from './condominio-info.js';
 
 const COR_AZUL = [30, 84, 199];
@@ -90,7 +91,12 @@ function desenharDeclaracao(doc, d, cond) {
   // ── Assunto ──
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9.5);
-  const assunto = `Assunto: Declaração para efeitos da alienação da fração autónoma designada pela letra "${d.fracao}"${d.andar ? `, correspondente ao ${d.andar}` : ''}.`;
+  // v2.27.5 · letra da caderneta predial (A–J) + andar por extenso
+  const letra = letraFracao(d.fracao, d.letra);
+  const andarTxt = fracaoPorExtenso(d.andar || d.fracao);
+  const fracaoDesig = letra ? `fração autónoma designada pela letra "${letra}", correspondente ao ${andarTxt}` : `fração autónoma correspondente ao ${andarTxt}`;
+  const fracaoCurta = letra ? `fração "${letra}" (${andarTxt})` : `fração ${andarTxt}`;
+  const assunto = `Assunto: Declaração para efeitos da alienação da ${fracaoDesig}.`;
   y = escreverParagrafo(doc, assunto, margemX, y, larguraUtil, 4.6);
   y += 6;
 
@@ -100,7 +106,7 @@ function desenharDeclaracao(doc, d, cond) {
   doc.text('Exmos. Senhores,', margemX, y);
   y += 8;
 
-  const intro = `Para efeitos de alienação da fração autónoma designada pela letra "${d.fracao}"${d.andar ? `, correspondente ao ${d.andar}` : ''}, do prédio sito na ${cond.morada}, ${cond.codigoPostal} ${capitalize(cond.localidade)}, de que é proprietário(a) ${d.nomeCondomino}, nos termos do art. 1424.º-A do Código Civil, declara-se o seguinte:`;
+  const intro = `Para efeitos de alienação da ${fracaoDesig}, do prédio sito na ${cond.morada}, ${cond.codigoPostal} ${capitalize(cond.localidade)}, de que é proprietário(a) ${d.nomeCondomino}, nos termos do art. 1424.º-A do Código Civil, declara-se o seguinte:`;
   y = escreverParagrafo(doc, intro, margemX, y, larguraUtil, 5);
   y += 6;
 
@@ -110,12 +116,12 @@ function desenharDeclaracao(doc, d, cond) {
   pontos.push(`1. As quotas ordinárias desta fração encontram-se pagas até ${d.pagasAte}.`);
 
   if (d.semDividas) {
-    pontos.push(`2. Na data de emissão desta declaração, não existem quaisquer dívidas ao condomínio por parte da fração "${d.fracao}".`);
+    pontos.push(`2. Na data de emissão desta declaração, não existem quaisquer dívidas ao condomínio por parte da ${fracaoCurta}.`);
   } else {
-    pontos.push(`2. Na data de emissão desta declaração, existem as seguintes dívidas ao condomínio por parte da fração "${d.fracao}": ${d.dividasTexto || '(a especificar)'}.`);
+    pontos.push(`2. Na data de emissão desta declaração, existem as seguintes dívidas ao condomínio por parte da ${fracaoCurta}: ${d.dividasTexto || '(a especificar)'}.`);
   }
 
-  pontos.push(`3. Os encargos do condomínio da fração "${d.fracao}", à data de emissão desta declaração, são constituídos por quotas ordinárias de pagamento mensal, no valor de ${d.quotaMensalTxt} cada, as quais se vencem no primeiro dia do mês a que respeitam e devem ser pagas até ao dia 8 desse mesmo mês.`);
+  pontos.push(`3. Os encargos do condomínio da ${fracaoCurta}, à data de emissão desta declaração, são constituídos por quotas ordinárias de pagamento mensal, no valor de ${d.quotaMensalTxt} cada, as quais se vencem no primeiro dia do mês a que respeitam e devem ser pagas até ao dia 8 desse mesmo mês.`);
 
   if (d.extraordinariaTexto && d.extraordinariaTexto.trim()) {
     pontos.push(`4. ${d.extraordinariaTexto.trim()}`);
