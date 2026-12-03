@@ -15,8 +15,11 @@
 import * as store from '../store/local-store.js';
 import * as condominioInfo from './condominio-info.js';
 import { valorPorExtenso, dataPorExtenso } from '../utils/extenso.js';
+import { letraFracao, fracaoPorExtenso } from '../utils/format.js';
+import * as quotasLedger from './quotas-ledger.js';
+import * as receiptsMod from './receipts.js';
 
-const COR_VERMELHA = [178, 34, 52];
+const COR_ACENTO = [79, 70, 229];   // índigo V3.1
 const COR_AZUL = [30, 84, 199];
 const COR_PRETA = [20, 26, 46];
 
@@ -55,8 +58,15 @@ export async function gerarReciboPDF(reciboId, operatorName) {
     descricao = `Prestação(ões) · ${plano?.nome || 'Plano'} · ${recibo.mesReferencia.join(', ')}`;
   }
 
+  const extra = await prepararExtra(recibo, tenant).catch(e => { console.warn('[export-pdf] detalhe:', e); return {}; });
+  try {
+    const cfg = await store.getDoc('meta', 'config');
+    const nomes = cfg?.administracao?.nomes || [];
+    if (nomes.length) extra.assinante = nomes.join(' · ');
+  } catch (e) { /* sem nomes */ }
+
   const doc = new jsPDF('p', 'mm', 'a4');
-  desenharRecibo(doc, recibo, tenant, cond, descricao);
+  desenharRecibo(doc, recibo, tenant, cond, descricao, extra);
 
   // Registar emissão no recibo · APENAS quando o gerador é admin.
   // O condómino não tem Firebase Auth e a regra Firestore de `receipts`
@@ -85,9 +95,56 @@ export async function gerarReciboPDF(reciboId, operatorName) {
   return filename;
 }
 
+const MESES_MIN = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const nomeMes = (mref) => { const [y, m] = String(mref).split('-'); return `${MESES_MIN[parseInt(m, 10) - 1]} de ${y}`; };
+
+/** Linhas do detalhe e notas (situação após o recibo) · v2.28.8 */
+async function prepararExtra(recibo, tenant) {
+  const linhas = [], notas = [];
+  const meses = [...(recibo.mesReferencia || [])].sort();
+  const excesso = recibo.excesso_centimos || 0;
+  if (recibo.tipo === 'quota' && meses.length) {
+    const base = (recibo.valor_centimos || 0) - excesso;
+    let aloc = recibo.quotaAlloc;
+    if (!aloc) {
+      const por = Math.floor(base / meses.length); let resto = base - por * meses.length;
+      aloc = Object.fromEntries(meses.map(m => { const v = por + (resto > 0 ? 1 : 0); if (resto > 0) resto--; return [m, v]; }));
+    }
+    for (const m of meses) {
+      const v = aloc[m] || 0; if (!v) continue;
+      const q = quotasLedger.quotaDoMes(tenant, m);
+      let texto = `Quota de ${nomeMes(m)}`;
+      if (q && v < q - 100) {
+        const pagoTotal = await receiptsMod.valorPagoNoMes(recibo.tenantId, m).catch(() => 0);
+        texto = pagoTotal >= q - 100 ? `Acerto da quota de ${nomeMes(m)}` : `Quota de ${nomeMes(m)} (parcial)`;
+      }
+      linhas.push({ texto, valor_centimos: v });
+    }
+    if (excesso > 0) linhas.push({ texto: 'Fica a crédito (saldo a favor)', valor_centimos: excesso });
+    // situação: quotas pagas até…
+    const ano = meses[meses.length - 1].slice(0, 4);
+    let ultimo = null;
+    for (let m = 1; m <= 12; m++) {
+      const mref = `${ano}-${String(m).padStart(2, '0')}`;
+      const q = quotasLedger.quotaDoMes(tenant, mref);
+      const pago = await receiptsMod.valorPagoNoMes(recibo.tenantId, mref).catch(() => 0);
+      if (q && pago >= q - 100) ultimo = mref; else break;
+    }
+    if (ultimo) notas.push({ rotulo: 'Situação após este recibo', valor: `Quotas pagas até ${nomeMes(ultimo)}` });
+  } else if (recibo.tipo === 'prestacao' && meses.length) {
+    const por = Math.floor((recibo.valor_centimos || 0) / meses.length); let resto = (recibo.valor_centimos || 0) - por * meses.length;
+    for (const m of meses) { const v = por + (resto > 0 ? 1 : 0); if (resto > 0) resto--; linhas.push({ texto: `Prestação de ${nomeMes(m)}`, valor_centimos: v }); }
+  } else {
+    linhas.push({ texto: recibo.descricao || 'Recebimento', valor_centimos: recibo.valor_centimos || 0 });
+  }
+  if (recibo.saldoUsado_centimos > 0) notas.push({ rotulo: 'Pago com saldo a favor', valor: `${formatValor(recibo.saldoUsado_centimos)} €` });
+  notas.unshift({ rotulo: 'Data do pagamento', valor: (recibo.data || '').split('-').reverse().join('/') });
+  return { linhas, notas };
+}
+
 function mapearDescricaoQuota(recibo) {
   const meses = (recibo.mesReferencia || []).slice().sort();
-  const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+  const MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
   if (meses.length === 1) {
     const [y, m] = meses[0].split('-');
     return `Quota mensal de ${MESES[parseInt(m, 10) - 1]} de ${y}`;
@@ -101,111 +158,116 @@ function mapearDescricaoQuota(recibo) {
   return `Quotas de ${MESES[parseInt(m1, 10) - 1]} ${y1} a ${MESES[parseInt(m2, 10) - 1]} ${y2}`;
 }
 
-/** Desenha 1 recibo na página A4. */
-function desenharRecibo(doc, recibo, tenant, cond, descricao) {
-  // A4: 210 x 297 mm
-  const PAGE_W = 210, MARGIN = 12;
-  const BOX_X = MARGIN, BOX_Y = MARGIN, BOX_W = PAGE_W - 2 * MARGIN, BOX_H = 115;
+/** Desenha 1 recibo na página A4 · v2.28.8 (proposta A: estilo V3.1 + detalhe + carimbo). */
+function desenharRecibo(doc, recibo, tenant, cond, descricao, extra = {}) {
+  const PAGE_W = 210, M = 16, W = PAGE_W - 2 * M;
+  const INK = [15, 23, 42], MUTED = [91, 107, 128], LINE = [226, 232, 240], AC = COR_ACENTO;
+  const setT = (c) => doc.setTextColor(...c);
+  const lbl = (t, x, y, opts) => { doc.setFont('helvetica', 'bold'); doc.setFontSize(6.5); setT(MUTED); doc.text(t.toUpperCase(), x, y, opts); };
+  const campo = (rotulo, valor, x, y, w, { bold = false, size = 10 } = {}) => {
+    lbl(rotulo, x, y);
+    doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size); setT(INK);
+    const linhas = doc.splitTextToSize(String(valor || '—'), w);
+    doc.text(linhas.slice(0, 2), x, y + 5);
+    const yLinha = y + 6.5 + (Math.min(linhas.length, 2) - 1) * 4.2;
+    doc.setDrawColor(...LINE); doc.setLineWidth(0.3); doc.line(x, yLinha, x + w, yLinha);
+    return yLinha;
+  };
 
-  // Caixa exterior
-  doc.setLineWidth(0.5);
-  doc.setDrawColor(...COR_PRETA);
-  doc.rect(BOX_X, BOX_Y, BOX_W, BOX_H);
+  // ── Cartão do recibo ──
+  const Y0 = 14;
+  let y = Y0 + 8;
+  // logótipo
+  doc.setFillColor(...AC); doc.roundedRect(M + 6, y - 2, 11, 11, 2.5, 2.5, 'F');
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(255, 255, 255);
+  doc.text('24', M + 11.5, y + 5.2, { align: 'center' });
+  // condomínio
+  setT(INK); doc.setFontSize(10.5); doc.text(cond.nome || '', M + 20, y + 1.5);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(8); setT(MUTED);
+  doc.text(`${cond.morada || ''} · ${cond.codigoPostal || ''} ${capitalize(cond.localidade)}`, M + 20, y + 5.6);
+  doc.text(`NIF ${formatarNif(cond.nif)}${cond.email ? ' · ' + cond.email : ''}`, M + 20, y + 9.4);
+  // número + data
+  const xR = M + W - 6;
+  lbl('Recibo', xR, y - 0.5, { align: 'right' });
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(15); setT(AC);
+  doc.text(recibo.recibo_numero || '', xR, y + 6, { align: 'right' });
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); setT([71, 85, 105]);
+  doc.text(formatarDataLinha(recibo.data, cond.localidade), xR, y + 10.5, { align: 'right' });
 
-  // ─── CABEÇALHO ESQUERDO ───
-  doc.setTextColor(...COR_PRETA);
-  doc.setFontSize(11);
-  doc.setFont('helvetica', 'bold');
-  doc.text(cond.nome, BOX_X + 4, BOX_Y + 7);
-  doc.setFontSize(9);
-  doc.setFont('helvetica', 'normal');
-  doc.text(cond.morada, BOX_X + 4, BOX_Y + 12);
-  doc.text(`${cond.codigoPostal} ${cond.localidade}`, BOX_X + 4, BOX_Y + 16);
-  doc.setFont('helvetica', 'bold');
-  doc.text(`NIF: ${cond.nif}`, BOX_X + 4, BOX_Y + 20.5);
+  // campos
+  const xL = M + 6, wIn = W - 12;
+  y += 20;
+  const fr = tenant?.fraction || recibo.fraction || '';
+  const letra = letraFracao(fr, tenant?.letra);
+  const fracaoTxt = letra ? `${letra} · ${fracaoPorExtenso(fr)}` : fracaoPorExtenso(fr);
+  campo('Recebi de', recibo.tenantName || tenant?.name || '', xL, y, wIn * 0.5, { bold: true });
+  campo('NIF', formatarNif(tenant?.nif || recibo.pagadorNif || ''), xL + wIn * 0.54, y, wIn * 0.18);
+  campo('Fração', fracaoTxt, xL + wIn * 0.76, y, wIn * 0.24);
+  y += 14;
+  const yImp = campo('A importância de', valorPorExtenso(recibo.valor_centimos || 0), xL, y, wIn * 0.66);
+  lbl('Valor', xR, y, { align: 'right' });
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(20); setT(INK);
+  doc.text(`${formatValor(recibo.valor_centimos || 0)} €`, xR, y + 8, { align: 'right' });
+  y = Math.max(yImp, y + 9) + 7;
+  const yRef = campo('Referente a', descricao, xL, y, wIn);
+  const Y1 = yRef + 7;
+  doc.setDrawColor(...LINE); doc.setLineWidth(0.35);
+  doc.roundedRect(M, Y0, W, Y1 - Y0, 4, 4, 'S');
 
-  // ─── CABEÇALHO DIREITO (recibo nº + data) ───
-  doc.setFontSize(11);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(...COR_VERMELHA);
-  doc.text(`RECIBO ${recibo.recibo_numero || ''}`, BOX_X + BOX_W - 4, BOX_Y + 7, { align: 'right' });
+  // ── Detalhe ──
+  y = Y1 + 9;
+  const linhas = extra.linhas || [];
+  if (linhas.length) {
+    lbl('Detalhe', M, y);
+    y += 3;
+    const rowH = 6.4, xVal = M + W - 3;
+    doc.setFillColor(248, 250, 252); doc.rect(M, y, W, rowH, 'F');
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); setT(MUTED);
+    doc.text('Descrição', M + 3, y + 4.3); doc.text('Valor', xVal, y + 4.3, { align: 'right' });
+    y += rowH;
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9); setT(INK);
+    for (const l of linhas) {
+      doc.setDrawColor(241, 245, 249); doc.line(M, y, M + W, y);
+      doc.text(doc.splitTextToSize(l.texto, W - 40)[0], M + 3, y + 4.4);
+      doc.text(`${formatValor(l.valor_centimos)} €`, xVal, y + 4.4, { align: 'right' });
+      y += rowH;
+    }
+    doc.setDrawColor(203, 213, 225); doc.setLineWidth(0.5); doc.line(M, y, M + W, y);
+    doc.setFont('helvetica', 'bold');
+    doc.text('Total', M + 3, y + 4.6); doc.text(`${formatValor(recibo.valor_centimos || 0)} €`, xVal, y + 4.6, { align: 'right' });
+    y += rowH + 1;
+    doc.setDrawColor(...LINE); doc.setLineWidth(0.3);
+    doc.roundedRect(M, Y1 + 12, W, y - (Y1 + 12), 2.5, 2.5, 'S');
+  }
 
-  // Data
-  const dataLabel = formatarDataLinha(recibo.data, cond.localidade);
-  doc.setTextColor(...COR_PRETA);
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(10);
-  doc.text(dataLabel, BOX_X + BOX_W - 4, BOX_Y + 17, { align: 'right' });
+  // ── Situação / notas ──
+  y += 8;
+  const notas = extra.notas || [];
+  if (notas.length) {
+    const wN = (W - 8 * (notas.length - 1)) / notas.length;
+    notas.forEach((n, i) => campo(n.rotulo, n.valor, M + i * (wN + 8), y, wN));
+    y += 16;
+  }
 
-  // ─── CORPO ───
-  const labelX = BOX_X + 4;
-  const valueX = BOX_X + 45;
-  const lineEndX = BOX_X + BOX_W - 4;
-  let y = BOX_Y + 35;
+  // ── Assinatura + carimbo ──
+  const ySig = Math.max(y + 20, 150);
+  const xSig = M + W - 70;
+  doc.setDrawColor(...INK); doc.setLineWidth(0.3); doc.line(xSig, ySig, M + W, ySig);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); setT(INK);
+  doc.text('A Administração', xSig, ySig + 4.5);
+  if (extra.assinante) { doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); setT(MUTED); doc.text(extra.assinante, xSig, ySig + 8.5); }
+  desenharCarimbo(doc, cond, xSig + 36, ySig - 12.5);
 
-  // Linha "Recebi do(a) Sr.(ª)"
-  doc.setFontSize(10);
-  doc.setFont('helvetica', 'normal');
-  doc.text('Recebi do(a) Sr.(ª)', labelX, y);
-  doc.setFont('helvetica', 'bold');
-  doc.text(recibo.tenantName || '', valueX, y);
-  doc.setLineWidth(0.3);
-  doc.line(valueX, y + 0.8, lineEndX, y + 0.8);
-
-  y += 9;
-
-  // NIF + Andar/Fração na mesma linha
-  doc.setFont('helvetica', 'normal');
-  doc.text('NIF', labelX, y);
-  doc.text(tenant?.nif || recibo.pagadorNif || '', labelX + 12, y);
-  doc.line(labelX + 12, y + 0.8, labelX + 60, y + 0.8);
-
-  doc.text('Andar/Fração:', labelX + 75, y);
-  doc.text(tenant?.fraction || '', labelX + 100, y);
-  doc.line(labelX + 100, y + 0.8, lineEndX, y + 0.8);
-
-  y += 9;
-
-  // a importância de
-  doc.text('a importância de', labelX, y);
-  doc.text(valorPorExtenso(recibo.valor_centimos || 0), valueX, y);
-  doc.line(valueX, y + 0.8, lineEndX, y + 0.8);
-
-  y += 9;
-
-  // referente a
-  doc.text('referente a', labelX, y);
-  doc.text(descricao, valueX, y);
-  doc.line(valueX, y + 0.8, lineEndX, y + 0.8);
-
-  // ─── VALOR GRANDE (canto inferior esquerdo) ───
-  const valorStr = `${formatValor(recibo.valor_centimos || 0)} €`;
-  doc.setFontSize(18);
-  doc.setFont('helvetica', 'bold');
-  doc.text(valorStr, labelX + 4, BOX_Y + BOX_H - 12);
-
-  // ─── CARIMBO ROTACIONADO (canto inferior direito) ───
-  // O carimbo é colocado bem no canto inferior direito, fora do espaço do "A administração"
-  const stampCenterX = BOX_X + BOX_W - 32;
-  const stampCenterY = BOX_Y + BOX_H - 14;
-  desenharCarimbo(doc, cond, stampCenterX, stampCenterY);
-
-  // "A administração" · acima do carimbo, fora da caixa do carimbo
-  doc.setFontSize(10);
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(...COR_PRETA);
-  doc.text('A administração', BOX_X + BOX_W - 60, BOX_Y + BOX_H - 26);
-
-  // Rodapé · pequena nota
-  doc.setFontSize(7);
-  doc.setTextColor(140, 140, 140);
-  const geradoEm = new Date().toLocaleString('pt-PT');
-  doc.text(`Documento gerado por Gestão do Condomínio AR24 · ${geradoEm}`, PAGE_W / 2, 290, { align: 'center' });
+  // ── Rodapé ──
+  doc.setDrawColor(...LINE); doc.setLineWidth(0.3); doc.line(M, 281, M + W, 281);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(7); setT(MUTED);
+  doc.text('Documento emitido pela Gestão do Condomínio AR24', M, 285.5);
+  doc.text(`Gerado em ${new Date().toLocaleString('pt-PT')}`, M + W, 285.5, { align: 'right' });
 }
 
 function formatarDataLinha(iso, localidade) {
   if (!iso) return '';
-  return `${capitalize(localidade || 'Amadora')}, ${dataPorExtenso(iso)}`;
+  return `${capitalize(localidade || 'Amadora')}, ${dataPorExtenso(iso).replace(/ de ([A-ZÇ])/, (m, c) => ' de ' + c.toLowerCase())}`;
 }
 
 function capitalize(s) {
@@ -226,7 +288,7 @@ function formatValor(centimos) {
  * Replica visualmente o carimbo do template v3.0.
  */
 function desenharCarimbo(doc, cond, centerX, centerY) {
-  const ANGLE_DEG = -8;
+  const ANGLE_DEG = -6;
   const w = 52, h = 18;
 
   doc.setDrawColor(...COR_AZUL);
@@ -245,19 +307,21 @@ function desenharCarimbo(doc, cond, centerX, centerY) {
     { texto: `NIF: ${formatarNif(cond.nif)}`,                            bold: true,  size: 7   }
   ];
 
-  const rad = ANGLE_DEG * Math.PI / 180;
-  const sinA = Math.sin(rad), cosA = Math.cos(rad);
+  // v2.28.8 · texto alinhado com a moldura: cada linha começa no ponto certo ao longo
+  // do eixo rodado (o align:'center' do jsPDF não acompanha a rotação).
+  const a = -ANGLE_DEG * Math.PI / 180;            // rotação visual (anti-horária)
+  const ux = Math.cos(a), uy = -Math.sin(a);       // direção do texto
+  const vx = Math.sin(a), vy = Math.cos(a);        // perpendicular (para baixo)
   const lineHeight = 2.9;
   const startOffset = -((linhas.length - 1) * lineHeight) / 2;
-
   linhas.forEach((linha, i) => {
-    const offY = startOffset + i * lineHeight;
-    // Posição da linha (centro do texto) rotacionada
-    const x = centerX - offY * sinA;
-    const y = centerY + offY * cosA;
     doc.setFont('helvetica', linha.bold ? 'bold' : 'normal');
     doc.setFontSize(linha.size);
-    doc.text(linha.texto, x, y, { angle: -ANGLE_DEG, align: 'center' });
+    const tw = doc.getTextWidth(linha.texto);
+    const off = startOffset + i * lineHeight + linha.size * 0.3528 * 0.35;   // centrar na vertical
+    const x = centerX + off * vx - (tw / 2) * ux;
+    const y = centerY + off * vy - (tw / 2) * uy;
+    doc.text(linha.texto, x, y, { angle: -ANGLE_DEG });
   });
 
   // Resetar cor para o resto do documento
