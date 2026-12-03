@@ -14,14 +14,18 @@ import * as modalNR from '../modal-novo-recebimento.js';
 import * as modalDR from '../modal-detalhe-recibo.js';
 import * as exportRecibos from '../../modules/export-recibos-lista.js';
 import { icon } from '../icons.js';
-import { formatMoney, formatDate, formatMonth } from '../../utils/format.js';
+import { formatMoney, formatDate, formatMonth, compararFracao, letraFracao } from '../../utils/format.js';
+import { codigoVerificacao, codigoConfere } from '../../utils/verificacao.js';
 
 let state = {
   ano: 'todos',
   tenantId: '',
   tipo: '',
-  incluirCancelados: false
+  incluirCancelados: false,
+  procura: ''
 };
+const TIPO_TXT = { quota: 'Pagamento de quota', prestacao: 'Pagamento de prestação', recebimento: 'Recebimento', outro: 'Outro recebimento', estorno: 'Estorno' };
+let tenantsById = {};
 
 let containerRef = null;
 let ultimaLista = [];  // última lista filtrada (para exportar)
@@ -114,7 +118,8 @@ export async function render(container) {
 
 async function renderFilters() {
   const tenants = await store.listDocs('tenants');
-  tenants.sort((a, b) => (a.fraction || '').localeCompare(b.fraction || ''));
+  tenants.sort((a, b) => compararFracao(a.fraction, b.fraction));
+  tenantsById = Object.fromEntries(tenants.map(t => [t.id, t]));
 
   const tenantOpts = tenants.map(t =>
     `<option value="${t.id}" ${state.tenantId === t.id ? 'selected' : ''}>${t.fraction} · ${t.name}</option>`
@@ -123,6 +128,10 @@ async function renderFilters() {
   const yearOpts = await exercicio.opcoesAnoHTML(state.ano, { todos: true });  // v2.15
 
   const html = `
+    <div class="filter-group" style="flex:1;min-width:220px">
+      <label>Procurar</label>
+      <input type="search" id="f-procura" value="${state.procura.replace(/"/g, '&quot;')}" placeholder="Nº, código de verificação, nome, fração…">
+    </div>
     <div class="filter-group">
       <label>Ano</label>
       <select id="f-ano">${yearOpts}</select>
@@ -157,6 +166,11 @@ async function renderFilters() {
   containerRef.querySelector('#f-tenant').addEventListener('change', (e) => { state.tenantId = e.target.value; renderList(); });
   containerRef.querySelector('#f-tipo').addEventListener('change', (e) => { state.tipo = e.target.value; renderList(); });
   containerRef.querySelector('#f-cancelados').addEventListener('change', (e) => { state.incluirCancelados = e.target.checked; renderList(); });
+  let tProc = null;
+  containerRef.querySelector('#f-procura').addEventListener('input', (e) => {
+    clearTimeout(tProc);
+    tProc = setTimeout(() => { state.procura = e.target.value.trim(); renderList(); }, 200);
+  });
 }
 
 async function renderList() {
@@ -174,6 +188,20 @@ async function renderList() {
   }
   if (!state.incluirCancelados) {
     list = list.filter(r => !r.cancelado && r.tipo !== 'estorno');
+  }
+
+  // v2.28.11 · procura por nº, código de verificação, nome, fração/letra ou descrição.
+  // Um código de verificação completo mostra o recibo mesmo cancelado (para confirmar recibos).
+  if (state.procura) {
+    const q = state.procura.toLowerCase();
+    const pareceCodigo = /^ar24-/i.test(state.procura);
+    const base = pareceCodigo ? await receipts.listar({}) : list;
+    list = base.filter(r => {
+      if (pareceCodigo) return codigoConfere(r, state.procura) || codigoVerificacao(r).toLowerCase().startsWith(q);
+      const t = tenantsById[r.tenantId] || {};
+      return [r.recibo_numero, codigoVerificacao(r), r.tenantName, r.fraction, letraFracao(r.fraction, t.letra), r.descricao, t.nif]
+        .some(v => String(v || '').toLowerCase().includes(q));
+    });
   }
 
   ultimaLista = list;  // guardar para exportação
@@ -237,6 +265,7 @@ function buildRow(r) {
           ${formatDate(r.data)}${r.tenantName && r.tenantName !== '—' ? ' · ' + r.tenantName : ''}
         </div>
         <div class="mov-desc">${r.descricao || ''}</div>
+        ${dadosExtra(r)}
       </div>
       <div class="mov-val ${valorCls}">${formatMoney(r.valor_centimos)}</div>
     </div>
@@ -249,14 +278,29 @@ function buildRow(r) {
       <div class="mov-txt">
         <div class="mov-title">
           ${isCancelled ? '<span class="badge-cancelled">CANCELADO</span> ' : ''}
-          RCB ${r.recibo_numero} · ${r.fraction || ''}
+          RCB ${r.recibo_numero} · ${fracaoComLetra(r)}
         </div>
         <div class="mov-meta">
           ${formatDate(r.data)} · ${r.tenantName || ''} · ${mesesStr}
         </div>
         <div class="mov-desc">${r.descricao || ''}</div>
+        ${dadosExtra(r)}
       </div>
       <div class="mov-val ${valorCls}">${formatMoney(r.valor_centimos)}</div>
     </div>
   `;
+}
+
+function fracaoComLetra(r) {
+  const t = tenantsById[r.tenantId] || {};
+  const l = letraFracao(r.fraction, t.letra);
+  return l ? `${l} · ${r.fraction || ''}` : (r.fraction || '');
+}
+
+/** v2.28.11 · restantes dados do recibo: tipo, NIF e código de verificação. */
+function dadosExtra(r) {
+  const t = tenantsById[r.tenantId] || {};
+  const partes = [TIPO_TXT[r.tipo] || r.tipo];
+  if (t.nif || r.pagadorNif) partes.push(`NIF ${t.nif || r.pagadorNif}`);
+  return `<div class="mov-cod">${partes.join(' · ')} · <span class="cod">${codigoVerificacao(r)}</span></div>`;
 }

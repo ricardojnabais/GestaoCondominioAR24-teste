@@ -14,6 +14,10 @@
  */
 
 import { finalizarLivro } from './excel-estilo.js';
+import { codigoVerificacao } from '../utils/verificacao.js';
+import { letraFracao } from '../utils/format.js';
+
+const TIPO_TXT = { quota: 'Pagamento de quota', prestacao: 'Pagamento de prestação', recebimento: 'Recebimento', outro: 'Outro recebimento', estorno: 'Estorno' };
 
 const EUR_FMT = '#,##0.00 €';
 
@@ -58,7 +62,7 @@ export async function exportarRecibos(recibos, info = {}) {
   // Cabeçalho
   const headers = [
     'Nº Recibo', 'Data(s) recebimento', 'Data Recibo', 'Valor',
-    'Descritivo', 'Nome', 'Fração', 'Estado'
+    'Descritivo', 'Nome', 'Fração', 'Estado', 'Tipo de pagamento', 'Código de verificação'
   ];
   ws.addRow(headers);
   const headerRow = ws.getRow(1);
@@ -94,8 +98,10 @@ export async function exportarRecibos(recibos, info = {}) {
       centavosToEur(r.valor_centimos),
       descCompleto,
       r.tenantName || '',
-      r.fraction || '',
-      estadoRecibo(r)
+      letraFracao(r.fraction) ? `${letraFracao(r.fraction)} · ${r.fraction}` : (r.fraction || ''),
+      estadoRecibo(r),
+      TIPO_TXT[r.tipo] || r.tipo || '',
+      codigoVerificacao(r)
     ]);
     // Formato moeda na coluna Valor (4ª)
     row.getCell(4).numFmt = EUR_FMT;
@@ -110,14 +116,16 @@ export async function exportarRecibos(recibos, info = {}) {
   ws.getColumn(6).width = 24;  // Nome
   ws.getColumn(7).width = 14;  // Fração
   ws.getColumn(8).width = 12;  // Estado
+  ws.getColumn(9).width = 22;  // Tipo de pagamento
+  ws.getColumn(10).width = 22; // Código de verificação
 
   // Autofilter + congelar cabeçalho
-  ws.autoFilter = { from: 'A1', to: 'H1' };
+  ws.autoFilter = { from: 'A1', to: 'J1' };
   ws.views = [{ state: 'frozen', ySplit: 1 }];
 
   // Linha de total
   const totalCentimos = ordenados.reduce((s, r) => s + (r.valor_centimos || 0), 0);
-  const totalRow = ws.addRow(['', '', 'TOTAL', centavosToEur(totalCentimos), '', '', '', '']);
+  const totalRow = ws.addRow(['', '', 'TOTAL', centavosToEur(totalCentimos), '', '', '', '', '', '']);
   totalRow.getCell(3).font = { bold: true };
   totalRow.getCell(4).font = { bold: true };
   totalRow.getCell(4).numFmt = EUR_FMT;

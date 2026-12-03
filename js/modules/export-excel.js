@@ -19,7 +19,8 @@ import * as analise from './analise.js';
 import * as planos from './planos.js';
 import * as orcamento from './orcamento.js';
 import * as saldoBanco from './saldo-banco.js';
-import { monthsOfYear, currentMonthRef, compararFracao } from '../utils/format.js';
+import { monthsOfYear, currentMonthRef, compararFracao, letraFracao } from '../utils/format.js';
+import { codigoVerificacao } from '../utils/verificacao.js';
 import { finalizarLivro } from './excel-estilo.js';
 
 const MESES_LBL = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
@@ -324,10 +325,10 @@ async function addFolhaRecibos(wb, ano) {
   const sheet = wb.addWorksheet('Recibos');
   const recs = (await receipts.listar({ ano })).sort((a, b) => (a.recibo_seq || 0) - (b.recibo_seq || 0));
 
-  setTitle(sheet, `Recibos · ${ano}`, 11);
+  setTitle(sheet, `Recibos · ${ano}`, 12);
 
   const headerRow = 3;
-  const headers = ['Nº Recibo', 'Data', 'Fração', 'Condómino', 'Tipo', 'Descrição', 'Meses Cobertos', 'Valor', 'Excesso', 'Saldo Usado', 'Estado'];
+  const headers = ['Nº Recibo', 'Data', 'Fração', 'Condómino', 'Tipo', 'Descrição', 'Meses Cobertos', 'Valor', 'Excesso', 'Saldo Usado', 'Estado', 'Código de verificação'];
   headers.forEach((h, i) => sheet.getCell(headerRow, i + 1).value = h);
   styleHeaderRow(sheet, headerRow, headers.length);
 
@@ -335,9 +336,9 @@ async function addFolhaRecibos(wb, ano) {
   for (const rec of recs) {
     sheet.getCell(r, 1).value = rec.recibo_numero || '';
     sheet.getCell(r, 2).value = rec.data || '';
-    sheet.getCell(r, 3).value = rec.fraction || '';
+    sheet.getCell(r, 3).value = letraFracao(rec.fraction) ? `${letraFracao(rec.fraction)} · ${rec.fraction}` : (rec.fraction || '');
     sheet.getCell(r, 4).value = rec.tenantName || '';
-    sheet.getCell(r, 5).value = rec.tipo || '';
+    sheet.getCell(r, 5).value = ({ quota: 'Pagamento de quota', prestacao: 'Pagamento de prestação', recebimento: 'Recebimento', outro: 'Outro recebimento', estorno: 'Estorno' })[rec.tipo] || rec.tipo || '';
     sheet.getCell(r, 6).value = rec.descricao || '';
     sheet.getCell(r, 7).value = (rec.mesReferencia || []).join(', ');
     sheet.getCell(r, 8).value = centavosToEur(rec.valor_centimos);
@@ -347,6 +348,7 @@ async function addFolhaRecibos(wb, ano) {
     if (rec.cancelado)    { estado = 'Cancelado'; estadoColor = C.RED_LT; }
     else if (rec.estornoDe) { estado = 'Estorno'; estadoColor = C.AMBER_LT; }
     sheet.getCell(r, 11).value = estado;
+    sheet.getCell(r, 12).value = codigoVerificacao(rec);
     if (estadoColor) {
       sheet.getCell(r, 11).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: estadoColor } };
     }
@@ -367,6 +369,8 @@ async function addFolhaRecibos(wb, ano) {
   sheet.getColumn(9).width = 12;
   sheet.getColumn(10).width = 14;
   sheet.getColumn(11).width = 12;
+  sheet.getColumn(12).width = 22;
+  sheet.getColumn(5).width = 20;
 
   applyFreeze(sheet, headerRow);
   sheet.autoFilter = { from: { row: headerRow, column: 1 }, to: { row: r - 1, column: headers.length } };

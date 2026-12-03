@@ -16,6 +16,7 @@ import * as store from '../store/local-store.js';
 import * as condominioInfo from './condominio-info.js';
 import { valorPorExtenso, dataPorExtenso } from '../utils/extenso.js';
 import { letraFracao, fracaoPorExtenso } from '../utils/format.js';
+import { codigoVerificacao } from '../utils/verificacao.js';
 import * as quotasLedger from './quotas-ledger.js';
 import * as receiptsMod from './receipts.js';
 
@@ -59,6 +60,8 @@ export async function gerarReciboPDF(reciboId, operatorName) {
   }
 
   const extra = await prepararExtra(recibo, tenant).catch(e => { console.warn('[export-pdf] detalhe:', e); return {}; });
+
+  extra.codigo = codigoVerificacao(recibo);   // v2.28.11
 
   const doc = new jsPDF('p', 'mm', 'a4');
   desenharRecibo(doc, recibo, tenant, cond, descricao, extra);
@@ -261,6 +264,14 @@ function desenharRecibo(doc, recibo, tenant, cond, descricao, extra = {}) {
   doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); setT(INK);
   doc.text('A Administração', xSig, ySig + 4.5);
   desenharCarimbo(doc, cond, xSig + 36, ySig - 12.5);
+  // código de verificação (à esquerda, à altura da assinatura) · v2.28.11
+  if (extra.codigo) {
+    lbl('Código de verificação', M, ySig - 1);
+    doc.setFont('courier', 'bold'); doc.setFontSize(11); setT(INK);
+    doc.text(extra.codigo, M, ySig + 4.5);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(7); setT(MUTED);
+    doc.text('Confirme na app do condomínio, em Recibos.', M, ySig + 8.5);
+  }
 
   // ── Rodapé ──
   doc.setDrawColor(...LINE); doc.setLineWidth(0.3); doc.line(M, 281, M + W, 281);

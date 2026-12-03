@@ -3759,3 +3759,6 @@ a.ck-card { cursor: pointer; }
 .ao-tab tfoot td { font-weight: 700; border-bottom: 0; }
 .ao-erro { background: #FFE4E6; color: #BE123C; border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; font-size: 13px; }
 .q-aviso-prov { background: #FEF3C7; color: #92400E; border-radius: 10px; padding: 10px 14px; margin: 0 0 12px; font-size: 13px; }
+/* v2.28.11 · código de verificação nas listas de recibos */
+.mov-cod { font-size: 12px; color: var(--text-muted, #5B6B80); margin-top: 2px; }
+.mov-cod .cod, .rcc-cod { font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 700; color: #0F172A; letter-spacing: .02em; }
