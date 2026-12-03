@@ -11,7 +11,7 @@ import { APP_VERSION } from '../version.js';
 
 export async function render(container) {
   const meta = await store.getDoc('meta', 'config');
-  const adminNames = meta?.administracao?.nomes || ['Ricardo Nabais Cordeiro', 'Filipe Solha'];
+  const adminNames = meta?.administracao?.nomes || ['Administração'];
   const firebaseReady = firebaseAuth.isFirebaseAvailable();
 
   // Se voltámos de signInWithRedirect, processar resultado

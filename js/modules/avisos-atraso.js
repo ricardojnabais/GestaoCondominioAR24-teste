@@ -7,7 +7,7 @@
  *
  * Só envia para condóminos:
  *   - com quotas em atraso (via em-aberto.quotasAtrasoTotal · v2.15 inclui anos anteriores)
- *   - COM email (quem não tem email é excluído · ex.: Sr. João Vaz)
+ *   - COM email (quem não tem email é excluído)
  *
  * EmailJS · chaves públicas do lado do cliente (por design):
  */
