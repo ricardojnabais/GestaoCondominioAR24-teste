@@ -100,7 +100,7 @@ export async function exportarAuditoria(ano = ANO_AUDITORIA) {
   // Carregar dados
   const todos = await store.listDocs('receipts');
   const recibos = todos
-    .filter(r => r.ano === ano)
+    .filter(r => String(r.ano) === String(ano))   // v2.28.4 · recibos novos guardam o ano como texto
     .sort((a, b) => {
       // Ordenar por número de recibo (extrair os 3 dígitos)
       const na = parseInt(String(a.recibo_numero || '').replace(/[^0-9]/g, '').slice(0, 3), 10) || 0;
