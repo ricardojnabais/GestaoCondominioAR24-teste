@@ -188,7 +188,7 @@ export async function changeCondominoPassword(currentPassword, newPassword) {
 
 /**
  * Envia email de recuperação de password (Firebase Auth).
- * Só funciona para emails reais (o João Vaz, sem conta, não se aplica).
+ * Só funciona para condóminos com email.
  * @param {string} email
  */
 export async function sendCondominoPasswordReset(email) {

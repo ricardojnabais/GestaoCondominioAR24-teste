@@ -2,28 +2,28 @@
  * Dados iniciais para a versão de teste (localStorage).
  *
  * Carrega-se apenas se as coleções estiverem vazias (primeiro arranque).
- * Os 10 condóminos reais são preservados; valores de quotas vêm do backup
- * Firestore (condominio-backup-2026-05-04.json).
+ * Dados fictícios (sem nomes, NIF nem emails reais).
  */
 
 import * as store from './local-store.js';
 
+// v2.28.12 · dados FICTÍCIOS. Este ficheiro é público (GitHub Pages): nunca colocar aqui
+// nomes, NIF ou emails reais. Os dados reais vivem só no Firestore.
 const ADMIN_EMAILS = [
-  'exemplo@example.com',
-  'exemplo@example.com'
+  'admin@exemplo.pt'
 ];
 
 const TENANTS_SEED = [
-  { id: 'cond_01', name: 'João Vaz',                fraction: 'R/C Esquerdo',  nif: '999999990', permilage: 79,  rentByYear: { '2026': 3200 }, email: '' },
-  { id: 'cond_02', name: '*** ***',            fraction: 'R/C Direito',   nif: '999999990', permilage: 91,  rentByYear: { '2026': 3700 }, email: 'exemplo@example.com' },
-  { id: 'cond_03', name: '*** ***',         fraction: '1.º Esquerdo',  nif: '999999990', permilage: 119, rentByYear: { '2026': 4800 }, email: 'exemplo@example.com' },
-  { id: 'cond_04', name: '*** ***',        fraction: '1.º Direito',   nif: '999999990', permilage: 87,  rentByYear: { '2026': 3600 }, email: 'exemplo@example.com' },
-  { id: 'cond_05', name: '*** *** ***', fraction: '2.º Esquerdo',  nif: '999999990', permilage: 121, rentByYear: { '2026': 4900 }, email: 'exemplo@example.com' },
-  { id: 'cond_06', name: '*** ***',      fraction: '2.º Direito',   nif: '999999990', permilage: 88,  rentByYear: { '2026': 3600 }, email: 'exemplo@example.com' },
-  { id: 'cond_07', name: 'Nuno P. ***',           fraction: '3.º Esquerdo',  nif: '999999990', permilage: 115, rentByYear: { '2026': 4700 }, email: 'exemplo@example.com' },
-  { id: 'cond_08', name: '*** ***',          fraction: '3.º Direito',   nif: '999999990', permilage: 88,  rentByYear: { '2026': 3600 }, email: 'exemplo@example.com' },
-  { id: 'cond_09', name: 'J. C. ***',          fraction: '4.º Esquerdo',  nif: '999999990', permilage: 125, rentByYear: { '2026': 5100 }, email: 'exemplo@example.com' },
-  { id: 'cond_10', name: '*** ***',            fraction: '4.º Direito',   nif: '999999990', permilage: 87,  rentByYear: { '2026': 3600 }, email: 'exemplo@example.com' }
+  { id: 'cond_01', name: 'Condómino R/C Esquerdo', fraction: 'R/C Esquerdo', nif: '', permilage: 79, rentByYear: { '2026': 3200 }, email: '' },
+  { id: 'cond_02', name: 'Condómino R/C Direito', fraction: 'R/C Direito', nif: '', permilage: 91, rentByYear: { '2026': 3700 }, email: '' },
+  { id: 'cond_03', name: 'Condómino 1.º Esquerdo', fraction: '1.º Esquerdo', nif: '', permilage: 119, rentByYear: { '2026': 4800 }, email: '' },
+  { id: 'cond_04', name: 'Condómino 1.º Direito', fraction: '1.º Direito', nif: '', permilage: 87, rentByYear: { '2026': 3600 }, email: '' },
+  { id: 'cond_05', name: 'Condómino 2.º Esquerdo', fraction: '2.º Esquerdo', nif: '', permilage: 121, rentByYear: { '2026': 4900 }, email: '' },
+  { id: 'cond_06', name: 'Condómino 2.º Direito', fraction: '2.º Direito', nif: '', permilage: 88, rentByYear: { '2026': 3600 }, email: '' },
+  { id: 'cond_07', name: 'Condómino 3.º Esquerdo', fraction: '3.º Esquerdo', nif: '', permilage: 115, rentByYear: { '2026': 4700 }, email: '' },
+  { id: 'cond_08', name: 'Condómino 3.º Direito', fraction: '3.º Direito', nif: '', permilage: 88, rentByYear: { '2026': 3600 }, email: '' },
+  { id: 'cond_09', name: 'Condómino 4.º Esquerdo', fraction: '4.º Esquerdo', nif: '', permilage: 125, rentByYear: { '2026': 5100 }, email: '' },
+  { id: 'cond_10', name: 'Condómino 4.º Direito', fraction: '4.º Direito', nif: '', permilage: 87, rentByYear: { '2026': 3600 }, email: '' }
 ];
 
 // Valores em cêntimos (€/100)
@@ -35,7 +35,7 @@ const META_SEED = {
     iban: 'PT50 ...',
   },
   administracao: {
-    nomes: ['*** *** ***', '*** ***'],
+    nomes: ['Administrador 1', 'Administrador 2'],
     emails: ADMIN_EMAILS,
     emailContaCondominio: 'exemplo@example.com'
   },
@@ -117,7 +117,7 @@ export async function seedIfEmpty() {
 
   // ─── Criar utilizadores para os condóminos com email ───
   // Password inicial = NIF (8 dígitos). Admin pode repor depois.
-  // Os tenants sem email (ex: cond_01 João Vaz) ficam sem conta · admin
+  // Os tenants sem email ficam sem conta · admin
   // tem de adicionar email primeiro.
   for (const t of TENANTS_SEED) {
     if (!t.email) continue;
