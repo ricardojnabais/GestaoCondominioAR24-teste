@@ -12,6 +12,7 @@
 import * as store from '../store/local-store.js';
 import { compararFracao } from '../utils/format.js';
 import { finalizarLivro } from './excel-estilo.js';
+import { codigoVerificacao } from '../utils/verificacao.js';
 import { valorPorExtenso } from '../utils/extenso.js';
 
 const ANO_AUDITORIA = 2026;
@@ -135,10 +136,10 @@ export async function exportarAuditoria(ano = ANO_AUDITORIA) {
   wsRec.getCell('A3').value = `Exportado em: ${hoje.toLocaleDateString('pt-PT')}`;
   wsRec.getCell('A3').font = { italic: true, size: 9, color: { argb: '707070' } };
 
-  const recHeaders = ['Nº Recibo', 'Data', 'Condómino', 'Fração', 'NIF', 'Descrição', 'Valor (€)', 'Por Extenso'];
+  const recHeaders = ['Nº Recibo', 'Data', 'Condómino', 'Fração', 'NIF', 'Descrição', 'Valor (€)', 'Por Extenso', 'Código de verificação'];
   wsRec.addRow([]); // linha 4 em branco
   wsRec.addRow(recHeaders); // linha 5
-  styleHeader(wsRec, 5, 8);
+  styleHeader(wsRec, 5, 9);
 
   for (const r of recibos) {
     const tenant = tenantById[r.tenantId] || {};
@@ -150,7 +151,8 @@ export async function exportarAuditoria(ano = ANO_AUDITORIA) {
       r.nif || tenant.nif || '',
       r.descricao || '',
       centavosToEur(r.valor_centimos),
-      r.extenso || (r.valor_centimos ? valorPorExtenso(Math.abs(r.valor_centimos)) : '')
+      r.extenso || (r.valor_centimos ? valorPorExtenso(Math.abs(r.valor_centimos)) : ''),
+      codigoVerificacao(r)
     ]);
   }
 
@@ -159,15 +161,15 @@ export async function exportarAuditoria(ano = ANO_AUDITORIA) {
   wsRec.getColumn(7).numFmt = '#,##0.00 €';
   wsRec.columns = [
     { width: 18 }, { width: 12 }, { width: 28 }, { width: 14 },
-    { width: 14 }, { width: 50 }, { width: 12 }, { width: 60 }
+    { width: 14 }, { width: 50 }, { width: 12 }, { width: 60 }, { width: 22 }
   ];
   const lastRow = 5 + recibos.length;
-  styleZebra(wsRec, 6, lastRow, 8);
+  styleZebra(wsRec, 6, lastRow, 9);
 
   // Total
   wsRec.addRow([]);
   const totalRow = wsRec.addRow(['', '', '', '', '', 'TOTAL', { formula: `SUM(G6:G${lastRow})`, result: recibos.reduce((s, r) => s + centavosToEur(r.valor_centimos), 0) }, '']);
-  styleTotal(wsRec, totalRow.number, 8);
+  styleTotal(wsRec, totalRow.number, 9);
   totalRow.getCell(7).numFmt = '#,##0.00 €';
 
   wsRec.views = [{ state: 'frozen', xSplit: 0, ySplit: 5 }];

@@ -11,7 +11,8 @@ import * as store from '../store/local-store.js';
 import * as receipts from '../modules/receipts.js';
 import * as exportPdf from '../modules/export-pdf.js';
 import * as auth from '../auth/local-auth.js';
-import { formatMoney, formatDate, formatDateLong, formatMonth } from '../utils/format.js';
+import { formatMoney, formatDate, formatDateLong, formatMonth, letraFracao } from '../utils/format.js';
+import { codigoVerificacao } from '../utils/verificacao.js';
 
 let modalEl = null;
 let onUpdateCallback = null;
@@ -64,6 +65,10 @@ function buildHTML(r) {
       <div class="modal-body">
         <div class="dr-grid">
           <div class="dr-row">
+            <div class="dr-lbl">Código de verificação</div>
+            <div class="dr-val"><span class="cod" style="font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700">${codigoVerificacao(r)}</span></div>
+          </div>
+          <div class="dr-row">
             <div class="dr-lbl">Data</div>
             <div class="dr-val">${formatDateLong(r.data)}</div>
           </div>
@@ -73,7 +78,7 @@ function buildHTML(r) {
           </div>
           <div class="dr-row">
             <div class="dr-lbl">Fração</div>
-            <div class="dr-val">${r.fraction || '—'}</div>
+            <div class="dr-val">${r.fraction ? (letraFracao(r.fraction) ? letraFracao(r.fraction) + ' · ' : '') + r.fraction : '—'}</div>
           </div>
           <div class="dr-row">
             <div class="dr-lbl">Tipo</div>

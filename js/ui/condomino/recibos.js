@@ -10,7 +10,8 @@ import * as router from '../router.js';
 import * as receipts from '../../modules/receipts.js';
 import * as exportPdf from '../../modules/export-pdf.js';
 
-import { formatMoney, formatDate } from '../../utils/format.js';
+import { formatMoney, formatDate, formatMonth, letraFracao } from '../../utils/format.js';
+import { codigoVerificacao } from '../../utils/verificacao.js';
 
 let state = { ano: 'todos' };
 let containerRef = null;
@@ -86,6 +87,7 @@ function buildCard(r) {
         <span class="rcc-tipo">${tipo}${mesesTxt ? ' · ' + mesesTxt : ''}</span>
         <span class="rcc-val">${formatMoney(r.valor_centimos)}</span>
       </div>
+      <div class="rcc-codrow" style="font-size:12px;color:#5B6B80;margin-top:4px">Código <span class="rcc-cod">${codigoVerificacao(r)}</span></div>
       ${isEstorno ? '<div class="rcc-badge">Estorno</div>' : ''}
     </div>
   `;
@@ -111,10 +113,14 @@ async function abrirDetalhe(reciboId) {
         <button class="btn-close" id="rc-close">✕</button>
       </div>
       <div class="modal-body">
+        <div class="info-row"><span class="info-lbl">Nº do recibo</span><span class="info-val">${escapeHtml(r.recibo_numero || '')}</span></div>
+        <div class="info-row"><span class="info-lbl">Código de verificação</span><span class="info-val rcc-cod">${codigoVerificacao(r)}</span></div>
         <div class="info-row"><span class="info-lbl">Data</span><span class="info-val">${formatDate(r.data)}</span></div>
-        <div class="info-row"><span class="info-lbl">Tipo</span><span class="info-val">${r.tipo}</span></div>
-        <div class="info-row"><span class="info-lbl">Descrição</span><span class="info-val">${escapeHtml(r.descricao || '')}</span></div>
-        ${(r.mesReferencia || []).length > 0 ? `<div class="info-row"><span class="info-lbl">Meses</span><span class="info-val">${r.mesReferencia.join(', ')}</span></div>` : ''}
+        <div class="info-row"><span class="info-lbl">Recebido de</span><span class="info-val">${escapeHtml(r.tenantName || '')}</span></div>
+        <div class="info-row"><span class="info-lbl">Fração</span><span class="info-val">${escapeHtml((letraFracao(r.fraction) ? letraFracao(r.fraction) + ' · ' : '') + (r.fraction || ''))}</span></div>
+        <div class="info-row"><span class="info-lbl">Tipo de pagamento</span><span class="info-val">${({ quota: 'Pagamento de quota', prestacao: 'Pagamento de prestação', outro: 'Outro recebimento', recebimento: 'Recebimento', estorno: 'Estorno' })[r.tipo] || r.tipo}</span></div>
+        <div class="info-row"><span class="info-lbl">Referente a</span><span class="info-val">${escapeHtml(r.descricao || '')}</span></div>
+        ${(r.mesReferencia || []).length > 0 ? `<div class="info-row"><span class="info-lbl">Meses</span><span class="info-val">${r.mesReferencia.map(m => formatMonth(m)).join(', ')}</span></div>` : ''}
         <div class="info-row"><span class="info-lbl">Valor recebido</span><span class="info-val val-emph">${formatMoney(r.valor_centimos)}</span></div>
         ${r.excesso_centimos > 0 ? `<div class="info-row"><span class="info-lbl">Excesso (para saldo)</span><span class="info-val">${formatMoney(r.excesso_centimos)}</span></div>` : ''}
         ${r.saldoUsado_centimos > 0 ? `<div class="info-row"><span class="info-lbl">Saldo usado</span><span class="info-val">${formatMoney(r.saldoUsado_centimos)}</span></div>` : ''}
