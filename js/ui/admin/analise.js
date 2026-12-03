@@ -109,65 +109,13 @@ async function renderDashboard() {
     orcamento.execucaoPorRubrica(state.ano)
   ]);
 
-  // v2.28.13 · painel novo (aprovado no canvas). Sem donut nem KPIs repetidos:
-  // execução com marca "esperado até hoje", rubricas com estado, saídas por mês, saldo.
-  const marca = dg.pctAnoDecorrido(state.ano);
-  const orcOk = orcSumario && orcSumario.estado === 'aprovado';
-
-  const linhaExec = (titulo, d, inverso) => {
-    const pct = d.orcado > 0 ? Math.round(d.realizado / d.orcado * 100) : 0;
-    const nota = inverso && pct > marca + 10
-      ? `<div class="dh-mut">Acima do ritmo: inclui receitas extraordinárias ou pagamentos adiantados.</div>` : '';
-    return `<div class="da-rub">
-      <div class="dh-row"><strong>${titulo}</strong><span><strong>${dg.eur0(d.realizado)}</strong> <span class="dh-mut">de ${dg.eur0(d.orcado)} · ${pct}%</span></span></div>
-      ${dg.medidor(d.realizado, d.orcado, marca, { inverso })}${nota}
-    </div>`;
-  };
-  const execHtml = orcOk ? `
-    <section class="dh-card">
-      <div class="dh-row"><span class="dh-lbl">Execução do orçamento ${state.ano}</span><span class="dg-marca-leg">esperado até hoje · ${marca}%</span></div>
-      ${linhaExec('Receitas', orcSumario.receitas, true)}
-      ${linhaExec('Despesas', orcSumario.despesas, false)}
-      <div class="da-res"><span class="dh-sub">Resultado até agora<br><span class="dh-mut">previsto no orçamento: ${dg.eur0(orcSumario.resultadoEsperado)}</span></span>
-        <strong style="color:${orcSumario.resultadoReal < 0 ? 'var(--red,#BE123C)' : '#0F172A'}">${orcSumario.resultadoReal < 0 ? '−' : ''}${dg.eur0(Math.abs(orcSumario.resultadoReal))}</strong></div>
-    </section>` : `
-    <section class="dh-card">
-      <span class="dh-lbl">Resumo ${state.ano}</span>
-      <div class="da-rub"><div class="dh-row"><strong>Recebido</strong><strong>${dg.eur0(kpis.recebidoYTD_centimos + (kpis.outrosRecYTD_centimos || 0))}</strong></div></div>
-      <div class="da-rub"><div class="dh-row"><strong>Despesas</strong><strong>${dg.eur0(kpis.despesasYTD_centimos)}</strong></div></div>
-      <div class="dh-mut">Sem orçamento aprovado para ${state.ano}: a comparação com o orçado aparece depois da aprovação.</div>
-    </section>`;
-
-  const rubs = (orcOk ? orcExecucao : []).filter(r => r.orcado_centimos > 0 || r.realizado_centimos > 0);
-  const rubricasHtml = rubs.length ? `
-    <section class="dh-card">
-      <div class="dh-row"><span class="dh-lbl">Despesas por rubrica</span><span class="dg-marca-leg">esperado até hoje</span></div>
-      ${rubs.map(r => `<div class="da-rub">
-        <div class="dh-row"><strong>${escapeHtml(r.nome)}</strong>${dg.chipEstado(r.realizado_centimos, r.orcado_centimos)}</div>
-        ${dg.medidor(r.realizado_centimos, r.orcado_centimos, marca)}
-        <div class="dh-mut">${dg.eur0(r.realizado_centimos)} de ${r.orcado_centimos ? dg.eur0(r.orcado_centimos) : 'nada orçado'}${r.orcado_centimos ? ` · ${Math.round(r.realizado_centimos / r.orcado_centimos * 100)}%` : ''}</div>
-      </div>`).join('')}
-    </section>` : (despRubricas.length ? `
-    <section class="dh-card">
-      <span class="dh-lbl">Despesas por rubrica</span>
-      ${despRubricas.map(r => `<div class="da-atr"><span>${escapeHtml(r.rubrica || r.nome || '—')}</span><strong>${dg.eur0(r.total_centimos ?? r.valor_centimos)}</strong></div>`).join('')}
-    </section>` : '');
-
-  const serieSaidas = [{ nome: 'Saídas', cor: dg.COR_SAIDAS, valores: mensais.map(m => m.despesas_centimos) }];
-  const serieEntradas = [{ nome: 'Entradas', cor: dg.COR_ENTRADAS, valores: mensais.map(m => m.receitas_centimos) }];
-  const mesesHtml = `
-    <section class="dh-card">
-      <div class="dh-row"><span class="dh-lbl">Entradas por mês</span></div>
-      ${dg.barrasMensais(mensais.map(m => m.mes), serieEntradas, { altura: 190, largura: 560 })}
-      <div class="dh-row" style="margin-top:10px"><span class="dh-lbl">Saídas por mês</span><span class="dh-mut">os picos têm o valor indicado</span></div>
-      ${dg.barrasMensais(mensais.map(m => m.mes), serieSaidas, { altura: 190, largura: 560 })}
-    </section>`;
-
-  const saldoHtml = `
-    <section class="dh-card">
-      <div class="dh-row"><span class="dh-lbl">Saldo bancário no fim de cada mês</span><strong>${dg.eur0(kpis.saldoBancarioAtual_centimos)}</strong></div>
-      ${dg.linhaSaldo(evolSaldo.map(p => ({ mes: p.mes, valor_centimos: p.saldoFimMes_centimos })))}
-    </section>`;
+  // v2.28.13 · painel novo (aprovado no canvas). Sem donut nem KPIs repetidos.
+  // Os blocos vêm de dash-graficos.js e são os mesmos do portal dos condóminos (v2.28.14).
+  const execHtml = dg.blocoExecucao(orcSumario, state.ano, {
+    recebido: kpis.recebidoYTD_centimos + (kpis.outrosRecYTD_centimos || 0), despesas: kpis.despesasYTD_centimos });
+  const rubricasHtml = dg.blocoRubricas(orcSumario, orcExecucao, despRubricas, state.ano);
+  const mesesHtml = dg.blocoMensal(mensais);
+  const saldoHtml = dg.blocoSaldo(evolSaldo.map(p => ({ mes: p.mes, valor_centimos: p.saldoFimMes_centimos })), kpis.saldoBancarioAtual_centimos);
 
   const atrasosHtml = `
     <section class="dh-card">

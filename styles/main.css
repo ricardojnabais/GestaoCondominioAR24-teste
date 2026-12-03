@@ -3833,3 +3833,6 @@ a.dh-card:hover { border-color: #CBD5E1; }
 .main-dash .dh-saldo, .main-dash .dh-cob { box-shadow: 0 6px 20px rgba(17,47,128,.10); }
 .dh-row > strong { white-space: nowrap; }
 .dh-row { flex-wrap: wrap; }
+/* v2.28.14 · portal · contas do prédio */
+.pc-top { display: grid; gap: 14px; grid-template-columns: 1fr; margin-bottom: 14px; }
+@media (min-width: 760px) { .pc-top { grid-template-columns: 1fr 1fr; } }
