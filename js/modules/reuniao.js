@@ -57,15 +57,8 @@ export function anoPorDefeito(hoje = new Date()) {
 
 function ehEstorno(m) { return m?.tipo === 'estorno' || !!m?.estornoDe; }
 
-/** Ordem natural das frações: R/C, 1.º … 4.º; Direito antes de Esquerdo (como no ficheiro de contas). */
-export function ordemFracao(fr = '') {
-  const s = String(fr).toLowerCase();
-  let piso = 99;
-  if (/r\s*\/\s*c/.test(s)) piso = 0;
-  else { const m = s.match(/(\d+)/); if (m) piso = parseInt(m[1], 10); }
-  const lado = /dt|dir/.test(s) ? 0 : (/esq/.test(s) ? 1 : 2);
-  return piso * 10 + lado;
-}
+export { ordemFracao } from '../utils/format.js';
+import { ordemFracao } from '../utils/format.js';
 
 export function sortTenants(tenants) {
   return [...tenants].sort((a, b) => ordemFracao(a.fraction) - ordemFracao(b.fraction));

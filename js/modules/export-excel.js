@@ -19,7 +19,8 @@ import * as analise from './analise.js';
 import * as planos from './planos.js';
 import * as orcamento from './orcamento.js';
 import * as saldoBanco from './saldo-banco.js';
-import { monthsOfYear, currentMonthRef } from '../utils/format.js';
+import { monthsOfYear, currentMonthRef, compararFracao } from '../utils/format.js';
+import { finalizarLivro } from './excel-estilo.js';
 
 const MESES_LBL = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
 
@@ -92,6 +93,7 @@ export async function exportarOrcamentoAno(ano) {
 }
 
 async function downloadWorkbook(wb, filename) {
+  finalizarLivro(wb, filename.startsWith('Orcamento') ? 'Orçamento' : 'Contas do ano');   // v2.28.5
   const buf = await wb.xlsx.writeBuffer();
   const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   const url = URL.createObjectURL(blob);
@@ -195,7 +197,7 @@ async function addFolhaResumo(wb, ano) {
   const sheet = wb.addWorksheet('Resumo', { properties: { tabColor: { argb: C.PRIMARY } } });
   const kpis = await analise.kpisYTD(ano);
 
-  setTitle(sheet, `CONDOMÍNIO AV. AMÁLIA RODRIGUES, 24 · ${ano}`, 3);
+  setTitle(sheet, `Condomínio Av. Amália Rodrigues, 24 · Contas de ${ano}`, 3);
   setSubtitle(sheet, `Exportado em ${new Date().toLocaleString('pt-PT')}`, 3);
 
   // Tabela KPIs
@@ -246,11 +248,11 @@ async function addFolhaResumo(wb, ano) {
 
 async function addFolhaQuotas(wb, ano) {
   const sheet = wb.addWorksheet('Quotas');
-  const tenants = (await store.listDocs('tenants')).sort((a, b) => (a.fraction || '').localeCompare(b.fraction || ''));
+  const tenants = (await store.listDocs('tenants')).sort((a, b) => compararFracao(a.fraction, b.fraction));
   const months = monthsOfYear(ano);
   const curr = currentMonthRef();
 
-  setTitle(sheet, `QUOTAS · ${ano}`, 4 + months.length + 3);
+  setTitle(sheet, `Quotas · ${ano}`, 4 + months.length + 3);
 
   const headerRow = 3;
   const headers = ['Fração', 'Condómino', 'Quota Mensal', 'Permilagem (‰)', ...MESES_LBL, 'Total Pago', 'Em Falta', 'Saldo a Favor'];
@@ -322,7 +324,7 @@ async function addFolhaRecibos(wb, ano) {
   const sheet = wb.addWorksheet('Recibos');
   const recs = (await receipts.listar({ ano })).sort((a, b) => (a.recibo_seq || 0) - (b.recibo_seq || 0));
 
-  setTitle(sheet, `RECIBOS · ${ano}`, 11);
+  setTitle(sheet, `Recibos · ${ano}`, 11);
 
   const headerRow = 3;
   const headers = ['Nº Recibo', 'Data', 'Fração', 'Condómino', 'Tipo', 'Descrição', 'Meses Cobertos', 'Valor', 'Excesso', 'Saldo Usado', 'Estado'];
@@ -377,7 +379,7 @@ async function addFolhaDespesas(wb, ano) {
   const desp = (await store.queryDocs('pagamentosDespesa', { ano }))
     .sort((a, b) => (a.data || '').localeCompare(b.data || ''));
 
-  setTitle(sheet, `DESPESAS · ${ano}`, 7);
+  setTitle(sheet, `Despesas · ${ano}`, 7);
 
   const headerRow = 3;
   const headers = ['Data', 'Rúbrica', 'Fornecedor', 'Descrição', 'Método', 'Valor', 'Estado'];
@@ -450,7 +452,7 @@ async function addFolhaOutrosRec(wb, ano) {
   const outros = (await store.queryDocs('outrosRecebimentos', { ano }))
     .sort((a, b) => (a.data || '').localeCompare(b.data || ''));
 
-  setTitle(sheet, `OUTROS RECEBIMENTOS · ${ano}`, 6);
+  setTitle(sheet, `Outros recebimentos · ${ano}`, 6);
   const headerRow = 3;
   const headers = ['Data', 'Descrição', 'Origem', 'Condómino Associado', 'Valor', 'Estado'];
   headers.forEach((h, i) => sheet.getCell(headerRow, i + 1).value = h);
@@ -498,7 +500,7 @@ async function addFolhaBanco(wb, ano) {
 
   const all = [...recs, ...outros, ...desps].sort((a, b) => (a.data || '').localeCompare(b.data || ''));
 
-  setTitle(sheet, `MOVIMENTOS BANCÁRIOS · ${ano}`, 7);
+  setTitle(sheet, `Movimentos bancários · ${ano}`, 7);
   const headerRow = 3;
   const headers = ['Data', 'Tipo', 'Descrição', 'Origem / Fornecedor', 'Entrada', 'Saída', 'Saldo Acumulado'];
   headers.forEach((h, i) => sheet.getCell(headerRow, i + 1).value = h);
@@ -565,7 +567,7 @@ async function addFolhaPlanos(wb, ano) {
   const sheet = wb.addWorksheet('Planos');
   const list = await planos.listar({ ano });
 
-  setTitle(sheet, `PLANOS DE PAGAMENTO · ${ano}`, 9);
+  setTitle(sheet, `Planos de pagamento · ${ano}`, 9);
 
   if (list.length === 0) {
     sheet.getCell('A3').value = `Sem planos de pagamento no ano ${ano}`;
@@ -615,7 +617,7 @@ async function addFolhaPlanos(wb, ano) {
     const firstPrestRow = r;
     const prestacoes = (await store.queryDocs('prestacoes', { planoId: p.id }))
       .sort((a, b) => {
-        const c = (a.fraction || '').localeCompare(b.fraction || '');
+        const c = compararFracao(a.fraction, b.fraction);
         if (c !== 0) return c;
         return (a.numeroPrestacao || 0) - (b.numeroPrestacao || 0);
       });
@@ -659,7 +661,7 @@ async function addFolhaOrcamento(wb, ano) {
   const sheet = wb.addWorksheet('Orçamento');
   const orc = await orcamento.obterAtivo(ano);
 
-  setTitle(sheet, `ORÇAMENTO · ${ano}`, 6);
+  setTitle(sheet, `Orçamento · ${ano}`, 6);
 
   if (!orc) {
     sheet.getCell('A3').value = `Sem orçamento criado para ${ano}`;
@@ -670,7 +672,7 @@ async function addFolhaOrcamento(wb, ano) {
   const totais = orcamento.calcularTotais(orc);
   const execucao = await orcamento.execucaoPorRubrica(ano);
   const sumario = await orcamento.execucaoSumario(ano);
-  const tenants = (await store.listDocs('tenants')).sort((a, b) => (a.fraction || '').localeCompare(b.fraction || ''));
+  const tenants = (await store.listDocs('tenants')).sort((a, b) => compararFracao(a.fraction, b.fraction));
   const anoAnt = String(parseInt(ano, 10) - 1);
 
   // Subtítulo com estado

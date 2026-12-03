@@ -10,6 +10,9 @@
  */
 
 import * as store from '../store/local-store.js';
+import { compararFracao } from '../utils/format.js';
+import { finalizarLivro } from './excel-estilo.js';
+import { valorPorExtenso } from '../utils/extenso.js';
 
 const ANO_AUDITORIA = 2026;
 
@@ -65,6 +68,7 @@ function styleTotal(sheet, rowIdx, ncols) {
 }
 
 async function downloadWorkbook(wb, filename) {
+  finalizarLivro(wb, 'Auditoria de recibos');   // v2.28.5
   const buf = await wb.xlsx.writeBuffer();
   const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   const url = URL.createObjectURL(blob);
@@ -121,7 +125,7 @@ export async function exportarAuditoria(ano = ANO_AUDITORIA) {
   // ──────── SHEET 1 · RECIBOS ────────
   const wsRec = wb.addWorksheet('Recibos');
   wsRec.mergeCells('A1:H1');
-  wsRec.getCell('A1').value = 'CONDOMÍNIO AV. AMÁLIA RODRIGUES, 24';
+  wsRec.getCell('A1').value = 'Condomínio Av. Amália Rodrigues, 24';
   wsRec.getCell('A1').font = { bold: true, size: 14, color: { argb: C.PRIMARY } };
   wsRec.mergeCells('A2:H2');
   wsRec.getCell('A2').value = `Histórico de Recibos Emitidos · Ano ${ano} (Auditoria)`;
@@ -146,13 +150,13 @@ export async function exportarAuditoria(ano = ANO_AUDITORIA) {
       r.nif || tenant.nif || '',
       r.descricao || '',
       centavosToEur(r.valor_centimos),
-      r.extenso || ''
+      r.extenso || (r.valor_centimos ? valorPorExtenso(Math.abs(r.valor_centimos)) : '')
     ]);
   }
 
   // Formatos
   wsRec.getColumn(2).numFmt = 'dd/mm/yyyy';
-  wsRec.getColumn(7).numFmt = '#,##0.00';
+  wsRec.getColumn(7).numFmt = '#,##0.00 €';
   wsRec.columns = [
     { width: 18 }, { width: 12 }, { width: 28 }, { width: 14 },
     { width: 14 }, { width: 50 }, { width: 12 }, { width: 60 }
@@ -162,9 +166,9 @@ export async function exportarAuditoria(ano = ANO_AUDITORIA) {
 
   // Total
   wsRec.addRow([]);
-  const totalRow = wsRec.addRow(['', '', '', '', '', 'TOTAL', { formula: `SUM(G6:G${lastRow})` }, '']);
+  const totalRow = wsRec.addRow(['', '', '', '', '', 'TOTAL', { formula: `SUM(G6:G${lastRow})`, result: recibos.reduce((s, r) => s + centavosToEur(r.valor_centimos), 0) }, '']);
   styleTotal(wsRec, totalRow.number, 8);
-  totalRow.getCell(7).numFmt = '#,##0.00';
+  totalRow.getCell(7).numFmt = '#,##0.00 €';
 
   wsRec.views = [{ state: 'frozen', xSplit: 0, ySplit: 5 }];
 
@@ -199,8 +203,8 @@ export async function exportarAuditoria(ano = ANO_AUDITORIA) {
     recibos.length > 0 ? recibos.reduce((s, r) => s + centavosToEur(r.valor_centimos), 0) / recibos.length : 0
   ]);
   styleTotal(wsRm, totalMes.number, 4);
-  wsRm.getColumn(3).numFmt = '#,##0.00';
-  wsRm.getColumn(4).numFmt = '#,##0.00';
+  wsRm.getColumn(3).numFmt = '#,##0.00 €';
+  wsRm.getColumn(4).numFmt = '#,##0.00 €';
   wsRm.columns = [{ width: 20 }, { width: 12 }, { width: 20 }, { width: 22 }];
   styleZebra(wsRm, 4, 3 + mesesOrdenados.length, 4);
   wsRm.views = [{ state: 'frozen', xSplit: 0, ySplit: 3 }];
@@ -239,7 +243,7 @@ export async function exportarAuditoria(ano = ANO_AUDITORIA) {
     condsOrdenados.reduce((s, c) => s + c.sum, 0)
   ]);
   styleTotal(wsPc, totalPc.number, 5);
-  wsPc.getColumn(5).numFmt = '#,##0.00';
+  wsPc.getColumn(5).numFmt = '#,##0.00 €';
   wsPc.columns = [{ width: 30 }, { width: 14 }, { width: 14 }, { width: 12 }, { width: 18 }];
   styleZebra(wsPc, 4, 3 + condsOrdenados.length, 5);
   wsPc.views = [{ state: 'frozen', xSplit: 0, ySplit: 3 }];
@@ -253,7 +257,7 @@ export async function exportarAuditoria(ano = ANO_AUDITORIA) {
   wsCo.addRow(['Nome', 'Fração', 'NIF', 'Email', 'Quota Mensal (€)']);
   styleHeader(wsCo, 3, 5);
 
-  const tenantsOrdenados = [...tenants].sort((a, b) => (a.fraction || '').localeCompare(b.fraction || ''));
+  const tenantsOrdenados = [...tenants].sort((a, b) => compararFracao(a.fraction, b.fraction));
   for (const t of tenantsOrdenados) {
     const quota = (t.rentByYear || {})[ano];
     wsCo.addRow([
@@ -264,13 +268,13 @@ export async function exportarAuditoria(ano = ANO_AUDITORIA) {
       quota != null ? centavosToEur(quota) : ''
     ]);
   }
-  wsCo.getColumn(5).numFmt = '#,##0.00';
+  wsCo.getColumn(5).numFmt = '#,##0.00 €';
   wsCo.columns = [{ width: 30 }, { width: 14 }, { width: 14 }, { width: 36 }, { width: 18 }];
   styleZebra(wsCo, 4, 3 + tenantsOrdenados.length, 5);
   wsCo.views = [{ state: 'frozen', xSplit: 0, ySplit: 3 }];
 
   // Download
-  const filename = `auditoria-recibos-AR24-${ano}-${hoje.toISOString().slice(0, 10)}.xlsx`;
+  const filename = `Auditoria_Recibos_AR24_${ano}.xlsx`;
   await downloadWorkbook(wb, filename);
   return filename;
 }

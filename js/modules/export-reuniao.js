@@ -20,10 +20,12 @@
  * exatamente os mesmos números que o ecrã.
  */
 
+import { finalizarLivro } from './excel-estilo.js';
+
 const MESES_LONG = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
   'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 const MESES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
-const CABECALHO = 'ADMINISTRAÇÃO CONDOMÍNIO - Av. Amália Rodrigues nº 24';
+const CABECALHO = 'Condomínio Av. Amália Rodrigues, 24';
 
 const C = {
   PRIMARY: 'FF1E54C7', PRIMARY_DK: 'FF1640A0', PRIMARY_LT: 'FFD6E2F8',
@@ -61,10 +63,8 @@ export async function exportarReuniao(d, opts = {}) {
   folhaDespesas(wb, d);
   folhaPermilagens(wb, d, nomes);
 
-  wb.eachSheet(ws => {
-    ws.pageSetup = { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0,
-      margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 } };
-  });
+  wb.eachSheet(ws => { ws.pageSetup = { orientation: 'landscape' }; });
+  finalizarLivro(wb, `Contas ${d.ano}`);   // v2.28.5 · estilo comum
 
   const filename = `Contas_Condominio_AR24_${d.ano}_Reuniao.xlsx`;
   const buf = await wb.xlsx.writeBuffer();

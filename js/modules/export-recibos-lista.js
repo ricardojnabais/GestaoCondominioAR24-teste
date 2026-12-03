@@ -13,6 +13,8 @@
  *   Nome · Fração · Estado
  */
 
+import { finalizarLivro } from './excel-estilo.js';
+
 const EUR_FMT = '#,##0.00 €';
 
 const C = {
@@ -129,6 +131,7 @@ export async function exportarRecibos(recibos, info = {}) {
   const filename = partes.join('-') + '.xlsx';
 
   // Download
+  finalizarLivro(wb, 'Lista de recibos');   // v2.28.5
   const buf = await wb.xlsx.writeBuffer();
   const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   const url = URL.createObjectURL(blob);
