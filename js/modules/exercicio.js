@@ -280,6 +280,7 @@ export async function executarFecho(ano, operador) {
     despesasPorRubrica: porRubrica,
     quotas: {
       mensalPorTenant: Object.fromEntries(tenants.map(t => [t.id, t.rentByYear?.[a] || 0])),
+      alteracoes: Object.fromEntries(tenants.filter(t => t.rentChangeByYear?.[a]).map(t => [t.id, t.rentChangeByYear[a]])),  // v2.28
       pagamentos: ledger?.pagamentos || {},
       totalRecebido_centimos: await quotasLedger.totalRecebidoAno(a),
     },

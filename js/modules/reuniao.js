@@ -102,6 +102,11 @@ async function calcularExercicio(ano, tenants, prestacoes, planosMap, hoje) {
   for (const t of tenants) {
     for (const m of meses) quotasRecebidas += await receipts.valorPagoNoMes(t.id, m);
   }
+  // v2.15 · regra de caixa: quotas deste ano pagas em anos seguintes saem deste exercício;
+  // quotas de anos anteriores pagas este ano entram numa linha própria.
+  const ajCaixa = await receipts.ajusteCaixaQuotas(anoStr);
+  quotasRecebidas -= ajCaixa.recebidasDepois_centimos;
+  const quotasAnteriores = ajCaixa.anteriores_centimos;
 
   // Quotas extraordinárias (prestações) recebidas com mês de referência no ano.
   // Planos históricos (importados do Excel): o pago acumulado por fração é limitado
@@ -208,9 +213,10 @@ async function calcularExercicio(ano, tenants, prestacoes, planosMap, hoje) {
     });
   }
 
-  const receitasReais = quotasRecebidas + totalExtra + totalOutros;
+  const receitasReais = quotasRecebidas + quotasAnteriores + totalExtra + totalOutros;
   const linhasReceita = [
     { nome: 'Quotas ordinárias', orcado_centimos: tot?.valorAnualQuotas || 0, real_centimos: quotasRecebidas },
+    ...(quotasAnteriores ? [{ nome: 'Quotas de anos anteriores (recebidas neste ano)', orcado_centimos: null, real_centimos: quotasAnteriores }] : []),
     { nome: 'Quotas extraordinárias (planos)', orcado_centimos: null, real_centimos: totalExtra },
     { nome: 'Outras receitas', orcado_centimos: tot?.outrasReceitas || 0, real_centimos: totalOutros },
   ];
@@ -231,6 +237,7 @@ async function calcularExercicio(ano, tenants, prestacoes, planosMap, hoje) {
     } : null,
     receitas: {
       quotas_centimos: quotasRecebidas,
+      quotasAnteriores_centimos: quotasAnteriores,   // v2.15
       extraordinarias, extra_centimos: totalExtra, extraTemHistorico,
       outros, outros_centimos: totalOutros,
       total_centimos: receitasReais,
@@ -299,11 +306,14 @@ async function calcularQuotas(ano, tenants, orcAno, hoje) {
   const anoN = parseInt(ano, 10);
   const linhas = [];
   for (const t of tenants) {
-    const quota = t.rentByYear?.[String(ano)] || orcAno?.quotas?.quotasMensaisPorTenant?.[t.id] || 0;
+    const quotaOrc = orcAno?.quotas?.quotasMensaisPorTenant?.[t.id] || 0;
+    const quotaAtual = t.rentByYear?.[String(ano)] || quotaOrc;
     const meses = [];
-    let pago = 0, esperadoAteHoje = 0, emAtraso = 0, ultimoPago = null;
+    let pago = 0, esperadoAteHoje = 0, emAtraso = 0, ultimoPago = null, previstoAno = 0;
     for (let m = 1; m <= 12; m++) {
       const mref = `${ano}-${String(m).padStart(2, '0')}`;
+      const quota = quotasLedger.quotaDoMes(t, mref) || quotaOrc;   // v2.28
+      previstoAno += quota;
       const v = await receipts.valorPagoNoMes(t.id, mref);
       const estado = quotasLedger.estadoQuotaMes({ pago_centimos: v, quota_centimos: quota, ano: anoN, mes: m, hoje });
       pago += v;
@@ -316,12 +326,12 @@ async function calcularQuotas(ano, tenants, orcAno, hoje) {
     }
     linhas.push({
       tenantId: t.id, fraction: t.fraction, name: t.name, inativo: !!t.inativoEm,
-      quotaMensal_centimos: quota, meses,
+      quotaMensal_centimos: quotaAtual, meses,
       pago_centimos: pago,
       esperadoAteHoje_centimos: esperadoAteHoje,
       emAtraso_centimos: emAtraso,
-      previstoAno_centimos: quota * 12,
-      emDividaAteDez_centimos: Math.max(0, quota * 12 - pago),
+      previstoAno_centimos: previstoAno,
+      emDividaAteDez_centimos: Math.max(0, previstoAno - pago),
       ultimoMesPago: ultimoPago,
     });
   }

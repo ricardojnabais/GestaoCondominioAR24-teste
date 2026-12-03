@@ -18,7 +18,7 @@ import * as router from '../router.js';
 import * as declPdf from '../../modules/declaracao-pdf.js';
 import * as emAberto from '../../modules/em-aberto.js';
 import { icon } from '../icons.js';
-import { formatMoney, todayISO } from '../../utils/format.js';
+import { formatMoney } from '../../utils/format.js';
 
 let containerRef = null;
 let abaAtiva = 'emitir';

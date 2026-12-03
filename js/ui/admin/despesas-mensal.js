@@ -8,7 +8,6 @@
  * Permite navegar por anos e exportar a vista atual para Excel.
  */
 
-import * as store from '../../store/local-store.js';
 import * as despesas from '../../modules/despesas.js';
 import * as rubricas from '../../modules/rubricas.js';
 import * as router from '../router.js';

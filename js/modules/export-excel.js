@@ -14,6 +14,7 @@
 
 import * as store from '../store/local-store.js';
 import * as receipts from './receipts.js';
+import * as quotasLedger from './quotas-ledger.js';
 import * as analise from './analise.js';
 import * as planos from './planos.js';
 import * as orcamento from './orcamento.js';
@@ -272,7 +273,7 @@ async function addFolhaQuotas(wb, ano) {
       const pago = await receipts.valorPagoNoMes(t.id, m);
       sheet.getCell(r, col).value = pago > 0 ? centavosToEur(pago) : null;
       pagoTotal += pago;
-      if (m <= curr) esperadoTotal += quotaMensal;
+      if (m <= curr) esperadoTotal += quotasLedger.quotaDoMes(t, m);
       col++;
     }
     const saldo = await receipts.saldoCondomino(t.id);
@@ -409,7 +410,6 @@ async function addFolhaDespesas(wb, ano) {
   sheet.getCell(r, 1).value = 'BREAKDOWN POR RÚBRICA';
   sheet.getCell(r, 1).font = { bold: true, size: 12, color: { argb: C.PRIMARY } };
   r++;
-  const headerBR = r;
   sheet.getCell(r, 1).value = 'Rúbrica';
   sheet.getCell(r, 2).value = 'Total';
   styleHeaderRow(sheet, r, 2);
@@ -491,6 +491,7 @@ async function addFolhaBanco(wb, ano) {
   const recs = (await store.queryDocs('receipts', { ano }))
     .map(r => ({ data: r.data, descricao: r.descricao, valor: r.valor_centimos, tipo: r.cancelado ? 'CANCELADO · Recibo' : (r.estornoDe ? 'Estorno' : 'Recibo'), origem: `${r.fraction || ''} ${r.tenantName || ''}`.trim() }));
   const outros = (await store.queryDocs('outrosRecebimentos', { ano }))
+    .filter(o => !o.espelhoDeRecibo)   // v2.15 · o espelho não é movimento bancário (o recibo já aparece)
     .map(o => ({ data: o.data, descricao: o.descricao, valor: o.valor_centimos, tipo: o.cancelado ? 'CANCELADO · Outro' : 'Outro Recebimento', origem: o.origem || '' }));
   const desps = (await store.queryDocs('pagamentosDespesa', { ano }))
     .map(d => ({ data: d.data, descricao: d.descricao, valor: d.estornoDe ? Math.abs(d.valor_centimos) : -Math.abs(d.valor_centimos), tipo: d.cancelada ? 'ANULADO · Despesa' : (d.estornoDe ? 'Estorno Despesa (reposição)' : 'Despesa'), origem: d.fornecedor || '' }));

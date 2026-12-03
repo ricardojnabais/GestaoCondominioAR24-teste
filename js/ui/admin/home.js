@@ -13,6 +13,9 @@ import * as modalND from '../modal-nova-despesa.js';
 import { icon } from '../icons.js';
 import { formatMoney, formatDate } from '../../utils/format.js';
 import * as manut from '../../modules/manutencoes.js';
+import * as emAberto from '../../modules/em-aberto.js';
+import * as migracoes from '../../modules/migracoes.js';
+import * as resumoPublico from '../../modules/resumo-publico.js';
 
 export async function render(container) {
   const session = auth.getSession();
@@ -37,30 +40,17 @@ export async function render(container) {
       </header>
 
       <main class="main">
-        <div class="home-header">
-          <div class="home-greeting">
-            <div class="home-hello">Olá,</div>
-            <div class="home-name">${operatorName}</div>
-          </div>
-        </div>
+        <!-- v2.17 · Cockpit financeiro -->
+        <section class="ck-hero">
+          <div class="ck-hello">Olá, ${operatorName}</div>
+          <div class="ck-date">${dataHoje()} · Exercício ${new Date().getFullYear()}</div>
+        </section>
+        <div class="ck" id="home-kpis"><div class="ck-card ck-loading">A carregar…</div></div>
 
-        <div class="home-kpis" id="home-kpis"><div class="kpi-loader">…</div></div>
-
-        <div id="home-manut"></div>
-
+        <div id="ck-portal" class="ck-portal">A atualizar o portal dos condóminos…</div>
+        <h2 class="ck-section-title">Todas as áreas</h2>
+        <!-- v2.17 · Quota/Pagamento/Recibo saíram daqui: estão nos botões rápidos do Cockpit -->
         <div class="menu-tiles">
-          <a class="menu-tile" data-action="registar-pagamento">
-            <div class="mt-icon-wrap">${icon('ic-quota-in', 'mt-icon')}</div>
-            <div class="mt-name">Inserir Quota</div>
-          </a>
-          <a class="menu-tile" data-route="admin/recibos">
-            <div class="mt-icon-wrap">${icon('ic-receipt', 'mt-icon')}</div>
-            <div class="mt-name">Enviar Recibo</div>
-          </a>
-          <a class="menu-tile" data-action="nova-despesa">
-            <div class="mt-icon-wrap">${icon('ic-payment-out', 'mt-icon')}</div>
-            <div class="mt-name">Inserir Pagamento</div>
-          </a>
           <a class="menu-tile" data-route="admin/quotas">
             <div class="mt-icon-wrap">${icon('ic-search-list', 'mt-icon')}</div>
             <div class="mt-name">Quotas</div>
@@ -105,8 +95,25 @@ export async function render(container) {
     </div>
   `;
 
-  await refreshSaldo(container);
-  await refreshManutencoes(container);
+  // v2.21 · correções de dados pontuais (correm uma única vez)
+  try {
+    const feitas = await migracoes.correrPendentes(operatorName);
+    for (const f of feitas) avisarMigracao(f);
+  } catch (e) { console.warn('[home] migrações:', e); }
+
+  await refreshSaldo(container, naoLidas);
+  // v2.26/27 · atualizar o resumo agregado que o portal dos condóminos mostra, com estado visível
+  const portalEl = container.querySelector('#ck-portal');
+  resumoPublico.publicarAtual()
+    .then(() => {
+      const st = resumoPublico.estadoUltimaPublicacao;
+      if (portalEl) portalEl.innerHTML = `✓ Portal dos condóminos atualizado às ${new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}` +
+        (st?.erros?.length ? ` <span style="color:#B45309">(aviso: ${st.erros.join(' · ')})</span>` : '');
+    })
+    .catch(e => {
+      console.warn('[home] resumo público:', e);
+      if (portalEl) portalEl.innerHTML = `<span style="color:#B91C1C">⚠ O portal dos condóminos não foi atualizado: ${escapeHtml(e.message || String(e))}</span>`;
+    });
 
   container.querySelectorAll('.menu-tile').forEach(tile => {
     tile.addEventListener('click', () => {
@@ -115,13 +122,13 @@ export async function render(container) {
 
       if (action === 'registar-pagamento') {
         modalRP.open({
-          onSuccess: () => refreshSaldo(container)
+          onSuccess: () => refreshSaldo(container, naoLidas)
         });
         return;
       }
       if (action === 'nova-despesa') {
         modalND.open({
-          onSuccess: () => refreshSaldo(container)
+          onSuccess: () => refreshSaldo(container, naoLidas)
         });
         return;
       }
@@ -141,86 +148,230 @@ export async function render(container) {
   });
 }
 
-async function refreshSaldo(container) {
-  const year = new Date().getFullYear().toString();
-  const kpis = await analise.kpisYTD(year);
-  const kpisMes = await analise.kpisMes();
+/** v2.22 · aviso de uma correção de dados (aplicada ou por concluir). */
+export function avisarMigracao(f) {
+  const eur = ((f.total_centimos || 0) / 100).toLocaleString('pt-PT', { minimumFractionDigits: 2 });
+  if (f.concluida) {
+    alert(`Correção aplicada: ${f.n} despesa(s) · ${eur} € passaram de "${f.origem}" para "${f.destino}".\nA Análise e o Orçamento já as contam na rúbrica orçamentada.`);
+  } else {
+    alert(`Não consegui concluir a correção das rúbricas: ${f.motivo || 'motivo desconhecido'}\n` +
+      `Diagnóstico: ${JSON.stringify(f.diagnostico || {})}\nEnvia esta mensagem ao Claude.`);
+  }
+}
+
+const MESES_ABREV = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const MESES_LONGO = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const DIAS = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+
+function dataHoje() {
+  const d = new Date();
+  return `${DIAS[d.getDay()]}, ${d.getDate()} de ${MESES_LONGO[d.getMonth()]}`;
+}
+
+/** Euros sem cêntimos para valores grandes nos rótulos curtos (ex.: 4 512 €). */
+function eurCurto(c) {
+  return Math.round((c || 0) / 100).toLocaleString('pt-PT') + ' €';
+}
+
+/** Sparkline SVG da evolução do saldo (pontos em cêntimos). */
+function sparkline(pontos) {
+  if (pontos.length < 2) return '';
+  const W = 320, H = 56, P = 6;
+  const vals = pontos.map(p => p.saldo_centimos);
+  const min = Math.min(...vals), max = Math.max(...vals);
+  const span = (max - min) || 1;
+  const xy = vals.map((v, i) => [
+    (i / (vals.length - 1)) * W,
+    P + (1 - (v - min) / span) * (H - 2 * P),
+  ]);
+  const linha = xy.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
+  const [lx, ly] = xy[xy.length - 1];
+  const primeiro = pontos[0].mes, meio = pontos[Math.floor(pontos.length / 2)].mes, ultimo = pontos[pontos.length - 1].mes;
+  const lbl = m => MESES_ABREV[Number(m.slice(5, 7)) - 1];
+  return `
+    <svg class="ck-spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Evolução do saldo bancário">
+      <path d="${linha} L${W} ${H} L0 ${H} Z" fill="#DCE5F5"/>
+      <path d="${linha}" fill="none" stroke="#1E54C7" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+      <circle cx="${lx}" cy="${ly}" r="4" fill="#1E54C7"/>
+    </svg>
+    <div class="ck-axis"><span>${lbl(primeiro)}</span><span>${lbl(meio)}</span><span>${lbl(ultimo)}</span></div>`;
+}
+
+/** Anel de percentagem. */
+function anel(pct) {
+  const r = 38, c = 2 * Math.PI * r;
+  const v = Math.max(0, Math.min(100, pct || 0));
+  return `
+    <svg width="96" height="96" viewBox="0 0 96 96" role="img" aria-label="Cobrança do ano: ${v} por cento">
+      <circle cx="48" cy="48" r="${r}" fill="none" stroke="#E1E6EF" stroke-width="10"/>
+      <circle cx="48" cy="48" r="${r}" fill="none" stroke="#1E54C7" stroke-width="10" stroke-linecap="round"
+        stroke-dasharray="${(c * v / 100).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 48 48)"/>
+      <text x="48" y="55" text-anchor="middle" font-size="22" font-weight="800" fill="#1A1F2E" font-family="inherit">${v}%</text>
+    </svg>`;
+}
+
+/** Últimos 6 meses de entradas/saídas (pode atravessar o ano). */
+async function ultimos6Meses() {
+  const hoje = new Date();
+  const ano = hoje.getFullYear();
+  const mesesAlvo = [];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(ano, hoje.getMonth() - i, 1);
+    mesesAlvo.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+  }
+  const anos = [...new Set(mesesAlvo.map(m => m.slice(0, 4)))];
+  const series = {};
+  for (const a of anos) {
+    for (const s of await analise.movimentosMensais(a)) series[s.mes] = s;
+  }
+  return mesesAlvo.map(m => series[m] || { mes: m, receitas_centimos: 0, despesas_centimos: 0 });
+}
+
+async function refreshSaldo(container, naoLidas = 0) {
   const el = container.querySelector('#home-kpis');
   if (!el) return;
+  const year = new Date().getFullYear().toString();
 
-  const taxaCls = kpis.taxaCobrancaYTD >= 90 ? 'kpi-green'
-                : kpis.taxaCobrancaYTD >= 70 ? 'kpi-amber'
-                : 'kpi-red';
-  const atrasoCls = kpis.condominosEmAtraso > 0 ? 'kpi-red' : 'kpi-green';
+  let kpis, evol, meses, atrasos, prest, agenda, tenants;
+  try {
+    [kpis, evol, meses, atrasos, prest, agenda, tenants] = await Promise.all([
+      analise.kpisYTD(year),
+      saldoBanco.evolucaoMensal(12),
+      ultimos6Meses(),
+      emAberto.quotasAtrasoTotal(),        // inclui anos anteriores (v2.15)
+      emAberto.prestacoesAtraso().catch(() => []),
+      manut.proximas(2).catch(() => []),
+      store.listDocs('tenants'),
+    ]);
+  } catch (e) {
+    el.innerHTML = `<div class="ck-card">Erro a carregar o painel: ${escapeHtml(e?.message || String(e))}</div>`;
+    return;
+  }
 
-  // Nome do mês corrente para o subtítulo do card do mês
-  const nomesMes = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho',
-                    'Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
-  const mesNum = parseInt((kpisMes.mes || '').split('-')[1], 10) || 1;
-  const nomeMes = nomesMes[mesNum - 1] || '';
+  // ── Saldo + variação face ao fim do mês anterior
+  const saldo = kpis.saldoBancarioAtual_centimos;
+  let varHTML = '';
+  if (evol.length >= 2) {
+    const ant = evol[evol.length - 2].saldo_centimos;
+    if (ant) {
+      const pct = ((saldo - ant) / Math.abs(ant)) * 100;
+      const cls = pct >= 0 ? 'ck-pill-up' : 'ck-pill-down';
+      varHTML = `<span class="ck-pill ${cls}">${pct >= 0 ? '+' : ''}${pct.toFixed(1).replace('.', ',')}% no mês</span>`;
+    }
+  }
+
+  // ── Frações: barra verde/vermelha por ordem de fração
+  const ativos = tenants.filter(t => !t.inativoEm).sort((a, b) => (a.id || '').localeCompare(b.id || ''));
+  const emFalta = new Set(atrasos.map(a => a.tenantId));
+  const totalFalta = atrasos.reduce((s, a) => s + (a.totalEmFalta || 0), 0);
+  const barras = ativos.map(t =>
+    `<span class="ck-seg ${emFalta.has(t.id) ? 'ck-seg-red' : 'ck-seg-green'}" title="${escapeHtml(t.fraction)}"></span>`).join('');
+
+  // ── Entradas vs saídas
+  const maxMov = Math.max(1, ...meses.flatMap(m => [m.receitas_centimos, m.despesas_centimos]));
+  const h = v => Math.max(2, Math.round((v / maxMov) * 100));
+  const colunas = meses.map(m => `
+    <div class="ck-col" title="${MESES_ABREV[Number(m.mes.slice(5, 7)) - 1]}: entradas ${formatMoney(m.receitas_centimos)} · saídas ${formatMoney(m.despesas_centimos)}">
+      <span class="ck-bar ck-bar-in" style="height:${h(m.receitas_centimos)}%"></span>
+      <span class="ck-bar ck-bar-out" style="height:${h(m.despesas_centimos)}%"></span>
+    </div>`).join('');
+  const rotulos = meses.map(m => `<span>${MESES_ABREV[Number(m.mes.slice(5, 7)) - 1]}</span>`).join('');
+  const mesAtual = meses[meses.length - 1];
+
+  // ── Precisa de atenção
+  const itens = [];
+  if (atrasos.length) {
+    itens.push({ cor: 'red', route: 'admin/avisos', icone: 'alerta',
+      titulo: `${atrasos.length} condómino${atrasos.length > 1 ? 's' : ''} em atraso · ${formatMoney(totalFalta)}`,
+      sub: `${atrasos.slice(0, 3).map(a => a.fraction).join(' · ')}${atrasos.length > 3 ? '…' : ''} · enviar aviso` });
+  }
+  if (prest.length) {
+    const tp = prest.reduce((s, p) => s + (p.totalPendente || 0), 0);
+    itens.push({ cor: 'amber', route: 'admin/planos', icone: 'plano',
+      titulo: `Prestações em atraso · ${formatMoney(tp)}`,
+      sub: `${prest.length} fração(ões) em planos de pagamento` });
+  }
+  for (const m of agenda) {
+    const quando = m.estado === 'vencida' ? `vencida há ${Math.abs(m.diasAte)} dias`
+      : (m.diasAte === 0 ? 'hoje' : `daqui a ${m.diasAte} dias`);
+    itens.push({ cor: m.estado === 'vencida' ? 'red' : 'amber', route: 'admin/manutencao', icone: 'agenda',
+      titulo: escapeHtml(m.nome), sub: `Agenda · ${m.proxima ? formatDate(m.proxima) : '—'} · ${quando}` });
+  }
+  if (naoLidas > 0) {
+    itens.push({ cor: 'blue', route: 'admin/comunicacoes', icone: 'mail',
+      titulo: `${naoLidas} comunicaç${naoLidas > 1 ? 'ões' : 'ão'} por ler`, sub: 'Comunicações' });
+  }
+  const ICONES = {
+    alerta: '<path d="M12 8v5M12 17h.01"/><circle cx="12" cy="12" r="9"/>',
+    plano: '<path d="M7 3h10v18l-5-3-5 3z"/>',
+    agenda: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/>',
+    mail: '<path d="M4 6h16v12H4z"/><path d="m4 7 8 6 8-6"/>',
+  };
+  const atencao = itens.length ? itens.map(i => `
+    <a class="ck-alert ck-alert-${i.cor}" data-route="${i.route}" href="#">
+      <span class="ck-alert-ic" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">${ICONES[i.icone]}</svg></span>
+      <span class="ck-alert-txt"><strong>${i.titulo}</strong><span>${i.sub}</span></span>
+      <span class="ck-alert-go" aria-hidden="true">›</span>
+    </a>`).join('')
+    : `<div class="ck-ok">✓ Tudo em dia. Nada pendente.</div>`;
 
   el.innerHTML = `
-    <a class="kpi-card kpi-primary" data-route="admin/banco">
-      <div class="kpi-lbl">Saldo Bancário</div>
-      <div class="kpi-val">${formatMoney(kpis.saldoBancarioAtual_centimos)}</div>
-      <div class="kpi-sub">Atual</div>
+    <a class="ck-card ck-saldo" data-route="admin/banco" href="#">
+      <div class="ck-row"><span class="ck-label">Saldo bancário</span>${varHTML}</div>
+      <div class="ck-big">${formatMoney(saldo)}</div>
+      ${sparkline(evol)}
     </a>
-    <a class="kpi-card ${taxaCls}" data-route="admin/quotas">
-      <div class="kpi-lbl">Cobrança YTD</div>
-      <div class="kpi-val">${kpis.taxaCobrancaYTD}%</div>
-      <div class="kpi-sub">${formatMoney(kpis.recebidoYTD_centimos)} / ${formatMoney(kpis.esperadoYTD_centimos)}</div>
+
+    <div class="ck-grid2">
+      <a class="ck-card ck-center" data-route="admin/quotas" href="#">
+        ${anel(kpis.taxaCobrancaYTD)}
+        <strong>Cobrança ${year}</strong>
+        <span class="ck-muted">${eurCurto(kpis.recebidoYTD_centimos)} de ${eurCurto(kpis.esperadoYTD_centimos)}</span>
+      </a>
+      <a class="ck-card" data-route="admin/em-aberto" href="#">
+        <span class="ck-label">Em atraso</span>
+        <div class="ck-mid ${atrasos.length ? 'ck-red' : 'ck-green'}">${atrasos.length}<span class="ck-of"> / ${ativos.length}</span></div>
+        <div class="ck-segs" aria-label="${ativos.length - atrasos.length} frações em dia, ${atrasos.length} em atraso">${barras}</div>
+        <span class="ck-muted">${atrasos.length ? formatMoney(totalFalta) + ' em falta' : 'Ninguém em atraso'}</span>
+      </a>
+    </div>
+
+    <a class="ck-card" data-route="admin/analise" href="#">
+      <div class="ck-row"><strong>Entradas vs saídas</strong><span class="ck-muted">últimos 6 meses</span></div>
+      <div class="ck-chart" role="img" aria-label="Entradas e saídas dos últimos 6 meses">${colunas}</div>
+      <div class="ck-chart-lbl">${rotulos}</div>
+      <div class="ck-legend">
+        <span><i class="ck-dot ck-dot-in"></i>Entradas</span>
+        <span><i class="ck-dot ck-dot-out"></i>Saídas</span>
+        <span class="ck-legend-r">${MESES_ABREV[Number(mesAtual.mes.slice(5, 7)) - 1]}: ${eurCurto(mesAtual.receitas_centimos)} / ${eurCurto(mesAtual.despesas_centimos)}</span>
+      </div>
     </a>
-    <a class="kpi-card ${atrasoCls}" data-route="admin/quotas">
-      <div class="kpi-lbl">Em Atraso</div>
-      <div class="kpi-val">${kpis.condominosEmAtraso}<span class="kpi-of">/${kpis.totalCondominos}</span></div>
-      <div class="kpi-sub">${formatMoney(kpis.totalEmAtraso_centimos)} em falta</div>
-    </a>
-    <a class="kpi-card" data-route="admin/quotas">
-      <div class="kpi-lbl">Quotas recebidas · ${nomeMes}</div>
-      <div class="kpi-val">${formatMoney(kpisMes.quotasRecebidasMTD_centimos)}</div>
-      <div class="kpi-sub">Despesas do mês: ${formatMoney(kpisMes.despesasMes_centimos)}</div>
-    </a>
+
+    <section class="ck-card">
+      <strong class="ck-h">Precisa de atenção</strong>
+      <div class="ck-alerts">${atencao}</div>
+    </section>
+
+    <div class="ck-actions">
+      <button class="ck-act ck-act-primary" data-action="registar-pagamento">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Quota</button>
+      <button class="ck-act" data-action="nova-despesa">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Pagamento</button>
+      <button class="ck-act" data-route="admin/recibos">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 3h10v18l-5-3-5 3z"/></svg>Recibo</button>
+    </div>
   `;
 
-  // Rebind cliques nos KPIs (são <a> com data-route)
   el.querySelectorAll('[data-route]').forEach(node => {
     node.addEventListener('click', (e) => {
       e.preventDefault();
       router.navigate(node.dataset.route);
     });
   });
-}
-async function refreshManutencoes(container) {
-  const el = container.querySelector('#home-manut');
-  if (!el) return;
-  let itens = [];
-  try { itens = await manut.proximas(4); } catch (_) { return; }
-  if (!itens.length) { el.innerHTML = ''; return; }
-
-  const linhas = itens.map(m => {
-    const info = manut.ESTADO_INFO[m.estado];
-    const dias = m.diasAte;
-    const quando = m.estado === 'vencida'
-      ? `vencida há ${Math.abs(dias)}d`
-      : (dias === 0 ? 'hoje' : `daqui a ${dias}d`);
-    return `<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--border, #eee)">
-      <span style="width:8px;height:8px;border-radius:50%;background:${info.cor};flex:0 0 auto"></span>
-      <span style="flex:1;font-size:14px">${escapeHtml(m.nome)}</span>
-      <span style="font-size:12px;color:${info.cor};font-weight:700;white-space:nowrap">${m.proxima ? formatDate(m.proxima) : '—'} · ${quando}</span>
-    </div>`;
-  }).join('');
-
-  el.innerHTML = `
-    <a class="card" data-route="admin/manutencao" style="display:block;background:#fff;border-radius:14px;padding:14px 16px;margin:4px 0 8px;box-shadow:0 1px 3px rgba(0,0,0,.06);cursor:pointer">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:2px">
-        <strong style="font-size:14px">Próximos na agenda</strong>
-        <span style="font-size:12px;color:var(--primary)">ver todas ›</span>
-      </div>
-      ${linhas}
-    </a>`;
-  el.querySelector('[data-route]')?.addEventListener('click', (e) => {
-    e.preventDefault(); router.navigate('admin/manutencao');
-  });
+  el.querySelector('[data-action="registar-pagamento"]')?.addEventListener('click', () =>
+    modalRP.open({ onSuccess: () => { refreshSaldo(container, naoLidas); resumoPublico.publicarAtual().catch(() => {}); } }));
+  el.querySelector('[data-action="nova-despesa"]')?.addEventListener('click', () =>
+    modalND.open({ onSuccess: () => { refreshSaldo(container, naoLidas); resumoPublico.publicarAtual().catch(() => {}); } }));
 }
 
 function escapeHtml(s) { return String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }

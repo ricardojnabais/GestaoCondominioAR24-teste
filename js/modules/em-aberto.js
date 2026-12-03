@@ -95,11 +95,12 @@ async function atrasoDoAno(anoStr, tenants, hoje) {
       const mref = `${anoStr}-${String(m).padStart(2, '0')}`;
       const pago = cobertura[t.id]?.[mref] || 0;
       // v1.0.40 · só é "em atraso" depois do dia 8.
+      const quotaMes = quotasLedger.quotaDoMes(t, mref);   // v2.28 · quota pode mudar a meio do ano
       const estado = quotasLedger.estadoQuotaMes({
-        pago_centimos: pago, quota_centimos: quotaMensal, ano, mes: m, hoje,
+        pago_centimos: pago, quota_centimos: quotaMes, ano, mes: m, hoje,
       });
-      if (estado === 'atraso' && pago < quotaMensal - 100) { // tolerância 1€
-        totalEmFalta += quotaMensal - pago;
+      if (estado === 'atraso' && pago < quotaMes - 100) { // tolerância 1€
+        totalEmFalta += quotaMes - pago;
         mesesFalta.push(m);
         mesesFaltaRef.push(mref);
       }
@@ -207,16 +208,3 @@ export async function prestacoesAtraso() {
   return resultado;
 }
 
-/**
- * Atualizar / remover dívida arrastada (após pagamento).
- */
-export async function limparDividaArrastada(ano, tenantId) {
-  const config = await store.getDoc('meta', 'config');
-  if (!config?.dividasAnoAnterior?.[String(ano)]?.[tenantId]) return;
-  delete config.dividasAnoAnterior[String(ano)][tenantId];
-  // Limpar ano se vazio
-  if (Object.keys(config.dividasAnoAnterior[String(ano)]).length === 0) {
-    delete config.dividasAnoAnterior[String(ano)];
-  }
-  await store.setDoc('meta', config);
-}

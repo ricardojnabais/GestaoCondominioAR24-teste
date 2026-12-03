@@ -11,7 +11,6 @@
  * Nome do ficheiro: declaracao_XXX_YYYY_FRACAO.pdf
  */
 
-import * as store from '../store/local-store.js';
 import * as condominioInfo from './condominio-info.js';
 
 const COR_AZUL = [30, 84, 199];

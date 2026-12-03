@@ -181,6 +181,7 @@ function folhaExercicio(wb, d) {
   r = seccao(ws, r, 'Receitas do exercício', 3);
   const rIni = r;
   r = linha(ws, r, ['Quotização ordinária recebida', eur(ex.receitas.quotas_centimos)], { eurCols: [2] });
+  if (ex.receitas.quotasAnteriores_centimos) r = linha(ws, r, ['Quotas de anos anteriores recebidas no exercício', eur(ex.receitas.quotasAnteriores_centimos)], { eurCols: [2] });
   for (const e of ex.receitas.extraordinarias) r = linha(ws, r, [`Quotas extraordinárias · ${e.nome}`, eur(e.valor_centimos)], { eurCols: [2] });
   for (const o of ex.receitas.outros) r = linha(ws, r, [`${o.descricao}${o.data ? ` (${o.data})` : ''}`, eur(o.valor_centimos)], { eurCols: [2] });
   r = linha(ws, r, ['Total', eur(ex.receitas.total_centimos)], { eurCols: [2], bold: true }); total(ws, r - 1, 2);

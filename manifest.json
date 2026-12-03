@@ -1,6 +1,6 @@
 {
-  "name": "AR24 TESTE",
-  "short_name": "AR24 TESTE",
+  "name": "Gestão do Condomínio AR24",
+  "short_name": "AR24",
   "description": "Plataforma de gestão do Condomínio Av. Amália Rodrigues, 24",
   "start_url": "./",
   "scope": "./",

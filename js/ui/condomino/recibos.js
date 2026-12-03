@@ -5,74 +5,30 @@
  * Filtro por ano. Clique abre detalhe (modal simples) com download PDF.
  */
 
-import * as exercicio from '../../modules/exercicio.js';
 import * as auth from '../../auth/local-auth.js';
 import * as router from '../router.js';
 import * as receipts from '../../modules/receipts.js';
 import * as exportPdf from '../../modules/export-pdf.js';
-import { icon } from '../icons.js';
+
 import { formatMoney, formatDate } from '../../utils/format.js';
 
 let state = { ano: 'todos' };
 let containerRef = null;
 
 export async function render(container) {
-  containerRef = container;
-  const session = auth.getSession();
-  const tenantId = session?.tenantId;
-  if (!tenantId) {
-    container.innerHTML = '<div class="placeholder"><p>Sessão inválida.</p></div>';
-    return;
-  }
-
-  const anoOpts = await exercicio.opcoesAnoHTML(state.ano, { todos: true });  // v2.15 · anos dinâmicos
-  container.innerHTML = `
-    <div class="app">
-      <header class="header">
-        <div class="brand" id="brand">
-          <div class="brand-mark">${icon('logo-mark', 'brand-mark-svg')}</div>
-          <div class="brand-text">
-            <div class="name">Portal do Condómino</div>
-            <div class="sub">Av. Amália Rodrigues · 24</div>
-          </div>
-        </div>
-        <div class="header-actions">
-          <button class="btn-hamburger" id="hamburger"><span class="hl"></span><span class="hl"></span><span class="hl"></span></button>
-        </div>
-      </header>
-      <main class="main">
-        <div class="page-header">
-          <div class="page-title">
-            <button class="btn-home-circle" id="back-home">${icon('ic-home', 'btn-home-icon')}</button>
-            <div>
-              <div class="breadcrumb">Histórico Pessoal</div>
-              <h1>Os Meus Recibos</h1>
-            </div>
-            <div style="margin-left:auto">
-              <select id="f-ano" class="ano-select">
-                ${anoOpts}
-              </select>
-            </div>
-          </div>
-        </div>
-        <div id="lista"></div>
-      </main>
-    </div>
-  `;
-
-  containerRef.querySelector('#brand').addEventListener('click', () => router.navigate('condomino/home'));
-  containerRef.querySelector('#back-home').addEventListener('click', () => router.navigate('condomino/home'));
-  containerRef.querySelector('#hamburger').addEventListener('click', () => router.navigate('condomino/home'));
-  containerRef.querySelector('#f-ano').addEventListener('change', e => {
-    state.ano = e.target.value;
-    renderLista(tenantId);
-  });
-
-  await renderLista(tenantId);
+  // v2.24 · "Os Meus Recibos" passou a ser o separador Recibos de "A minha conta".
+  try { sessionStorage.setItem('ar24:contaTab', 'recibos'); } catch (e) { /* ignora */ }
+  return router.navigate('condomino/conta');
 }
 
-async function renderLista(tenantId) {
-  const listEl = containerRef.querySelector('#lista');
+/** v2.24 · Lista de recibos dentro de outro ecrã (A minha conta › Recibos). */
+export async function renderListaEm(el, tenantId, ano) {
+  state.ano = ano || state.ano;
+  return renderLista(tenantId, el);
+}
+
+async function renderLista(tenantId, alvo = null) {
+  const listEl = alvo || containerRef.querySelector('#lista');
   // Buscar TODOS os recibos do condómino (sem filtrar por ano no módulo, que
   // compara com === e falha quando o campo 'ano' está como número nuns recibos
   // e como string noutros). Filtramos aqui, de forma robusta.

@@ -18,7 +18,6 @@ let state = {
 };
 
 const TIPO_ICONE = { problema: '⚠️', sugestao: '💡', institucional: '📢', individual: '✉️' };
-const TIPO_LABEL = { problema: 'Problema', sugestao: 'Sugestão', institucional: 'Institucional', individual: 'Individual' };
 const ESTADO_LABEL = { aberto: 'Aberto', em_curso: 'Em curso', completo: 'Concluído' };
 
 export async function render(container) {

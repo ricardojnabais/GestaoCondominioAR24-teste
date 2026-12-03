@@ -1,158 +1,17 @@
 /**
- * Auditoria de Recibos · v1.0.33
+ * Auditoria de Recibos · exportação anual em Excel
  *
- * Duas funções principais:
- *  1. alinharRecibos2026() · substitui TODOS os recibos com ano=2026 em Firestore
- *     pelos 64 recibos canónicos do dataset de auditoria (data/recibos-auditoria-2026.json).
- *     Operação destrutiva mas idempotente (re-executável). Merge inteligente preserva
- *     metadados da app (pdfGeradoEm, pdfGeracoes).
+ * exportarAuditoria(ano) · gera Excel no formato de auditoria externa
+ * (4 sheets: Recibos, Resumo Mensal, Por Condómino, Condóminos). Anos >= 2026.
  *
- *  2. exportarAuditoria(ano) · gera Excel idêntico ao formato de auditoria externa
- *     (4 sheets: Recibos, Resumo Mensal, Por Condómino, Condóminos).
- *     Disponível para anos >= 2026.
- *
- * IMPORTANTE · COMPORTAMENTO HISTÓRICO/AUDITORIA-ONLY:
- *  Os 64 recibos canónicos têm flags excluirDoSaldo=true e excluirDeContagem=true.
- *  Servem como REGISTO HISTÓRICO/AUDITORIA · mantêm-se na lista, mantêm a numeração,
- *  mas NÃO contam para:
- *    - Tabela Quotas (em-aberto.js · não marcam meses como pagos)
- *    - Análise mensal (analise.js · não somam para receitas mensais)
- *    - Saldo bancário (saldo-banco.js · não somam para saldo)
- *    - Orçamento realizado (orcamento.js · não somam para realizado vs orçado)
- *
- *  Recibos emitidos após v1.0.33 (não-canónicos) NÃO têm estas flags por defeito,
- *  pelo que contam normalmente. A app é a fonte de verdade para emissões pós-go-live.
+ * Nota: os 64 recibos canónicos de 2026 (importados no arranque) têm
+ * excluirDoSaldo=true e excluirDeContagem=true · são registo histórico e não
+ * contam para quotas, análise, saldo nem orçamento.
  */
 
 import * as store from '../store/local-store.js';
 
 const ANO_AUDITORIA = 2026;
-const DATASET_URL = './data/recibos-auditoria-2026.json';
-
-/**
- * Carrega o dataset canónico de recibos 2026 a partir do JSON.
- */
-async function carregarDataset() {
-  // O JSON está no GitHub Pages · usar URL relativo
-  const url = new URL(DATASET_URL, document.baseURI).href;
-  const r = await fetch(url, { cache: 'no-store' });
-  if (!r.ok) throw new Error(`Não foi possível ler ${DATASET_URL} (HTTP ${r.status})`);
-  const data = await r.json();
-  if (!Array.isArray(data)) throw new Error('Formato inválido em ' + DATASET_URL);
-  return data;
-}
-
-/**
- * Alinha os recibos 2026 em Firestore com o dataset de auditoria.
- *
- * Procedimento:
- *  1. Carrega o dataset canónico (63 recibos)
- *  2. Lista todos os recibos atuais com ano=2026
- *  3. Apaga os que não estão no dataset (cleanup)
- *  4. Insere/sobrescreve os 63 com setDoc (id determinístico)
- *
- * @param {function} onProgress - callback({stage, current, total, action, detail})
- * @returns {Promise<{lidos, apagados, escritos, erros}>}
- */
-export async function alinharRecibos2026(onProgress = () => {}) {
-  const stats = { lidos: 0, apagados: 0, escritos: 0, erros: [] };
-
-  onProgress({ stage: 'loading', detail: 'A carregar dataset de auditoria...' });
-  const dataset = await carregarDataset();
-  stats.lidos = dataset.length;
-
-  onProgress({ stage: 'reading', detail: 'A ler recibos atuais em Firestore...' });
-  const todos = await store.listDocs('receipts');
-  const atuais2026 = todos.filter(r => String(r.ano) === String(ANO_AUDITORIA));
-  const idsCanonicos = new Set(dataset.map(r => r.id));
-
-  // Apagar recibos 2026 que NÃO estão no dataset canónico
-  onProgress({ stage: 'cleaning', total: atuais2026.length, current: 0, detail: 'A limpar recibos extra...' });
-  let i = 0;
-  for (const r of atuais2026) {
-    i++;
-    if (!idsCanonicos.has(r.id)) {
-      try {
-        await store.deleteDoc('receipts', r.id);
-        stats.apagados++;
-        onProgress({ stage: 'cleaning', total: atuais2026.length, current: i, action: 'apagado', detail: r.recibo_numero || r.id });
-      } catch (e) {
-        stats.erros.push(`apagar ${r.id}: ${e.message}`);
-      }
-    }
-  }
-
-  // Inserir/sobrescrever os recibos do dataset com merge inteligente:
-  // preservar campos próprios da app (pdfGeradoEm, pdfGeracoes, lastModifiedBy)
-  // e atualizar só os campos canónicos (data, valor, descricao, tipo, mesReferencia, etc.)
-  onProgress({ stage: 'writing', total: dataset.length, current: 0, detail: 'A escrever recibos canónicos...' });
-  i = 0;
-  for (const r of dataset) {
-    i++;
-    try {
-      // Procurar doc atual com o mesmo id para preservar metadados da app
-      const atual = atuais2026.find(a => a.id === r.id) || {};
-      const camposPreservados = {
-        pdfGeradoEm: atual.pdfGeradoEm,
-        pdfGeradoPor: atual.pdfGeradoPor,
-        pdfGeracoes: atual.pdfGeracoes,
-        lastModifiedBy: atual.lastModifiedBy,
-        lastModifiedAt: atual.lastModifiedAt
-      };
-      // Filtra undefined
-      for (const k of Object.keys(camposPreservados)) {
-        if (camposPreservados[k] === undefined) delete camposPreservados[k];
-      }
-      await store.setDoc('receipts', { ...r, ...camposPreservados });
-      stats.escritos++;
-      onProgress({ stage: 'writing', total: dataset.length, current: i, action: 'escrito', detail: r.recibo_numero });
-    } catch (e) {
-      stats.erros.push(`escrever ${r.id}: ${e.message}`);
-    }
-  }
-
-  onProgress({ stage: 'done', detail: 'Alinhamento concluído', stats });
-  return stats;
-}
-
-/**
- * Compara o estado atual com o dataset · não modifica nada.
- * Útil para preview antes de alinhar.
- */
-export async function compararComDataset() {
-  const dataset = await carregarDataset();
-  const todos = await store.listDocs('receipts');
-  const atuais2026 = todos.filter(r => String(r.ano) === String(ANO_AUDITORIA));
-
-  const idsCanonicos = new Set(dataset.map(r => r.id));
-  const idsAtuais = new Set(atuais2026.map(r => r.id));
-
-  const apenasAtual = atuais2026.filter(r => !idsCanonicos.has(r.id));
-  const apenasDataset = dataset.filter(r => !idsAtuais.has(r.id));
-  const ambos = atuais2026.filter(r => idsCanonicos.has(r.id));
-
-  // Comparar valores nos que existem em ambos
-  const divergem = [];
-  for (const atual of ambos) {
-    const canon = dataset.find(r => r.id === atual.id);
-    if (!canon) continue;
-    const diffs = {};
-    if (atual.valor_centimos !== canon.valor_centimos) diffs.valor = { atual: atual.valor_centimos, canon: canon.valor_centimos };
-    if (atual.data !== canon.data) diffs.data = { atual: atual.data, canon: canon.data };
-    if ((atual.descricao || '') !== (canon.descricao || '')) diffs.descricao = { atual: atual.descricao, canon: canon.descricao };
-    if (Object.keys(diffs).length > 0) divergem.push({ id: atual.id, recibo: atual.recibo_numero, diffs });
-  }
-
-  return {
-    totalCanonico: dataset.length,
-    totalAtual: atuais2026.length,
-    apenasAtual: apenasAtual.length,
-    apenasDataset: apenasDataset.length,
-    iguais: ambos.length - divergem.length,
-    divergem: divergem.length,
-    divergemDetalhe: divergem.slice(0, 20) // primeiros 20 para inspeção
-  };
-}
 
 // ────────────────────────────────────────────────────────────
 // EXPORTAÇÃO AUDITORIA · formato igual ao Excel externo

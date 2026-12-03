@@ -38,10 +38,10 @@ export async function kpisYTD(ano) {
   };
 
   for (const t of tenants) {
-    const quotaMensal = t.rentByYear?.[ano] || 0;
     let atrasoTenant = 0;
 
     for (const m of months) {
+      const quotaMensal = quotasLedger.quotaDoMes(t, m);   // v2.28
       const pago = await receipts.valorPagoNoMes(t.id, m);
       recebidoYTD += pago;
 
@@ -149,13 +149,27 @@ export async function despesasPorRubrica(ano) {
  * Retorna [{ mes, label, saldoFimMes }]
  */
 export async function evolucaoSaldo(ano) {
-  const { saldoInicial } = await saldoBanco.calcularSaldo(ano);
-  const movs = await movimentosMensais(ano);
-  let acumulado = saldoInicial;
-  return movs.map(m => {
-    acumulado += m.saldoMes_centimos;
-    return { mes: m.mes, label: m.label, saldoFimMes_centimos: acumulado };
-  });
+  // v2.17 · saldo bancário REAL no fim de cada mês (mesmas regras da Situação Bancária).
+  // Antes somava ao saldo inicial todos os movimentos desde janeiro, incluindo as
+  // despesas importadas de antes do início de gestão (31/05/2026) sem as receitas
+  // correspondentes → curva a descer até valores negativos.
+  //  - Ano do início de gestão: só a partir do mês de início (2026: maio/junho → dezembro).
+  //  - Anos seguintes: os 12 meses (até ao mês corrente, no ano em curso).
+  const anoStr = String(ano);
+  const meta = await store.getDoc('meta', 'config');
+  const inicio = (meta?.dataInicioGestao || '').slice(0, 7) || null;
+  const hoje = new Date();
+  const mesCorrente = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}`;
+  const out = [];
+  for (let m = 1; m <= 12; m++) {
+    const mes = `${anoStr}-${String(m).padStart(2, '0')}`;
+    if (inicio && mes < inicio) continue;
+    if (mes > mesCorrente) break;
+    const ultimo = new Date(Number(anoStr), m, 0).getDate();
+    const { saldo } = await saldoBanco.calcularSaldo(anoStr, { ateData: `${mes}-${String(ultimo).padStart(2, '0')}` });
+    out.push({ mes, label: MESES_LBL[m - 1], saldoFimMes_centimos: saldo });
+  }
+  return out;
 }
 
 /**
@@ -198,35 +212,6 @@ export async function topAtrasos(ano, limit = 5) {
 
   lista.sort((a, b) => b.emFalta_centimos - a.emFalta_centimos);
   return lista.slice(0, limit);
-}
-
-/**
- * KPIs do MÊS CORRENTE (para o dashboard):
- *  - despesasMes_centimos: total de despesas com data no mês atual.
- *  - quotasRecebidasMTD_centimos: total de recibos do tipo 'quota' com data
- *    entre o dia 1 do mês e hoje (month-to-date).
- * Ambos usam o campo `data` (ISO YYYY-MM-DD) e comparam o prefixo do mês.
- */
-export async function kpisMes() {
-  const mesAtual = currentMonthRef();  // 'YYYY-MM'
-
-  // Despesas pagas no mês corrente (todas as rubricas)
-  const todasDespesas = await despesas.listar({});
-  const despesasMes = todasDespesas
-    .filter(d => (d.data || '').startsWith(mesAtual))
-    .reduce((s, d) => s + (d.valor_centimos || 0), 0);
-
-  // Quotas recebidas MTD (recibos tipo 'quota', não cancelados, data neste mês)
-  const todosRecibos = await receipts.listar({});
-  const quotasMTD = todosRecibos
-    .filter(r => r.tipo === 'quota' && !r.cancelado && (r.data || '').startsWith(mesAtual))
-    .reduce((s, r) => s + (r.valor_centimos || 0), 0);
-
-  return {
-    mes: mesAtual,
-    despesasMes_centimos: despesasMes,
-    quotasRecebidasMTD_centimos: quotasMTD,
-  };
 }
 
 /**

@@ -19,14 +19,21 @@ import * as auth from '../../auth/local-auth.js';
 import * as router from '../router.js';
 import { icon } from '../icons.js';
 import { formatMoney } from '../../utils/format.js';
+import * as modalAprovar from '../modal-aprovar-orcamento.js';
 
-let state = { ano: orcamento.anoPorDefeito(), orcamento: null, tenants: [] };
+let state = { ano: null, orcamento: null, tenants: [] };
 let containerRef = null;
 
 export async function render(container) {
   containerRef = container;
   const anos = orcamento.anosDisponiveis();
-  if (!anos.includes(state.ano)) state.ano = orcamento.anoPorDefeito();
+  if (!state.ano || !anos.includes(state.ano)) {
+    // v2.28 · enquanto o orçamento do ano corrente não estiver aprovado (ex.: janeiro,
+    // antes da assembleia), abre nesse ano; depois, no ano seguinte.
+    const anoCorrente = String(new Date().getFullYear());
+    const atual = await orcamento.obterAtivo(anoCorrente).catch(() => null);
+    state.ano = (anos.includes(anoCorrente) && atual?.estado !== 'aprovado') ? anoCorrente : orcamento.anoPorDefeito();
+  }
 
   container.innerHTML = `
     <div class="app">
@@ -239,7 +246,7 @@ function renderQuotas(orc, editable) {
     <div class="orc-section">
       <h3>Quotas dos Condóminos</h3>
       <p class="orc-help">Base: quotas mensais de ${anoAnt}. Define um incremento percentual e o arredondamento.
-        Podes também ajustar cada quota manualmente. <strong>Ao aprovar, estas quotas substituem as actuais para ${orc.ano}.</strong></p>
+        Podes também ajustar cada quota manualmente. <strong>Ao aprovar, escolhes se a quota nova é retroativa a janeiro ou só a partir de um mês.</strong></p>
 
       ${editable ? `
         <div class="orc-control-line">
@@ -614,17 +621,19 @@ function colherInputs(orc) {
 }
 
 async function aprovar() {
-  if (!confirm(
-    `Aprovar este orçamento? \n\n` +
-    `IMPORTANTE: as quotas mensais calculadas substituem automaticamente as quotas actuais de cada condómino para o ano ${state.ano}.\n\n` +
-    `Edições futuras criam nova versão (a atual fica arquivada).`
-  )) return;
   try {
-    await guardar(false);
+    await guardar(false);   // grava o rascunho antes de simular
+  } catch (e) { alert('Erro: ' + e.message); return; }
+  modalAprovar.open(state.orcamento, async (opts) => {
     const session = auth.getSession();
-    await orcamento.aprovar(state.orcamento.id, session?.operatorName);
+    const { simulacao } = await orcamento.aprovar(state.orcamento.id, session?.operatorName, opts);
     renderBody();
-  } catch (e) { alert('Erro: ' + e.message); }
+    const n = simulacao.linhas.filter(l => l.diferenca_centimos > 0).length;
+    if (n > 0) {
+      alert(`Orçamento aprovado.\n\n${n} fração(ões) ficam com diferença a pagar (total ${formatMoney(simulacao.totalDiferenca_centimos)}).\n` +
+        `Vê em "Em aberto" e envia os avisos em "Avisos de atraso".`);
+    }
+  });
 }
 
 async function rever() {

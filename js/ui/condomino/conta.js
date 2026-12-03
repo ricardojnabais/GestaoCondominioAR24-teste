@@ -10,9 +10,9 @@ import * as store from '../../store/local-store.js';
 import * as router from '../router.js';
 import * as receipts from '../../modules/receipts.js';
 import * as quotasLedger from '../../modules/quotas-ledger.js';
-import * as planos from '../../modules/planos.js';
 import * as condominioInfo from '../../modules/condominio-info.js';
-import { icon } from '../icons.js';
+
+import * as recibosUI from './recibos.js';
 import { formatMoney, currentMonthRef, monthsOfYear } from '../../utils/format.js';
 
 const MES_NOMES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
@@ -35,10 +35,10 @@ export async function render(container) {
   const saldo = await receipts.saldoCondomino(tenantId);
 
   // Status de cada mês
-  let pagoYTD = 0, esperadoYTD = 0;
-  let totalAtraso = 0, totalAPagamento = 0;
+  let totalAtraso = 0;
   const matriz = [];
   for (const m of months) {
+    const quotaMensal = quotasLedger.quotaDoMes(tenant, m);   // v2.28
     const pago = await receipts.valorPagoNoMes(tenantId, m);
     const mesNum = parseInt(m.split('-')[1], 10);
     // v1.0.40 · estado com tolerância do dia 8
@@ -47,157 +47,123 @@ export async function render(container) {
     });
     matriz.push({ mes: m, mesNum, mesNome: MES_NOMES[mesNum - 1], pago, status });
     if (status === 'atraso')      totalAtraso += Math.max(0, quotaMensal - pago);
-    if (status === 'a_pagamento') totalAPagamento += Math.max(0, quotaMensal - pago);
-    if (m <= curr) {
-      pagoYTD += pago;
-      esperadoYTD += quotaMensal;
-    }
   }
 
   // Planos do próprio (com prestações pendentes)
   const planosOwn = await listarPlanosCondomino(tenantId);
 
-  let statusGeral;
-  if (saldo > 0) statusGeral = { label: 'Saldo a favor', val: formatMoney(saldo), cls: 'kpi-green' };
-  else if (totalAtraso > 0) statusGeral = { label: 'Em atraso', val: '−' + formatMoney(totalAtraso), cls: 'kpi-red' };
-  else if (totalAPagamento > 0) statusGeral = { label: 'A pagamento (até dia 8)', val: formatMoney(totalAPagamento), cls: 'kpi-blue' };
-  else statusGeral = { label: 'Em dia', val: '✓', cls: 'kpi-green' };
+  // v2.24 · separador ativo (Quotas | Recibos); "Os Meus Recibos" redireciona para aqui
+  let tab = 'quotas';
+  try { const t = sessionStorage.getItem('ar24:contaTab'); if (t) { tab = t; sessionStorage.removeItem('ar24:contaTab'); } } catch (e) { /* ignora */ }
+  const pagas = matriz.filter(m => m.status === 'pago').length;
+  const anoOpts = [String(Number(state.ano) - 1), state.ano].map(a => `<option value="${a}" ${a === state.ano ? 'selected' : ''}>${a}</option>`).join('');
 
   container.innerHTML = `
-    <style>
-      .mes-a-pagamento { background: rgba(59,130,246,.12); border-color: #1d4ed8; }
-      .mes-a-pagamento .mc-icon { color: #1d4ed8; }
-      .mes-a-pagamento .mc-val  { color: #1d4ed8; font-weight: 600; }
-      .kpi-blue { color: #1d4ed8 !important; }
-    </style>
-    <div class="app">
-      <header class="header">
-        <div class="brand" id="brand">
-          <div class="brand-mark">${icon('logo-mark', 'brand-mark-svg')}</div>
-          <div class="brand-text">
-            <div class="name">Portal do Condómino</div>
-            <div class="sub">Av. Amália Rodrigues · 24</div>
+    <div class="app pt">
+      <main class="main pt-main">
+        <div class="pt-head">
+          <button class="pt-back" id="back-home" aria-label="Voltar ao início">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+          </button>
+          <div>
+            <h1 class="pt-h1">A minha conta</h1>
+            <div class="pt-frac">${escapeHtml(tenant?.fraction || '')} · quota ${quotaTxt(tenant, state.ano, quotaMensal)}</div>
           </div>
         </div>
-        <div class="header-actions">
-          <button class="btn-hamburger" id="hamburger"><span class="hl"></span><span class="hl"></span><span class="hl"></span></button>
+
+        <div class="pt-tabs" role="tablist">
+          <button role="tab" class="pt-tab ${tab === 'quotas' ? 'on' : ''}" data-tab="quotas" aria-selected="${tab === 'quotas'}">Quotas</button>
+          <button role="tab" class="pt-tab ${tab === 'recibos' ? 'on' : ''}" data-tab="recibos" aria-selected="${tab === 'recibos'}">Recibos</button>
         </div>
-      </header>
-      <main class="main">
-        <div class="page-header">
-          <div class="page-title">
-            <button class="btn-home-circle" id="back-home">${icon('ic-home', 'btn-home-icon')}</button>
-            <div>
-              <div class="breadcrumb">Situação Pessoal · ${state.ano}</div>
-              <h1>A Minha Conta</h1>
+
+        <div id="tab-quotas" ${tab === 'quotas' ? '' : 'hidden'}>
+          <section class="pt-card">
+            <div class="pt-row">
+              <select id="f-ano" class="pt-select" aria-label="Ano">${anoOpts}</select>
+              <span class="pt-ok">${pagas} de 12 pagas</span>
             </div>
-          </div>
-        </div>
-
-        <!-- Resumo pessoal -->
-        <div class="info-card" style="margin-bottom:14px">
-          <div class="info-row"><span class="info-lbl">Fração</span><span class="info-val">${escapeHtml(tenant?.fraction || '')}</span></div>
-          <div class="info-row"><span class="info-lbl">Permilagem</span><span class="info-val">${tenant?.permilage || 0}‰</span></div>
-          <div class="info-row"><span class="info-lbl">Quota mensal ${state.ano}</span><span class="info-val val-emph">${formatMoney(quotaMensal)}</span></div>
-          ${tenant?.nif ? `<div class="info-row"><span class="info-lbl">NIF</span><span class="info-val">${escapeHtml(tenant.nif)}</span></div>` : ''}
-        </div>
-
-        <!-- KPIs YTD -->
-        <div class="home-kpis">
-          <div class="kpi-card kpi-primary">
-            <div class="kpi-lbl">Pago em ${state.ano}</div>
-            <div class="kpi-val">${formatMoney(pagoYTD)}</div>
-            <div class="kpi-sub">de ${formatMoney(esperadoYTD)} esperados</div>
-          </div>
-          <div class="kpi-card ${statusGeral.cls}">
-            <div class="kpi-lbl">${statusGeral.label}</div>
-            <div class="kpi-val">${statusGeral.val}</div>
-            <div class="kpi-sub">situação atual</div>
-          </div>
-        </div>
-
-        <!-- Matriz de mensalidades -->
-        <div class="dashboard-section">
-          <h3>Mensalidades ${state.ano}</h3>
-          <div class="mes-grid">
-            ${matriz.map(buildMesCell).join('')}
-          </div>
-        </div>
-
-        <!-- Planos próprios -->
-        ${planosOwn.length > 0 ? `
-          <div class="dashboard-section">
-            <h3>Os Meus Planos de Pagamento</h3>
-            <div class="planos-mini">
-              ${planosOwn.map(p => buildPlanoCard(p)).join('')}
+            <div class="pt-meses">${matriz.map(buildMesCell).join('')}</div>
+            <div class="pt-legend">
+              <span><i style="background:#10B981"></i>Paga</span>
+              <span><i style="background:#F59E0B"></i>Por pagar</span>
+              <span><i style="background:#EF4444"></i>Em atraso</span>
             </div>
-          </div>
-        ` : ''}
+            ${totalAtraso > 0 ? `<div class="pt-alert">Tem <strong>${formatMoney(totalAtraso)}</strong> em atraso neste ano.</div>` : ''}
+            ${saldo > 0 ? `<div class="pt-txt">Saldo a seu favor: <strong>${formatMoney(saldo)}</strong></div>` : ''}
+          </section>
 
-        <!-- Como pagar -->
-        ${cond?.iban ? `
-          <div class="dashboard-section">
-            <h3>Como Pagar</h3>
-            <p class="orc-help">Faz transferência bancária para o IBAN do condomínio. Indica como referência <strong>${escapeHtml(tenant?.fraction || '')} · ${MES_NOMES[parseInt(curr.split('-')[1], 10) - 1]} ${state.ano}</strong>.</p>
-            <div class="iban-box">
-              <div class="iban-lbl">IBAN</div>
-              <div class="iban-val" id="iban-text">${escapeHtml(cond.iban)}</div>
-              <button class="btn-icon-mini" id="copy-iban" title="Copiar">📋</button>
+          ${planosOwn.map(p => buildPlanoCard(p)).join('')}
+
+          ${cond?.iban ? `
+          <section class="pt-card">
+            <div class="pt-cap">Como pagar</div>
+            <div class="pt-txt">Transferência bancária para o IBAN do condomínio. Na descrição escreva <strong>${escapeHtml(tenant?.fraction || '')} · ${MES_NOMES[parseInt(curr.split('-')[1], 10) - 1]} ${state.ano}</strong>.</div>
+            <div class="pt-iban">
+              <span><span class="pt-cap2">IBAN</span><span class="pt-iban-v">${escapeHtml(cond.iban)}</span></span>
+              <button class="pt-btn" id="copy-iban">Copiar</button>
             </div>
-            ${cond.email ? `<p class="orc-help" style="margin-top:8px">Dúvidas? Contacta a administração: <a href="mailto:${escapeHtml(cond.email)}">${escapeHtml(cond.email)}</a></p>` : ''}
-          </div>
-        ` : ''}
+            ${cond.email ? `<div class="pt-txt pt-muted">Dúvidas? <a href="mailto:${escapeHtml(cond.email)}">${escapeHtml(cond.email)}</a></div>` : ''}
+          </section>` : ''}
+        </div>
+
+        <div id="tab-recibos" ${tab === 'recibos' ? '' : 'hidden'}>
+          <div id="lista-recibos" class="pt-card"><div class="pt-muted">A carregar…</div></div>
+        </div>
       </main>
     </div>
   `;
 
-  container.querySelector('#brand').addEventListener('click', () => router.navigate('condomino/home'));
   container.querySelector('#back-home').addEventListener('click', () => router.navigate('condomino/home'));
-  container.querySelector('#hamburger').addEventListener('click', () => router.navigate('condomino/home'));
+  container.querySelector('#f-ano')?.addEventListener('change', (e) => { state.ano = e.target.value; render(container); });
+
+  const listaEl = container.querySelector('#lista-recibos');
+  let recibosCarregados = false;
+  const carregarRecibos = async () => {
+    if (recibosCarregados) return;
+    recibosCarregados = true;
+    try { await recibosUI.renderListaEm(listaEl, tenantId, 'todos'); }
+    catch (e) { listaEl.innerHTML = `<div class="pt-alert">Erro a carregar recibos: ${escapeHtml(e.message || String(e))}</div>`; }
+  };
+  container.querySelectorAll('.pt-tab').forEach(b => b.addEventListener('click', () => {
+    const t = b.dataset.tab;
+    container.querySelectorAll('.pt-tab').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', String(x === b)); });
+    container.querySelector('#tab-quotas').hidden = t !== 'quotas';
+    container.querySelector('#tab-recibos').hidden = t !== 'recibos';
+    if (t === 'recibos') carregarRecibos();
+  }));
+  if (tab === 'recibos') carregarRecibos();
 
   const ibanBtn = container.querySelector('#copy-iban');
   if (ibanBtn) {
     ibanBtn.addEventListener('click', () => {
-      navigator.clipboard?.writeText(cond.iban).then(() => {
-        ibanBtn.textContent = '✓';
-        setTimeout(() => { ibanBtn.textContent = '📋'; }, 1500);
-      });
+      const txt = cond.iban.replace(/\s+/g, '');
+      const ok = () => { ibanBtn.textContent = 'Copiado ✓'; setTimeout(() => { ibanBtn.textContent = 'Copiar'; }, 1800); };
+      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(txt).then(ok).catch(() => prompt('Copie o IBAN:', cond.iban));
+      else prompt('Copie o IBAN:', cond.iban);
     });
   }
 }
 
 function buildMesCell(m) {
   const map = {
-    pago:        { cls: 'mes-pago',        icon: '✓' },
-    a_pagamento: { cls: 'mes-a-pagamento', icon: '€' },
-    atraso:      { cls: 'mes-em-falta',    icon: '✕' },
-    futuro:      { cls: 'mes-futuro',      icon: '·' },
+    pago:        { cls: 'pt-mes-pago',  txt: 'Paga' },
+    a_pagamento: { cls: 'pt-mes-pend',  txt: 'Até dia 8' },
+    atraso:      { cls: 'pt-mes-atraso', txt: 'Em atraso' },
+    futuro:      { cls: 'pt-mes-fut',   txt: '' },
   };
   const cfg = map[m.status] || map.futuro;
-  const valor = m.pago > 0 ? formatMoney(m.pago) : '';
-  return `
-    <div class="mes-cell ${cfg.cls}">
-      <div class="mc-mes">${m.mesNome.slice(0, 3)}</div>
-      <div class="mc-icon">${cfg.icon}</div>
-      <div class="mc-val">${valor}</div>
-    </div>
-  `;
+  return `<div class="pt-mes ${cfg.cls}"><span class="pt-mes-n">${m.mesNome.slice(0, 3)}</span><span class="pt-mes-s">${cfg.txt}</span></div>`;
 }
 
 function buildPlanoCard(p) {
   const pct = p.progresso.percentagem;
   return `
-    <div class="plano-mini">
-      <div class="pm-head">
-        <strong>${escapeHtml(p.plano.nome)}</strong>
-        <span>${pct}%</span>
-      </div>
-      <div class="pp-bar"><div class="pp-bar-fill" style="width:${pct}%"></div></div>
-      <div class="pm-stats">
-        ${p.progresso.pagas} de ${p.progresso.total} prestações pagas
-        ${p.progresso.emAtraso > 0 ? ` · <strong style="color:var(--red)">⚠ ${p.progresso.emAtraso} em atraso</strong>` : ''}
-      </div>
-    </div>
+    <section class="pt-card">
+      <div class="pt-cap">Plano de pagamento · ${escapeHtml(p.plano.nome)}</div>
+      <div class="pt-row"><span>Pago</span><strong>${p.progresso.pagas} de ${p.progresso.total} prestações</strong></div>
+      <div class="pt-bar"><div style="width:${pct}%"></div></div>
+      ${p.progresso.emAtraso > 0 ? `<div class="pt-alert">${p.progresso.emAtraso} prestação(ões) em atraso</div>` : ''}
+    </section>
   `;
 }
 
@@ -230,4 +196,13 @@ async function listarPlanosCondomino(tenantId) {
 
 function escapeHtml(s) {
   return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+/** "48,00 €/mês" ou "48,00 € → 52,00 €/mês desde abril" (v2.28). */
+function quotaTxt(tenant, ano, atual) {
+  const alt = quotasLedger.alteracaoQuota(tenant, ano);
+  if (alt && alt.desdeMes > 1 && alt.anterior !== atual) {
+    return `${formatMoney(alt.anterior)} → ${formatMoney(atual)}/mês desde ${MES_NOMES[alt.desdeMes - 1].toLowerCase()}`;
+  }
+  return `${formatMoney(atual)}/mês`;
 }

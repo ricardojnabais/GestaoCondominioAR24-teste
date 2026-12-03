@@ -22,8 +22,6 @@
 import * as store from '../store/local-store.js';
 
 export const BASES_CALCULO = ['permilagem', 'valor_fixo', 'manual'];
-export const ESTADOS_PLANO = ['ativo', 'concluido', 'cancelado'];
-
 /**
  * Helper: soma N meses a um string YYYY-MM.
  */

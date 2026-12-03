@@ -94,6 +94,9 @@ async function renderList() {
   containerRef.querySelectorAll('[data-action="reactivar"]').forEach(elm => {
     elm.addEventListener('click', () => reativarRubrica(elm.dataset.id));
   });
+  containerRef.querySelectorAll('[data-action="mover"]').forEach(elm => {
+    elm.addEventListener('click', () => abrirMover(elm.dataset.id));
+  });
 }
 
 function fmtTs(ts) {
@@ -120,6 +123,7 @@ function buildRow(r) {
         ${meta ? `<div class="rub-meta">${meta}</div>` : ''}
       </div>
       <div class="rub-actions">
+        <button class="btn" data-action="mover" data-id="${r.id}" title="Passar todas as despesas desta rúbrica para outra">Mover despesas</button>
         ${isAtiva
           ? `<button class="btn danger" data-action="terminar" data-id="${r.id}">Desativar</button>`
           : `<button class="btn" data-action="reactivar" data-id="${r.id}">Ativar</button>`}
@@ -161,4 +165,74 @@ async function reativarRubrica(id) {
   } catch (e) {
     alert('Erro: ' + e.message);
   }
+}
+
+// ───────── v2.20 · Mover despesas para outra rúbrica ─────────
+async function abrirMover(origemId) {
+  const todas = await rubricas.listar();
+  const origem = todas.find(r => r.id === origemId);
+  if (!origem) return;
+  const resumo = await rubricas.resumoDespesas(origemId);
+  const fmt = (c) => ((c || 0) / 100).toLocaleString('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+  const opts = todas.filter(r => r.id !== origemId && !r.terminadaEm)
+    .map(r => `<option value="${r.id}">${escapeHtml(r.nome)}</option>`).join('');
+
+  const ov = document.createElement('div');
+  ov.className = 'modal-overlay';
+  ov.innerHTML = `
+    <div class="modal modal-md">
+      <div class="modal-head">
+        <h2>Mover despesas</h2>
+        <button class="modal-close" id="mv-close" aria-label="Fechar">×</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin:0 0 12px">
+          <strong>${escapeHtml(origem.nome)}</strong> tem <strong>${resumo.n}</strong> despesa(s) válida(s) · <strong>${fmt(resumo.total_centimos)}</strong>
+          ${resumo.anos.length ? `<br><span style="color:var(--text-muted);font-size:13px">Anos: ${resumo.anos.join(', ')}${resumo.nTotal > resumo.n ? ` · inclui ${resumo.nTotal - resumo.n} anulada(s)/estorno(s), que também passam` : ''}</span>` : ''}
+        </p>
+        ${resumo.nTotal === 0 ? `<p style="color:var(--text-muted)">Não há despesas para mover.</p>` : `
+        <div class="field">
+          <label for="mv-destino">Passar para a rúbrica</label>
+          <select id="mv-destino"><option value="">— Escolher —</option>${opts}</select>
+        </div>
+        <label style="display:flex;gap:8px;align-items:center;font-size:14px;margin-top:8px">
+          <input type="checkbox" id="mv-desativar" ${origem.terminadaEm ? 'disabled' : 'checked'}>
+          Desativar "${escapeHtml(origem.nome)}" depois de mover (fica vazia)
+        </label>
+        <p style="font-size:12px;color:var(--text-muted);margin:10px 0 0">
+          Os valores, datas e o saldo bancário não mudam. Muda só a rúbrica, por isso a Análise e o Orçamento passam a contar estas despesas na rúbrica de destino.
+          Cada despesa guarda o registo da mudança.
+        </p>`}
+        <div id="mv-msg" style="margin-top:10px"></div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn ghost" id="mv-cancel">Cancelar</button>
+        ${resumo.nTotal ? `<button class="btn primary" id="mv-ok" disabled>Mover ${resumo.nTotal} despesa(s)</button>` : ''}
+      </div>
+    </div>`;
+  document.body.appendChild(ov);
+  const fechar = () => ov.remove();
+  ov.querySelector('#mv-close').addEventListener('click', fechar);
+  ov.querySelector('#mv-cancel').addEventListener('click', fechar);
+  ov.addEventListener('click', (e) => { if (e.target === ov) fechar(); });
+  const sel = ov.querySelector('#mv-destino');
+  const ok = ov.querySelector('#mv-ok');
+  sel?.addEventListener('change', () => { ok.disabled = !sel.value; });
+  ok?.addEventListener('click', async () => {
+    const destino = todas.find(r => r.id === sel.value);
+    if (!destino) return;
+    if (!confirm(`Mover ${resumo.nTotal} despesa(s) de "${origem.nome}" para "${destino.nome}"?`)) return;
+    ok.disabled = true;
+    try {
+      const session = auth.getSession();
+      const r = await rubricas.moverDespesas(origemId, destino.id, session?.operatorName,
+        { desativarOrigem: !!ov.querySelector('#mv-desativar')?.checked });
+      fechar();
+      alert(`✓ ${r.n} despesa(s) · ${fmt(r.total_centimos)} passaram para "${destino.nome}".`);
+      renderList();
+    } catch (e) {
+      ov.querySelector('#mv-msg').innerHTML = `<div style="color:#b3402f">${escapeHtml(e.message || String(e))}</div>`;
+      ok.disabled = false;
+    }
+  });
 }

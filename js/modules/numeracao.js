@@ -25,24 +25,3 @@ export async function nextReceiptNumber(year) {
   };
 }
 
-/**
- * Vê o próximo número sem o consumir (preview).
- */
-export async function peekNextReceiptNumber(year) {
-  const meta = await store.getDoc('meta', 'config');
-  const current = (meta?.nextNumberByYear?.[year]) || 1;
-  return {
-    numero: current,
-    formatado: `${String(current).padStart(3, '0')}/ADM${year}`
-  };
-}
-
-/**
- * Repõe o contador (apenas se necessário · admin).
- */
-export async function setReceiptCounter(year, value) {
-  const meta = await store.getDoc('meta', 'config');
-  if (!meta.nextNumberByYear) meta.nextNumberByYear = {};
-  meta.nextNumberByYear[year] = value;
-  await store.setDoc('meta', meta);
-}

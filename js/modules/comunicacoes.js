@@ -25,7 +25,6 @@
 import * as store from '../store/local-store.js';
 import { todayISO } from '../utils/format.js';
 
-const TIPOS_VALIDOS = ['problema', 'sugestao', 'institucional', 'individual'];
 const ESTADOS_VALIDOS = ['aberto', 'em_curso', 'completo'];
 
 /**

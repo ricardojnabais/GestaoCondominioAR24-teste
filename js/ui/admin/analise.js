@@ -70,7 +70,7 @@ export async function render(container) {
     btn.disabled = true;
     btn.textContent = 'A gerar...';
     try {
-      const filename = await exportExcel.exportarAno(state.ano);
+      await exportExcel.exportarAno(state.ano);
       btn.textContent = '✓ Descarregado';
       setTimeout(() => {
         btn.textContent = '📊 Exportar Excel';
@@ -85,6 +85,16 @@ export async function render(container) {
 }
 
 async function renderDashboard() {
+  // v2.22 · correções de dados pontuais também ao abrir a Análise (antes só no Início)
+  try {
+    const { correrPendentes } = await import('../../modules/migracoes.js');
+    const { avisarMigracao } = await import('./home.js');
+    const op = (await import('../../auth/local-auth.js')).getSession()?.operatorName;
+    for (const f of await correrPendentes(op)) avisarMigracao(f);
+  } catch (e) { console.warn('[analise] migrações:', e); }
+  // v2.26 · manter o resumo do portal dos condóminos igual ao que o admin vê
+  import('../../modules/resumo-publico.js').then(m => m.publicar(state.ano)).catch(e => console.warn('[analise] resumo público:', e));
+
   const dashEl = containerRef.querySelector('#dashboard');
   dashEl.innerHTML = `<div class="placeholder"><p>A calcular indicadores...</p></div>`;
 
@@ -197,7 +207,7 @@ async function renderDashboard() {
   `;
 }
 
-function renderExecucaoOrcamento(sumario, execucao) {
+export function renderExecucaoOrcamento(sumario, execucao) {
   if (!sumario || sumario.estado !== 'aprovado') return '';
 
   const pctRec = sumario.receitas.pct;
