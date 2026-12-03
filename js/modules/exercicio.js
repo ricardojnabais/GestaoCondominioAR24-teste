@@ -50,8 +50,12 @@ export async function opcoesAnoHTML(selecionado, { todos = false, seguinte = fal
   const anos = anosDisponiveis({ seguinte, desde });
   const sel = String(selecionado);
   if (sel !== 'todos' && !anos.includes(sel)) anos.push(sel);
-  anos.sort();
   const fechados = await anosFechados();
+  // v2.28.7 · se o ano corrente já foi fechado (ex.: fecho feito a 31/12), o ano seguinte
+  // fica disponível nos seletores.
+  const seg = String(anoCorrente() + 1);
+  if (fechados.has(String(anoCorrente())) && !anos.includes(seg)) anos.push(seg);
+  anos.sort();
   const opts = anos.map(a =>
     `<option value="${a}" ${sel === a ? 'selected' : ''}>${a}${fechados.has(a) ? ' · arquivo' : ''}</option>`
   ).join('');
