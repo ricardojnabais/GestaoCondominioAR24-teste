@@ -47,7 +47,7 @@ export async function render(container) {
           <button class="btn-hamburger" id="logout-btn"><span class="hl"></span><span class="hl"></span><span class="hl"></span></button>
         </div>
       </header>
-      <main class="main">
+      <main class="main main-pc pc-rec">
         <div class="page-header">
           <div class="page-title">
             <button class="btn-home-circle" id="back-home">${icon('ic-home', 'btn-home-icon')}</button>
