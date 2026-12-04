@@ -12,6 +12,7 @@
  *  - linhas de TOTAL passam a fórmulas SOMA quando a soma das células de cima
  *    dá exatamente o valor que lá estava (os números nunca mudam).
  */
+import { LOGO_MARK_PNG_BASE64 } from './logo-ar24.js';
 
 export const EUR_FMT = '#,##0.00 €;-#,##0.00 €';
 
@@ -96,7 +97,39 @@ function totaisComFormulas(ws) {
  * @param {object} wb  livro ExcelJS
  * @param {string} nome  nome curto do documento (rodapé)
  */
+/**
+ * v2.28.18 · símbolo AR24 no topo de cada folha que tem título, à direita da tabela
+ * (fora das células usadas). Folhas que começam logo pela tabela ficam sem.
+ */
+function colocarLogo(wb, ws, logoId) {
+  const ySplit = ws.views?.[0]?.ySplit;
+  if (ySplit === 1) return;                                   // a linha 1 é o cabeçalho da tabela
+  const r1 = ws.getRow(1);
+  let preenchidas = 0;
+  r1.eachCell({ includeEmpty: false }, c => {
+    if (c.isMerged && c.master && c.master.address !== c.address) return;   // célula escrava de uma fusão
+    if (c.value !== null && c.value !== '') preenchidas++;
+  });
+  if (preenchidas !== 1 || typeof r1.getCell(1).value !== 'string') return;   // sem título simples em A1
+  // última coluna do título (fusão de A1) ou da folha
+  let ultima = Math.max(1, ws.columnCount || 1);
+  if (r1.getCell(1).isMerged) {
+    let c = 1;
+    while (c < 60 && r1.getCell(c + 1).isMerged && r1.getCell(c + 1).master?.address === 'A1') c++;
+    ultima = c;
+  }
+  // fora da tabela: logo a seguir à última coluna usada, para nunca tapar título nem dados
+  const LADO = 44;                                            // px
+  const depois = Math.max(ultima, ws.columnCount || 1);
+  ws.addImage(logoId, { tl: { col: depois + 0.15, row: 0.15 }, ext: { width: LADO, height: LADO }, editAs: 'absolute' });
+  // garantir espaço para o símbolo nas linhas de título
+  const alturaTitulo = [1, 2].reduce((h, n) => h + (ws.getRow(n).height || 15), 0);
+  if (alturaTitulo < 36) ws.getRow(1).height = 22;
+}
+
 export function finalizarLivro(wb, nome = '') {
+  let logoId = null;
+  try { logoId = wb.addImage({ base64: LOGO_MARK_PNG_BASE64, extension: 'png' }); } catch (e) { console.warn('[excel] logótipo:', e); }
   wb.creator = 'Gestão do Condomínio AR24';
   wb.eachSheet(ws => {
     // cores, letra e formatos
@@ -112,6 +145,7 @@ export function finalizarLivro(wb, nome = '') {
       if (typeof col.numFmt === 'string' && col.numFmt.includes('€')) col.numFmt = EUR_FMT;
     });
     if (ws.properties?.tabColor) ws.properties.tabColor = recolor(ws.properties.tabColor);
+    if (logoId !== null) { try { colocarLogo(wb, ws, logoId); } catch (e) { console.warn('[excel] logótipo na folha:', e); } }
 
     totaisComFormulas(ws);
 
