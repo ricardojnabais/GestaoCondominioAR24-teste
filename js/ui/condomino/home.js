@@ -97,10 +97,13 @@ export async function render(container) {
     <div class="app pt">
       <main class="main pt-main">
         <div class="pt-top">
-          <div>
+          <div class="pt-who">
+            <img class="pt-logo" src="assets/logo-mark-azul.png" alt="Condomínio AR24" width="56" height="56">
+            <div>
             <div class="pt-hello">Olá,</div>
             <div class="pt-name">${escapeHtml(primeiroNome)}</div>
             <div class="pt-frac">${escapeHtml(fraction)}</div>
+            </div>
           </div>
           <button class="pt-btn-sm" id="logout-btn">Sair</button>
         </div>

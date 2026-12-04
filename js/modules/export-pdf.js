@@ -62,6 +62,7 @@ export async function gerarReciboPDF(reciboId, operatorName) {
   const extra = await prepararExtra(recibo, tenant).catch(e => { console.warn('[export-pdf] detalhe:', e); return {}; });
 
   extra.codigo = codigoVerificacao(recibo);   // v2.28.11
+  extra.logo = await carregarLogo();           // v2.28.17 · símbolo AR24 no canto superior esquerdo
 
   const doc = new jsPDF('p', 'mm', 'a4');
   desenharRecibo(doc, recibo, tenant, cond, descricao, extra);
@@ -170,6 +171,19 @@ function mapearDescricaoQuota(recibo) {
   return `Quotas de ${MESES[parseInt(m1, 10) - 1]} ${y1} a ${MESES[parseInt(m2, 10) - 1]} ${y2}`;
 }
 
+/** Símbolo AR24 (anel + monograma, azul da app) como dataURL, para o jsPDF. Em cache. */
+let _logoCache;
+async function carregarLogo() {
+  if (_logoCache !== undefined) return _logoCache;
+  try {
+    const r = await fetch('assets/logo-mark-azul.png');
+    if (!r.ok) throw new Error(r.status);
+    const blob = await r.blob();
+    _logoCache = await new Promise((ok, ko) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = ko; fr.readAsDataURL(blob); });
+  } catch (e) { console.warn('[export-pdf] logótipo indisponível:', e); _logoCache = null; }
+  return _logoCache;
+}
+
 /** Desenha 1 recibo na página A4 · v2.28.8 (proposta A: estilo V3.1 + detalhe + carimbo). */
 function desenharRecibo(doc, recibo, tenant, cond, descricao, extra = {}) {
   const PAGE_W = 210, M = 16, W = PAGE_W - 2 * M;
@@ -189,11 +203,16 @@ function desenharRecibo(doc, recibo, tenant, cond, descricao, extra = {}) {
   // ── Cartão do recibo ──
   const Y0 = 14;
   let y = Y0 + 8;
+  // símbolo AR24 (v2.28.17, no lugar do antigo quadrado azul com "24")
+  let xT = M + 6;
+  if (extra.logo) {
+    try { doc.addImage(extra.logo, 'PNG', M + 5, y - 3.2, 14, 14); xT = M + 22; } catch (e) { console.warn('[export-pdf] addImage:', e); }
+  }
   // condomínio
-  doc.setFont('helvetica', 'bold'); setT(INK); doc.setFontSize(10.5); doc.text(cond.nome || '', M + 6, y + 1.5);
+  doc.setFont('helvetica', 'bold'); setT(INK); doc.setFontSize(10.5); doc.text(cond.nome || '', xT, y + 1.5);
   doc.setFont('helvetica', 'normal'); doc.setFontSize(8); setT(MUTED);
-  doc.text(`${cond.morada || ''} · ${cond.codigoPostal || ''} ${capitalize(cond.localidade)}`, M + 6, y + 5.6);
-  doc.text(`NIF ${formatarNif(cond.nif)}${cond.email ? ' · ' + cond.email : ''}`, M + 6, y + 9.4);
+  doc.text(`${cond.morada || ''} · ${cond.codigoPostal || ''} ${capitalize(cond.localidade)}`, xT, y + 5.6);
+  doc.text(`NIF ${formatarNif(cond.nif)}${cond.email ? ' · ' + cond.email : ''}`, xT, y + 9.4);
   // número + data
   const xR = M + W - 6;
   lbl('Recibo', xR, y - 0.5, { align: 'right' });
