@@ -3836,3 +3836,55 @@ a.dh-card:hover { border-color: #CBD5E1; }
 /* v2.28.14 · portal · contas do prédio */
 .pc-top { display: grid; gap: 14px; grid-template-columns: 1fr; margin-bottom: 14px; }
 @media (min-width: 760px) { .pc-top { grid-template-columns: 1fr 1fr; } }
+
+/* ───────── v2.28.15 · Modo PC em todas as secções (≥1100px) ─────────
+   A largura passa a ser a mesma do Início/Análise/Quotas; as páginas com
+   resumo + lista ficam em duas colunas e as listas de cartões em grelha. */
+@media (min-width: 1100px) {
+  .main.main-pc { max-width: 1240px; }
+
+  /* Despesas: resumo por rubrica à esquerda (fixo), lista à direita */
+  .pc-desp { display: grid; grid-template-columns: 400px minmax(0, 1fr); column-gap: 20px; align-items: start; }
+  .pc-desp > .page-header, .pc-desp > .filters { grid-column: 1 / -1; }
+  .pc-desp > #resumo-rubricas { grid-column: 1; grid-row: 3; position: sticky; top: 12px; }
+  .pc-desp > #despesas-list { grid-column: 2; grid-row: 3; }
+
+  /* Banco: saldos à esquerda, filtros e movimentos à direita */
+  .pc-banco { display: grid; grid-template-columns: 420px minmax(0, 1fr); column-gap: 20px; align-items: start; }
+  .pc-banco > .page-header { grid-column: 1 / -1; }
+  .pc-banco > #saldo-resumo { grid-column: 1; grid-row: 2 / span 2; position: sticky; top: 12px; }
+  .pc-banco > .filters { grid-column: 2; grid-row: 2; }
+  .pc-banco > #banco-lista { grid-column: 2; grid-row: 3; }
+
+  /* Agenda: calendário e lista lado a lado */
+  .pc-agenda { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); column-gap: 20px; align-items: start; }
+  .pc-agenda > .page-header { grid-column: 1 / -1; }
+  .pc-agenda > #cal { grid-column: 1; }
+  .pc-agenda > #agenda { grid-column: 2; }
+
+  /* Em aberto: quotas em atraso em largura total, restantes lado a lado */
+  .pc-ea { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 20px; align-items: start; }
+  .pc-ea > .page-header, .pc-ea > #kpis-top, .pc-ea > #sec-quotas-atraso { grid-column: 1 / -1; }
+
+  /* Listas de cartões em grelha */
+  .pc-rec .movements, .pc-rub .rub-list, .pc-users .users-list, .pc-com .com-list, .pc-planos .planos-list, .pc-avisos .movements {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
+  }
+  .pc-cond .cond-cards { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+  .pc-def .settings-menu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+
+  /* Importar / backup: cartões lado a lado */
+  .pc-imp { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 16px; align-items: start; }
+  .pc-imp > :not(.settings-card) { grid-column: 1 / -1; }
+
+  /* Formulários (declarações, avisos): conteúdo legível, centrado */
+  .pc-decl #dc-conteudo { max-width: 860px; }
+}
+@media (min-width: 1100px) {
+  .pc-imp > :not(.settings-card):not(.page-header) { order: 10; }
+  .pc-avisos #avisos-conteudo { max-width: 860px; }
+}
+@media (min-width: 1100px) {
+  .pc-desp, .pc-banco, .pc-agenda, .pc-ea, .pc-imp { align-content: start; }
+  .pc-imp > .settings-card { margin-top: 0 !important; }
+}
