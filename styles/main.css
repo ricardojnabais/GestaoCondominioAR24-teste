@@ -3888,3 +3888,5 @@ a.dh-card:hover { border-color: #CBD5E1; }
   .pc-desp, .pc-banco, .pc-agenda, .pc-ea, .pc-imp { align-content: start; }
   .pc-imp > .settings-card { margin-top: 0 !important; }
 }
+/* v2.28.16 · logótipo oficial (proporção 419×308): mais largo no login */
+.login-mark { width: 250px; height: 184px; margin-bottom: 10px; }

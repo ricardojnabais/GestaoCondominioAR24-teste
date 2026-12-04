@@ -15,7 +15,7 @@
  * mais lentos.
  */
 
-const CACHE_VERSION = 'ar24-v2.28.15';
+const CACHE_VERSION = 'ar24-v2.28.16';
 const ASSETS_TO_PRECACHE = [
   './',
   './index.html',
@@ -26,7 +26,10 @@ const ASSETS_TO_PRECACHE = [
   './assets/icon-192.png',
   './assets/icon-512.png',
   './assets/apple-touch-icon.png',
-  './assets/favicon-32.png'
+  './assets/favicon-32.png',
+  './assets/logo-ar24-azul.png',
+  './assets/logo-ar24-branco.png',
+  './assets/logo-mark-azul.png'
 ];
 
 // ─── Install · pré-cache de assets essenciais ───────────────

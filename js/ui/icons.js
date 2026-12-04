@@ -94,31 +94,14 @@ export const ICON_SPRITE_HTML = `
     </symbol>
 
     <!-- LOGO completo · CONDOMÍNIO AR24 · AMÁLIA RODRIGUES 24 -->
-    <symbol id="logo-full" viewBox="0 0 200 200">
-      <circle cx="100" cy="100" r="92" fill="none" stroke="currentColor" stroke-width="1.5"/>
-      <circle cx="100" cy="100" r="88" fill="none" stroke="currentColor" stroke-width=".5" opacity=".4"/>
-      <path id="logo-arc-top" d="M 30,100 A 70,70 0 0,1 170,100" fill="none"/>
-      <text font-family="Plus Jakarta Sans" font-size="11" font-weight="700" fill="currentColor" letter-spacing="3.5">
-        <textPath href="#logo-arc-top" startOffset="50%" text-anchor="middle">CONDOMÍNIO</textPath>
-      </text>
-      <path id="logo-arc-bot" d="M 30,100 A 70,70 0 0,0 170,100" fill="none"/>
-      <text font-family="Plus Jakarta Sans" font-size="10" font-weight="600" fill="currentColor" letter-spacing="3">
-        <textPath href="#logo-arc-bot" startOffset="50%" text-anchor="middle" side="right">AMÁLIA RODRIGUES 24</textPath>
-      </text>
-      <g stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round">
-        <path d="M 32,100 Q 42,94 52,100 Q 56,103 60,100"/>
-        <path d="M 140,100 Q 144,97 148,100 Q 158,106 168,100"/>
-        <circle cx="36" cy="100" r="1.5" fill="currentColor"/>
-        <circle cx="164" cy="100" r="1.5" fill="currentColor"/>
-      </g>
-      <text x="100" y="118" text-anchor="middle" font-family="Allura, cursive" font-size="54" fill="currentColor" font-weight="400">AR24</text>
+    <!-- v2.28.16 · logótipo oficial na cor da app (assets/logo-ar24-azul.png, 419×308) -->
+    <symbol id="logo-full" viewBox="0 0 419 308">
+      <image href="assets/logo-ar24-azul.png" x="0" y="0" width="419" height="308"/>
     </symbol>
 
     <!-- LOGO compacto -->
     <symbol id="logo-mark" viewBox="0 0 40 40">
-      <circle cx="20" cy="20" r="18" fill="currentColor" opacity=".08"/>
-      <circle cx="20" cy="20" r="18" fill="none" stroke="currentColor" stroke-width="1.2"/>
-      <text x="20" y="27" text-anchor="middle" font-family="Allura, cursive" font-size="20" fill="currentColor" font-weight="400">AR24</text>
+      <image href="assets/logo-mark-azul.png" x="0" y="0" width="40" height="40"/>
     </symbol>
 
     <!-- Calendário / Agenda -->
