@@ -3890,3 +3890,6 @@ a.dh-card:hover { border-color: #CBD5E1; }
 }
 /* v2.28.16 · logótipo oficial (proporção 419×308): mais largo no login */
 .login-mark { width: 250px; height: 184px; margin-bottom: 10px; }
+/* v2.28.17 · símbolo AR24 no topo do portal do condómino */
+.pt-who { display: flex; align-items: center; gap: 14px; }
+.pt-logo { width: 56px; height: 56px; flex: none; background: #fff; border-radius: 50%; padding: 4px; box-shadow: 0 2px 8px rgba(17,47,128,.10); }
