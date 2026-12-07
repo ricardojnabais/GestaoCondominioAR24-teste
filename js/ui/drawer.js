@@ -103,6 +103,7 @@ async function buildAdminItems() {
     { route: 'admin/orcamento',      icon: 'ic-quota-in',     label: 'Orçamento' },
     { route: 'admin/reuniao',        icon: 'ic-calendar',     label: 'Preparação da Reunião' },
     { route: 'admin/fecho',          icon: 'ic-calendar',     label: 'Fecho de Exercício' },   // v2.15
+    { route: 'admin/simulador',      icon: 'ic-dashboard',    label: 'Simulador de repartição' },   // v2.28.20
     { route: 'admin/comunicacoes',   icon: 'ic-chat',         label: 'Comunicações' },
     { route: 'admin/manutencao',     icon: 'ic-calendar',     label: 'Agenda' },
     { sep: true, label: 'Definições' },
