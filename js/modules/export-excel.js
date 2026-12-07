@@ -726,14 +726,15 @@ async function addFolhaOrcamento(wb, ano) {
   const resumoStart = r;
 
   const linhas = [
-    ['Saldo Inicial Transitado',  totais.saldoInicial,        null, null],
+    ['Saldo conta à ordem a 1 de janeiro',   totais.saldoInicial,   null, null],
+    ['Saldo conta poupança a 1 de janeiro',  totais.saldoPoupanca,  null, null],
+    ['Saldo bancário a 1 de janeiro',        totais.saldoBancarioInicial, null, null],
     ['Quotas Previstas (anual)',  totais.valorAnualQuotas,    null, null],
     ['Outras Receitas',           totais.outrasReceitas,      null, null],
     ['Total Receitas',            totais.receitasTotal,       sumario?.receitas.realizado || 0,  (sumario?.receitas.realizado || 0) - totais.receitasTotal],
     ['Despesas por Rúbrica',      totais.despesasPorRub,      null, null],
     ['Despesas Manuais',          totais.despesasManuais,     null, null],
     ['Total Despesas',            totais.despesasTotal,       sumario?.despesas.realizado || 0,  totais.despesasTotal - (sumario?.despesas.realizado || 0)],
-    ['Fundo de Reserva',          totais.fundoReserva,        null, null],
     ['Resultado Esperado',        totais.resultadoEsperado,   sumario?.resultadoReal || 0,        (sumario?.resultadoReal || 0) - totais.resultadoEsperado]
   ];
   linhas.forEach(([lbl, orcado, real, dif]) => {

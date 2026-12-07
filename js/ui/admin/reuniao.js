@@ -223,7 +223,7 @@ function renderExercicio(d) {
   const sumario = `
     <h3 class="rn-h3">Sumário</h3>
     <div class="rn-sum">
-      <div><span>Saldo inicial (orçamento)</span><b>${fm(res.saldoInicial_centimos)}</b></div>
+      <div><span>Saldo bancário inicial (à ordem + poupança)</span><b>${fm(res.saldoInicial_centimos)}</b></div>
       <div><span>+ Receitas do exercício</span><b class="pos">${fm(ex.receitas.total_centimos)}</b></div>
       <div><span>− Despesas do exercício</span><b class="neg">${fm(ex.despesas.total_centimos)}</b></div>
       <div class="tot"><span>= Saldo final real</span><b>${fm(res.real_centimos)}</b></div>
@@ -245,11 +245,12 @@ function renderOrcamentoSeguinte(d) {
   const t = o.totais;
   const resumo = `
     <div class="rn-sum">
-      <div><span>Saldo inicial transitado</span><b>${fm(t.saldoInicial)}</b></div>
+      <div><span>Saldo conta à ordem esperado a 1 de janeiro</span><b>${fm(t.saldoInicial)}</b></div>
+      <div><span>+ Saldo conta poupança esperado a 1 de janeiro</span><b>${fm(t.saldoPoupanca ?? t.fundoReserva)}</b></div>
+      <div><span>= Saldo bancário esperado a 1 de janeiro</span><b>${fm(t.saldoBancarioInicial ?? (t.saldoInicial + (t.fundoReserva || 0)))}</b></div>
       <div><span>+ Quotas previstas (anual)</span><b class="pos">${fm(t.valorAnualQuotas)}</b></div>
       <div><span>+ Outras receitas</span><b class="pos">${fm(t.outrasReceitas)}</b></div>
       <div><span>− Despesas previstas</span><b class="neg">${fm(t.despesasTotal)}</b></div>
-      <div><span>− Fundo de reserva</span><b class="neg">${fm(t.fundoReserva)}</b></div>
       <div class="tot ${t.resultadoEsperado < 0 ? 'red' : ''}"><span>= Saldo final estimado</span><b>${fm(t.resultadoEsperado)}</b></div>
     </div>
     ${t.resultadoEsperado < 0 ? `<div class="rn-alert">O orçamento de ${o.ano} prevê saldo final negativo — rever quotas ou despesas antes de propor.</div>` : ''}`;

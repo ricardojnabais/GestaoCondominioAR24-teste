@@ -246,9 +246,9 @@ async function calcularExercicio(ano, tenants, prestacoes, planosMap, hoje) {
     // v2.28.19 · notas de crédito (não entram nas despesas: não houve dinheiro)
     creditos: await despesasMod.creditosResumo(anoStr).catch(() => null),
     resultado: {
-      saldoInicial_centimos: tot?.saldoInicial || 0,
+      saldoInicial_centimos: tot?.saldoBancarioInicial ?? tot?.saldoInicial ?? 0,   // v2.28.24 · à ordem + poupança
       previsto_centimos: tot?.resultadoEsperado ?? null,
-      real_centimos: (tot?.saldoInicial || 0) + receitasReais - totalDespesas,
+      real_centimos: (tot?.saldoBancarioInicial ?? tot?.saldoInicial ?? 0) + receitasReais - totalDespesas,
       exercicio_centimos: receitasReais - totalDespesas,
     },
     despesasMensais: {

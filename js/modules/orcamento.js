@@ -22,7 +22,7 @@
  *       manuais: [{ id, descricao, valor_centimos }]
  *     },
  *
- *     fundoReserva_centimos, observacoes
+ *     fundoReserva_centimos (= saldo da conta poupança a 1 de janeiro, v2.28.24), observacoes
  *   }
  *
  * Versionamento: rascunho → aprovado → arquivado (rever = v+1).
@@ -329,11 +329,16 @@ export function calcularTotais(orc) {
   const despesasManuais = (orc.despesas?.manuais || [])
     .reduce((s, m) => s + (m.valor_centimos || 0), 0);
   const despesasTotal = despesasPorRub + despesasManuais;
-  const fundoReserva = orc.fundoReserva_centimos || 0;
-  const saldoInicial = orc.saldoInicial_centimos || 0;
-  const resultadoEsperado = saldoInicial + receitasTotal - despesasTotal - fundoReserva;
+  // v2.28.24 · o antigo "Fundo de reserva" é o saldo da CONTA POUPANÇA a 1 de janeiro
+  // (campo fundoReserva_centimos mantido por compatibilidade). Não é uma despesa:
+  // soma ao saldo da conta à ordem para dar o saldo bancário inicial.
+  const saldoInicial = orc.saldoInicial_centimos || 0;       // conta à ordem a 1 de janeiro
+  const saldoPoupanca = orc.fundoReserva_centimos || 0;      // conta poupança a 1 de janeiro
+  const fundoReserva = saldoPoupanca;                        // nome antigo (compatibilidade)
+  const saldoBancarioInicial = saldoInicial + saldoPoupanca;
+  const resultadoEsperado = saldoBancarioInicial + receitasTotal - despesasTotal;
   return {
-    saldoInicial, valorAnualQuotas, totalMensalQuotas, outrasReceitas,
+    saldoInicial, saldoPoupanca, saldoBancarioInicial, valorAnualQuotas, totalMensalQuotas, outrasReceitas,
     receitasTotal, despesasPorRub, despesasManuais, despesasTotal,
     fundoReserva, resultadoEsperado
   };
@@ -432,8 +437,10 @@ export async function execucaoSumario(ano) {
     },
     fundoReserva: totais.fundoReserva,
     saldoInicial: totais.saldoInicial,
+    saldoPoupanca: totais.saldoPoupanca,
+    saldoBancarioInicial: totais.saldoBancarioInicial,
     resultadoEsperado: totais.resultadoEsperado,
-    resultadoReal: totais.saldoInicial + realizadoReceitas - realizadoDespesas
+    resultadoReal: totais.saldoBancarioInicial + realizadoReceitas - realizadoDespesas
   };
 }
 
