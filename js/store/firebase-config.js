@@ -43,11 +43,21 @@ async function bootstrapFirebase() {
 
   const app = initializeApp(firebaseConfig);
 
+  // v2.28.25 · No iPhone/iPad e no Safari, a cache persistente partilhada entre separadores
+  // (IndexedDB multi-tab) perde o controlo quando a app vai para segundo plano ou está
+  // aberta em dois sítios; a partir daí TODAS as gravações falham com
+  // "failed-precondition" até recarregar. Nesses browsers usa-se cache em memória
+  // (a app já carrega tudo ao abrir); nos restantes mantém-se a cache persistente.
+  const ua = navigator.userAgent || '';
+  const webkitApple = /iPhone|iPad|iPod/.test(ua) ||
+    (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ||
+    (/Safari/.test(ua) && !/Chrome|Chromium|CriOS|Edg|OPR|Firefox|FxiOS/.test(ua));
   const db = firestore.initializeFirestore(app, {
-    localCache: firestore.persistentLocalCache({
-      tabManager: firestore.persistentMultipleTabManager()
-    })
+    localCache: webkitApple
+      ? firestore.memoryLocalCache()
+      : firestore.persistentLocalCache({ tabManager: firestore.persistentMultipleTabManager() })
   });
+  console.log('[Firebase] cache local:', webkitApple ? 'memória (iOS/Safari)' : 'persistente');
 
   if (RECAPTCHA_V3_SITE_KEY && !RECAPTCHA_V3_SITE_KEY.startsWith('PREENCHER')) {
     try {
