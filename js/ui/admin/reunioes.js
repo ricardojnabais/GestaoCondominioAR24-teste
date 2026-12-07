@@ -14,6 +14,7 @@ import * as auth from '../../auth/local-auth.js';
 import * as R from '../../modules/reunioes.js';
 import * as reuniao from '../../modules/reuniao.js';
 import * as orcamento from '../../modules/orcamento.js';
+import * as anexos from '../../modules/ata-anexos.js';
 import * as modalAprovar from '../modal-aprovar-orcamento.js';
 import { exportarReuniao } from '../../modules/export-reuniao.js';
 import { icon } from '../icons.js';
@@ -565,7 +566,8 @@ async function passoAta(el) {
       <div class="col" style="gap:10px">
         <div class="dh-card col" style="gap:8px"><span class="dh-lbl">Ações</span>
           ${assinada ? '' : `<button class="btn primary" id="ata-gerar">${r.ata ? 'Gerar de novo a partir dos dados' : 'Gerar ata provisória'}</button>`}
-          ${r.ata ? `<button class="btn" id="ata-word">Descarregar Word (editável)</button><button class="btn" id="ata-pdf">Imprimir / PDF para assinar</button>` : ''}
+          ${r.ata ? `<label class="reu-chk"><input type="checkbox" id="ata-anx" ${state.anexos !== false ? 'checked' : ''}> Juntar os anexos I a V (tabelas aprovadas e movimentos bancários de ${esc(r.anoContas)})</label>
+            <button class="btn" id="ata-word">Descarregar Word (editável)</button><button class="btn" id="ata-pdf">Imprimir / PDF para assinar</button>` : ''}
           ${r.ata && !assinada ? '<button class="btn" id="ata-assinar">Marcar como assinada (definitiva)</button>' : ''}
           <span class="dh-mut">${assinada ? 'A ata está bloqueada; os dados da reunião já não podem ser alterados.' : 'Enquanto for provisória, edite o texto diretamente (fica gravado) ou gere de novo. Ao gerar de novo, as edições manuais perdem-se.'}</span>
         </div>
@@ -579,8 +581,13 @@ async function passoAta(el) {
     await guardarJa(); if (r.publicacao?.ata || r.publicacao?.resultados) await publicarPortal(); desenharDetalhe();
   });
   el.querySelector('#ata-txt[contenteditable]')?.addEventListener('input', (e) => { r.ata.texto = e.target.innerHTML; guardarDepois(); });
-  el.querySelector('#ata-word')?.addEventListener('click', () => descarregarWord(r));
-  el.querySelector('#ata-pdf')?.addEventListener('click', () => imprimir(`Ata da Assembleia de ${formatDate(r.data)}`, r.ata.texto, !assinada));
+  el.querySelector('#ata-anx')?.addEventListener('change', (e) => { state.anexos = e.target.checked; });
+  const comAnexos = async () => state.anexos !== false ? r.ata.texto + await anexos.gerarAnexos(r) : r.ata.texto;
+  el.querySelector('#ata-word')?.addEventListener('click', async (e) => {
+    const b = e.currentTarget; b.disabled = true; const t0 = b.textContent; b.textContent = 'A preparar…';
+    try { descarregarWord(r, await comAnexos()); } catch (err) { alert('Não foi possível preparar os anexos: ' + (err.message || err)); } finally { b.disabled = false; b.textContent = t0; }
+  });
+  el.querySelector('#ata-pdf')?.addEventListener('click', () => imprimir(`Ata da Assembleia de ${formatDate(r.data)}`, comAnexos(), !assinada));
   el.querySelector('#ata-assinar')?.addEventListener('click', async () => {
     if (!confirm('Marcar a ata como assinada? A reunião fica bloqueada e já não será possível alterar votos ou texto.')) return;
     r.ata.estado = 'assinada'; r.ata.assinadaEm = new Date().toISOString().slice(0, 10);
@@ -593,15 +600,21 @@ h1{font-size:15pt;text-align:center}h3{font-size:11.5pt;margin:16px 0 4px}p{marg
 .ata-assin{display:grid;grid-template-columns:1fr 1fr;gap:16px 32px;margin-top:24px}.ata-assin div{display:flex;flex-direction:column;gap:4px}.ata-assin span{height:38px;border:1px solid #999}
 .ata-anexos{font-size:9.5pt;color:#555;margin-top:18px}.prov{position:fixed;top:40%;left:0;right:0;text-align:center;font-size:90px;font-weight:800;color:rgba(200,0,0,.08);transform:rotate(-24deg)}`;
 
-function imprimir(titulo, html, provisoria = false) {
+/** `html` pode ser texto ou uma Promise (ex.: ata + anexos): a janela abre logo no clique
+ *  (o Safari do iPhone bloqueia janelas abertas depois de esperar) e o conteúdo entra a seguir. */
+async function imprimir(titulo, html, provisoria = false) {
   const w = window.open('', '_blank');
   if (!w) { alert('O browser bloqueou a janela de impressão. Permita pop-ups para esta app.'); return; }
-  w.document.write(`<!doctype html><html lang="pt-PT"><head><meta charset="utf-8"><title>${esc(titulo)}</title><style>${ESTILO_DOC}</style></head><body>${provisoria ? '<div class="prov">PROVISÓRIA</div>' : ''}<h1>${esc(titulo)}</h1>${html}</body></html>`);
-  w.document.close(); w.focus(); setTimeout(() => w.print(), 300);
+  w.document.write(`<!doctype html><html lang="pt-PT"><head><meta charset="utf-8"><title>${esc(titulo)}</title></head><body style="font-family:Arial;padding:24px">A preparar o documento…</body></html>`);
+  let corpo;
+  try { corpo = await html; } catch (e) { w.document.body.textContent = 'Erro ao preparar o documento: ' + (e.message || e); return; }
+  w.document.open();
+  w.document.write(`<!doctype html><html lang="pt-PT"><head><meta charset="utf-8"><title>${esc(titulo)}</title><style>${ESTILO_DOC}${anexos.ESTILO_ANEXOS}</style></head><body>${provisoria ? '<div class="prov">PROVISÓRIA</div>' : ''}<h1>${esc(titulo)}</h1>${corpo}</body></html>`);
+  w.document.close(); w.focus(); setTimeout(() => w.print(), 400);
 }
 
-function descarregarWord(r) {
-  const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>Ata</title><style>${ESTILO_DOC}</style></head><body><h1>Ata da Assembleia Geral de ${formatDate(r.data)}</h1>${r.ata.texto}</body></html>`;
+function descarregarWord(r, corpo = r.ata.texto) {
+  const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>Ata</title><style>${ESTILO_DOC}${anexos.ESTILO_ANEXOS}</style></head><body><h1>Ata da Assembleia Geral de ${formatDate(r.data)}</h1>${corpo.replace(/<div class="anexo">/g, '<br clear="all" style="page-break-before:always"><div class="anexo">')}</body></html>`;
   const blob = new Blob(['﻿', html], { type: 'application/msword' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a'); a.href = url; a.download = `Ata_AR24_${r.data}${r.ata.estado === 'assinada' ? '' : '_provisoria'}.doc`;
