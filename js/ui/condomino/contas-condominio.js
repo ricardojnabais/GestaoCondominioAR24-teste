@@ -133,6 +133,7 @@ async function renderBody() {
       <div class="da-col">
         ${dg.blocoExecucao(r.orcamento, state.ano, { recebido: receitas, despesas: r.despesasYTD_centimos })}
         ${dg.blocoRubricas(r.orcamento, r.execucao, r.despesasPorRubrica, state.ano)}
+        ${dg.blocoCreditos(r.creditos, state.ano)}
       </div>
       <div class="da-col">
         ${dg.blocoMensal(r.mensal) || ''}

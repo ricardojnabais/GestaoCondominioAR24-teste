@@ -9,6 +9,7 @@
  * de condóminos) em meta/resumoPublico{ANO}. O portal do condómino só lê esse resumo.
  * É republicado sempre que o admin abre o Início ou a Análise, e após registar movimentos.
  */
+import * as despesasMod from './despesas.js';
 import * as store from '../store/local-store.js';
 import * as analise from './analise.js';
 import * as orcamento from './orcamento.js';
@@ -22,7 +23,7 @@ export function docId(ano) { return `resumoPublico${ano}`; }
 /** Calcula e grava o resumo de um ano (só o admin deve chamar). */
 export async function publicar(ano = String(new Date().getFullYear())) {
   const a = String(ano);
-  const [kpis, despRubricas, orcSumario, orcExecucao, atrasos, tenants, mensal, evolSaldo] = await Promise.all([
+  const [kpis, despRubricas, orcSumario, orcExecucao, atrasos, tenants, mensal, evolSaldo, creditos] = await Promise.all([
     analise.kpisYTD(a),
     analise.despesasPorRubrica(a),
     orcamento.execucaoSumario(a).catch(() => null),
@@ -31,6 +32,7 @@ export async function publicar(ano = String(new Date().getFullYear())) {
     store.listDocs('tenants'),
     analise.movimentosMensais(a).catch(() => []),     // v2.28.14 · gráficos do portal
     analise.evolucaoSaldo(a).catch(() => []),
+    despesasMod.creditosResumo(a).catch(() => null),   // v2.28.19 · notas de crédito
   ]);
   const ativos = tenants.filter(t => !t.inativoEm);
   const receitasAno = await orcamento.receitasRealizadas(a).catch(() => null);
@@ -64,6 +66,10 @@ export async function publicar(ano = String(new Date().getFullYear())) {
     esperadoVencido_centimos: kpis.esperadoYTD_centimos ?? null,
     mensal: (mensal || []).map(m => ({ mes: m.mes, receitas_centimos: m.receitas_centimos || 0, despesas_centimos: m.despesas_centimos || 0 })),
     saldoMensal: (evolSaldo || []).map(p => ({ mes: p.mes, saldo_centimos: p.saldoFimMes_centimos })),
+    creditos: creditos ? {
+      totais: creditos.totais,
+      porRubrica: creditos.porRubrica.map(l => ({ nome: l.nome, disponivel: l.disponivel, emitidoAno: l.emitidoAno, usadoAno: l.usadoAno })),
+    } : null,
     condominos: { total: ativos.length, emAtraso, emDia: ativos.length - emAtraso },
     totalEmAtraso_centimos: atrasos.reduce((s, x) => s + (x.totalEmFalta || 0), 0),
     quotasMes: { mes: mref, mesNome: MESES[mesNum - 1], pagas: pagasMes, total: comQuota },

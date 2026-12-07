@@ -3893,3 +3893,19 @@ a.dh-card:hover { border-color: #CBD5E1; }
 /* v2.28.17 · símbolo AR24 no topo do portal do condómino */
 .pt-who { display: flex; align-items: center; gap: 14px; }
 .pt-logo { width: 56px; height: 56px; flex: none; background: #fff; border-radius: 50%; padding: 4px; box-shadow: 0 2px 8px rgba(17,47,128,.10); }
+
+/* v2.28.19 · notas de crédito */
+.badge-credito { display: inline-block; font-size: 10.5px; font-weight: 800; letter-spacing: .04em; padding: 2px 7px; border-radius: 6px; background: #E0F2F1; color: #0B7A6C; margin-right: 4px; vertical-align: 1px; }
+.mov-val.cred { color: #0B7A6C; text-align: right; }
+.mov-val-sub { display: block; font-size: 10.5px; font-weight: 600; color: var(--text-muted); }
+.mov-credito-uso { background: #F4FBFA; border-style: dashed; margin-top: -6px; }
+.mov-credito-uso .mov-ic { background: transparent; }
+.mov-credito { background: #F4FBFA; }
+.cred-summary { margin-top: 12px; }
+.cred-sub { font-size: 11.5px; color: var(--text-muted); font-weight: 500; }
+.cred-val { color: #0B7A6C; font-weight: 800; }
+.cred-nota { font-size: 12px; color: var(--text-muted); padding: 8px 2px 0; }
+.nd-credito { border: 1px solid #B2DFDB; background: #F4FBFA; border-radius: 12px; padding: 12px; margin: 4px 0 12px; }
+.nd-credito .field-row { margin-top: 10px; }
+.nd-credito-nota { font-size: 12.5px; color: #0B7A6C; margin-top: 6px; }
+.nd-erro { color: var(--red, #BE123C); font-weight: 600; }

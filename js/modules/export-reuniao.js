@@ -193,6 +193,18 @@ function folhaExercicio(wb, d) {
   for (const l of ex.despesas.linhas.filter(x => x.real_centimos)) r = linha(ws, r, [l.nome, eur(-l.real_centimos)], { eurCols: [2] });
   r = linha(ws, r, ['Total', eur(-ex.despesas.total_centimos)], { eurCols: [2], bold: true }); total(ws, r - 1, 2);
 
+  // v2.28.19 · notas de crédito (informativo: não houve movimento de dinheiro)
+  const cr = ex.creditos;
+  if (cr && cr.porRubrica.some(l => l.emitidoAno || l.usadoAno || l.disponivel)) {
+    r++;
+    r = seccao(ws, r, 'Notas de crédito (sem movimento bancário)', 3);
+    r = linha(ws, r, ['Rúbrica · emitido no ano / usado no ano', 'Disponível', null], { bold: true });
+    for (const l of cr.porRubrica.filter(x => x.emitidoAno || x.usadoAno || x.disponivel)) {
+      r = linha(ws, r, [`${l.nome} · ${(l.emitidoAno / 100).toFixed(2).replace('.', ',')} € / ${(l.usadoAno / 100).toFixed(2).replace('.', ',')} €`, eur(l.disponivel)], { eurCols: [2] });
+    }
+    r = linha(ws, r, ['Crédito disponível para pagamentos futuros', eur(cr.totais.disponivel)], { eurCols: [2], bold: true });
+  }
+
   // Valores em dívida
   const at = d.atrasos;
   r++;

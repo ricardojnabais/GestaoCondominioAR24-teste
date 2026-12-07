@@ -228,3 +228,28 @@ export function blocoSaldo(pontos, saldoAtual) {
     ${linhaSaldo(pontos)}
   </section>`;
 }
+
+/**
+ * v2.28.19 · Cartão "Notas de crédito" (admin e portal).
+ * cr = despesas.creditosResumo(ano) (ou a versão gravada no resumo público).
+ * O crédito não é dinheiro: não entra nas despesas nem no saldo; desconta nos próximos pagamentos.
+ */
+const eur2 = (c) => ((c || 0) / 100).toLocaleString('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+
+export function blocoCreditos(cr, ano) {
+  const linhas = (cr?.porRubrica || []).filter(l => l.disponivel > 0 || l.emitidoAno || l.usadoAno);
+  if (!linhas.length) return '';
+  const t = cr.totais || {};
+  return `<section class="dh-card">
+    <div class="dh-row"><span class="dh-lbl">Notas de crédito</span><span class="dh-mut">sem movimento bancário</span></div>
+    <div class="da-res" style="margin:8px 0 4px">
+      <span class="dh-sub">Crédito disponível<br><span class="dh-mut">desconta nos próximos pagamentos da rúbrica</span></span>
+      <strong style="color:#0B7A6C">${eur2(t.disponivel)}</strong>
+    </div>
+    ${linhas.map(l => `<div class="da-rub">
+      <div class="dh-row"><strong>${esc(l.nome)}</strong><span><strong style="color:#0B7A6C">${eur2(l.disponivel)}</strong> <span class="dh-mut">disponível</span></span></div>
+      <div class="dh-mut">${ano}: emitido ${eur2(l.emitidoAno)} · usado em pagamentos ${eur2(l.usadoAno)}</div>
+    </div>`).join('')}
+    <div class="dh-mut" style="margin-top:6px">Os pagamentos feitos com crédito não contam nas despesas nem no saldo, porque não houve saída de dinheiro.</div>
+  </section>`;
+}

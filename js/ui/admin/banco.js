@@ -168,11 +168,13 @@ async function renderAll() {
   const despesasList = (await store.listDocs('pagamentosDespesa'))
     .filter(d => d.data && d.data.startsWith(ano))
     .filter(filtroMarco)
+    // v2.28.19 · notas de crédito e despesas pagas só com crédito não movimentam o banco
+    .filter(d => !d.notaCredito && (d.valor_centimos || 0) !== 0)
     .map(d => ({
       id: 'd-' + d.id,
       data: d.data,
       descricao: d.descricao,
-      detalhe: d.estornoDe ? 'Estorno · reposição do pagamento' : (d.fornecedor || 'Despesa'),
+      detalhe: d.estornoDe ? 'Estorno · reposição do pagamento' : `${d.fornecedor || 'Despesa'}${d.creditoUsado_centimos > 0 ? ` · + ${formatMoney(d.creditoUsado_centimos)} pagos com crédito` : ''}`,
       // v2.13 · pagamento = saída (−); estorno/anulação de pagamento = reposição (+)
       valor: d.estornoDe ? Math.abs(d.valor_centimos) : -Math.abs(d.valor_centimos),
       tipo: d.estornoDe ? 'estorno-despesa' : 'despesa',

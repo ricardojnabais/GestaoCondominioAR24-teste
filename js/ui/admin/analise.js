@@ -9,6 +9,7 @@ import * as analise from '../../modules/analise.js';
 import * as orcamento from '../../modules/orcamento.js';
 import * as exportExcel from '../../modules/export-excel.js';
 import * as router from '../router.js';
+import * as despesasMod from '../../modules/despesas.js';
 import * as dg from '../dash-graficos.js';
 import { icon } from '../icons.js';
 import { formatMoney } from '../../utils/format.js';
@@ -114,6 +115,7 @@ async function renderDashboard() {
   const execHtml = dg.blocoExecucao(orcSumario, state.ano, {
     recebido: kpis.recebidoYTD_centimos + (kpis.outrosRecYTD_centimos || 0), despesas: kpis.despesasYTD_centimos });
   const rubricasHtml = dg.blocoRubricas(orcSumario, orcExecucao, despRubricas, state.ano);
+  const creditosHtml = dg.blocoCreditos(await despesasMod.creditosResumo(state.ano).catch(() => null), state.ano);   // v2.28.19
   const mesesHtml = dg.blocoMensal(mensais);
   const saldoHtml = dg.blocoSaldo(evolSaldo.map(p => ({ mes: p.mes, valor_centimos: p.saldoFimMes_centimos })), kpis.saldoBancarioAtual_centimos);
 
@@ -137,7 +139,7 @@ async function renderDashboard() {
 
   dashEl.innerHTML = `
     <div class="da">
-      <div class="da-col">${execHtml}${rubricasHtml}</div>
+      <div class="da-col">${execHtml}${rubricasHtml}${creditosHtml}</div>
       <div class="da-col">${mesesHtml}${saldoHtml}${atrasosHtml}${planosHtml}</div>
     </div>
   `;

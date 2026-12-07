@@ -99,6 +99,7 @@ async function renderMapa() {
   const rubricasComDados = new Set();
 
   despesasAno.forEach(d => {
+    if (d.notaCredito) return;   // v2.28.19 · nota de crédito não é pagamento
     const mes = parseInt(d.data.slice(5, 7), 10) - 1;
     if (mes < 0 || mes > 11) return;
     if (!matriz[mes][d.rubricaId]) matriz[mes][d.rubricaId] = 0;
