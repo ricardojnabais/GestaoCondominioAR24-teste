@@ -83,8 +83,11 @@ export async function render(container) {
       <div class="da-atr"><span>− Despesas previstas</span><span>${formatMoney(t.despesasTotal || 0)}</span></div>
       <div class="da-atr" style="font-weight:800"><span>= Resultado esperado</span><span>${formatMoney(t.resultadoEsperado || 0)}</span></div>
       <details class="asm-det"><summary>Despesas por rúbrica</summary>
-        ${o.despesas.map(x => `<div class="da-atr"><span>${esc(x.nome)}</span><span>${x.anterior_centimos != null ? `<span class="dh-mut">${formatMoney(x.anterior_centimos)} → </span>` : ''}<b>${formatMoney(x.valor_centimos)}</b></span></div>`).join('')}
+        ${o.despesas.map(x => `<div class="da-atr ${x.estado === 'rejeitado' ? 'reu-rej' : ''}"><span>${esc(x.nome)}${x.estado === 'rejeitado' ? ' <span class="orc-tag orc-tag-rej">Rejeitado</span>' : x.estado === 'assembleia' ? ' <span class="orc-tag orc-tag-asm">Aprovado na assembleia</span>' : ''}</span><span>${x.anterior_centimos != null ? `<span class="dh-mut">${formatMoney(x.anterior_centimos)} → </span>` : ''}<b>${formatMoney(x.valor_centimos)}</b></span></div>`).join('')}
       </details>
+      ${(o.outrasReceitas || []).length ? `<details class="asm-det"><summary>Outras receitas</summary>
+        ${o.outrasReceitas.map(x => `<div class="da-atr ${x.estado === 'rejeitado' ? 'reu-rej' : ''}"><span>${esc(x.nome)}${x.estado === 'rejeitado' ? ' <span class="orc-tag orc-tag-rej">Rejeitado</span>' : x.estado === 'assembleia' ? ' <span class="orc-tag orc-tag-asm">Aprovado na assembleia</span>' : ''}</span><b>${formatMoney(x.valor_centimos)}</b></div>`).join('')}
+      </details>` : ''}
       <details class="asm-det"><summary>Quotas por fração</summary>
         <table class="sim-tabela"><thead><tr><th>Fração</th><th class="num">‰</th><th class="num">Atual</th><th class="num">${proposto ? 'Proposta' : 'Nova'}</th></tr></thead><tbody>
         ${o.quotas.map(q => `<tr${q.tenantId === session?.tenantId ? ' class="asm-minha"' : ''}><td><span class="sim-letra">${esc(q.letra)}</span>${esc(q.fraction)}</td><td class="num">${q.permilage}</td><td class="num">${formatMoney(q.anterior_centimos)}</td><td class="num"><b>${formatMoney(q.proposta_centimos)}</b></td></tr>`).join('')}

@@ -17,7 +17,7 @@ import * as orcamento from '../../modules/orcamento.js';
 import * as modalAprovar from '../modal-aprovar-orcamento.js';
 import { exportarReuniao } from '../../modules/export-reuniao.js';
 import { icon } from '../icons.js';
-import { formatMoney, formatDate } from '../../utils/format.js';
+import { formatMoney, formatDate, parseMoney } from '../../utils/format.js';
 
 const PASSOS = ['Convocatória', 'Presenças', 'Contas', 'Orçamento', 'Administração', 'Outros pontos', 'Ata'];
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -82,7 +82,7 @@ async function desenharLista() {
           <div class="field"><label>2.ª convocatória</label><input type="time" id="n-hora2" value="21:30"></div>
         </div>
         <div class="field-row">
-          <div class="field"><label>Local</label><input type="text" id="n-local" value="Hall do prédio"></div>
+          <div class="field"><label>Local</label><input type="text" id="n-local" value="Sala do condomínio"></div>
           <div class="field"><label>Tipo</label><select id="n-tipo"><option value="ordinaria">Ordinária (contas, orçamento, administração)</option><option value="extraordinaria">Extraordinária (só pontos livres)</option></select></div>
         </div>
         <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn ghost" id="n-cancel">Cancelar</button><button class="btn primary" id="n-criar">Criar reunião</button></div>
@@ -109,6 +109,15 @@ async function abrir(id) {
   await desenharDetalhe();
 }
 
+/** v2.28.27 · Leva o resultado das votações para o orçamento (rascunho). */
+async function sincronizarOrc() {
+  try {
+    const res = await R.sincronizarOrcamento(state.r, orcamento);
+    state.dados = null;
+    if (!res.ok && res.motivo === 'aprovado') alert(`O orçamento de ${state.r.anoOrcamento} já está aprovado, por isso não foi alterado. Para refletir esta votação, abra Assembleia › Orçamento e use "Editar como nova versão".`);
+  } catch (e) { console.warn('[reunioes] sincronizar orçamento:', e); alert('Não foi possível atualizar o orçamento: ' + (e.message || e)); }
+}
+
 function idsVotantes() { return R.votantes(state.r, state.lista).map(f => f.id); }
 
 function estadoPasso(i) {
@@ -117,7 +126,7 @@ function estadoPasso(i) {
   if (i === 0) return r.publicacao?.convocatoria ? 'ok' : 'no';
   if (i === 1) return ids.length ? 'ok' : 'no';
   if (i === 2) { const p = pt('contas'); return !p ? 'na' : p.resultadoConfirmado ? (p.resultadoConfirmado === 'aprovado' ? 'ok' : 'bad') : 'no'; }
-  if (i === 3) { const p = pt('orcamento'); if (!p) return 'na'; const e = R.resultadoPonto(p, ids).estado; return e === 'aprovado' ? 'ok' : e === 'parcial' ? 'part' : 'no'; }
+  if (i === 3) { const p = pt('orcamento'); if (!p) return 'na'; const res = R.resultadoPonto(p, ids); return res.decidido ? 'ok' : res.estado === 'parcial' ? 'part' : 'no'; }
   if (i === 4) { const p = pt('administracao'); return !p ? 'na' : p.resultadoConfirmado ? 'ok' : 'no'; }
   if (i === 5) { const ls = r.pontos.filter(p => p.tipo === 'livre'); return ls.length && ls.every(p => !p.comVotacao || p.resultadoConfirmado) ? 'ok' : 'no'; }
   if (i === 6) return r.ata ? (r.ata.estado === 'assinada' ? 'ok' : 'part') : 'no';
@@ -359,27 +368,37 @@ async function passoOrcamento(el) {
     despesas: `<table class="sim-tabela"><thead><tr><th>Rúbrica</th><th class="num">Anterior</th><th class="num">Previsto</th></tr></thead><tbody>${os.despesas.map(x => `<tr><td>${esc(x.nome)}</td><td class="num">${x.realizadoAnoAnt_centimos != null ? formatMoney(x.realizadoAnoAnt_centimos) : '—'}</td><td class="num"><b>${formatMoney(x.valor_centimos)}</b></td></tr>`).join('')}</tbody></table>`,
     quotas: `<table class="sim-tabela"><thead><tr><th>Fração</th><th class="num">‰</th><th class="num">Atual</th><th class="num">Proposta</th></tr></thead><tbody>${os.quotas.map(q => { const f = state.lista.find(x => x.id === q.tenantId); return `<tr><td><span class="sim-letra">${esc(f?.letra || '')}</span>${esc(q.fraction)}</td><td class="num">${q.permilage}</td><td class="num">${formatMoney(q.mensalAnt_centimos)}</td><td class="num"><b>${formatMoney(q.mensal_centimos)}</b></td></tr>`; }).join('')}</tbody></table>
       <div class="dh-mut" style="margin-top:6px">O efeito (retroativo a janeiro ou a partir de um mês) escolhe-se ao aplicar a aprovação.</div>`,
-    outras: `${(os.outrasReceitas || []).length ? os.outrasReceitas.map(o => `<div class="da-atr"><span>${esc(o.descricao || o.nome || 'Receita')}</span><span>${formatMoney(o.valor_centimos || 0)}</span></div>`).join('') : '<div class="dh-mut">Sem outras receitas.</div>'}
-      ${os.despesas.filter(x => x.manual).map(x => `<div class="da-atr"><span>${esc(x.nome)} (manual)</span><span>${formatMoney(x.valor_centimos)}</span></div>`).join('')}`,
+    outras: (() => {
+      const rec = (os.outrasReceitas || []).filter(o => !o.origem);
+      const man = os.despesas.filter(x => x.manual && !x.origem);
+      if (!rec.length && !man.length) return '<div class="dh-mut">Sem outras receitas nem despesas manuais.</div>';
+      return `${rec.map(o => `<div class="da-atr ${o.estado === 'rejeitado' ? 'reu-rej' : ''}"><span>+ ${esc(o.descricao || 'Receita')}</span><span>${formatMoney(o.valor_centimos || 0)}</span></div>`).join('')}
+        ${man.map(x => `<div class="da-atr ${x.estado === 'rejeitado' ? 'reu-rej' : ''}"><span>− ${esc(x.nome)}</span><span>${formatMoney(x.valor_centimos)}</span></div>`).join('')}`;
+    })(),
   };
-  const podeAplicar = res.estado === 'aprovado' && orcDoc.estado !== 'aprovado';
+  const daReuniao = [...(os.outrasReceitas || []).filter(o => o.origem).map(o => ({ nome: o.descricao, v: o.valor_centimos, n: o.origem.ponto, sinal: '+' })),
+    ...os.despesas.filter(x => x.origem).map(x => ({ nome: x.nome, v: x.valor_centimos, n: x.origem.ponto, sinal: '−' }))];
+  const estSec = Object.fromEntries(pt.seccoes.map(s => [s.id, s.resultadoConfirmado]));
+  const podeAplicar = res.decidido && estSec.despesas === 'aprovado' && estSec.quotas === 'aprovado' && orcDoc.estado !== 'aprovado';
   el.innerHTML = `${cabecalho('Passo 4', pt.titulo + ' · votação por secção', `<span class="dg-chip ${orcDoc.estado === 'aprovado' ? 'dg-chip-ok' : ''}">${orcDoc.estado === 'aprovado' ? 'Orçamento aprovado' : `Rascunho v${orcDoc.versao || 1}`}</span><button class="btn" id="orc-editar">Editar orçamento</button>`)}
     <div class="reu-2col">
       <div class="col" style="gap:10px">
         ${pt.seccoes.map((s, i) => `<div class="dh-card reu-sec ${s.id === sec.id ? 'on' : ''}" data-sec="${s.id}">
           <div class="row-sb"><div><span class="reu-num">${i + 1}</span><b>${esc(s.titulo)}</b><div class="dh-mut">${resumo[s.id] || ''}</div></div>${chip(s)}</div>
           ${s.id === sec.id ? `<div style="margin-top:10px">${corpo[s.id] || ''}</div>` : ''}</div>`).join('')}
+        ${daReuniao.length ? `<div class="dh-card"><span class="dh-lbl">Acrescentado por pontos aprovados nesta reunião</span>
+          ${daReuniao.map(x => `<div class="da-atr"><span>${x.sinal} ${esc(x.nome)} <span class="dh-mut">(ponto ${x.n})</span></span><span>${formatMoney(x.v)}</span></div>`).join('')}</div>` : ''}
         <div class="dh-card"><div class="da-atr"><span>Saldo bancário esperado a 1 de janeiro</span><span>${formatMoney(t.saldoBancarioInicial ?? t.saldoInicial ?? 0)}</span></div>
           <div class="da-atr" style="font-weight:800"><span>Resultado esperado</span><span>${formatMoney(t.resultadoEsperado || 0)}</span></div><div class="dh-mut">Informativo (sem votação).</div></div>
         <div class="dh-card reu-warnbox"><span class="dh-lbl">Estado: ${esc(res.texto)}</span>
-          <div class="dh-mut">Quotas aprovadas → atualizam-se ao aplicar a aprovação. Quotas rejeitadas → mantêm-se as provisórias. Despesas rejeitadas → corrija o orçamento e volte a votar. O orçamento só fica aprovado quando todas as secções estiverem aprovadas.</div>
+          <div class="dh-mut">Cada votação passa logo para o separador Orçamento. Uma secção rejeitada fica marcada como "Rejeitado em assembleia" e deixa de contar nos totais; quotas rejeitadas → mantêm-se as atuais. Para aplicar a aprovação (quotas novas), as secções Despesas e Quotas têm de estar aprovadas; se forem rejeitadas, corrija o orçamento e volte a votar.</div>
           ${podeAplicar ? '<button class="btn primary" id="orc-aplicar" style="margin-top:8px">Aplicar aprovação ao orçamento…</button>' : ''}</div>
       </div>
       ${painelVoto(sec, `Votação · ${sec.titulo}`, trav)}
     </div>`;
   el.querySelectorAll('.reu-sec').forEach(c => c.addEventListener('click', () => { if (state.sec !== c.dataset.sec) { state.sec = c.dataset.sec; desenharDetalhe(); } }));
   el.querySelector('#orc-editar').addEventListener('click', () => router.navigate('admin/orcamento'));
-  ligarVoto(el, sec);
+  ligarVoto(el, sec, sincronizarOrc);
   el.querySelector('#orc-aplicar')?.addEventListener('click', () => {
     modalAprovar.open(orcDoc, async (opts) => {
       await orcamento.aprovar(orcDoc.id, auth.getSession()?.operatorName, opts);
@@ -478,6 +497,16 @@ async function passoOutros(el) {
                 <button class="btn ${p.comVotacao ? 'reu-ok' : ''}" data-cv="1" ${trav ? 'disabled' : ''}>Com votação</button>
                 <button class="btn ${!p.comVotacao ? 'reu-ok' : ''}" data-cv="0" ${trav ? 'disabled' : ''}>Sem votação (informativo)</button>
                 <button class="btn ghost" data-rmpt="${p.id}" ${trav ? 'disabled' : ''} style="margin-left:auto">Remover ponto</button></div>
+              ${p.comVotacao ? `<div class="reu-imp"><span class="dh-lbl">Impacto no orçamento de ${esc(r.anoOrcamento)}</span>
+                <div class="field-row">
+                  <div class="field"><label>Tipo</label><select data-imp="tipo" ${trav ? 'disabled' : ''}>
+                    <option value="" ${!p.impacto?.tipo ? 'selected' : ''}>Sem impacto</option>
+                    <option value="despesa" ${p.impacto?.tipo === 'despesa' ? 'selected' : ''}>Despesa</option>
+                    <option value="receita" ${p.impacto?.tipo === 'receita' ? 'selected' : ''}>Receita</option></select></div>
+                  <div class="field"><label>Valor (€)</label><input type="text" inputmode="decimal" data-imp="valor" value="${p.impacto?.valor_centimos ? (p.impacto.valor_centimos / 100).toFixed(2).replace('.', ',') : ''}" placeholder="0,00" ${trav || !p.impacto?.tipo ? 'disabled' : ''}></div>
+                </div>
+                <div class="field"><label>Descrição no orçamento</label><input type="text" data-imp="descricao" value="${esc(p.impacto?.descricao || '')}" placeholder="${esc(p.titulo)}" ${trav || !p.impacto?.tipo ? 'disabled' : ''}></div>
+                <div class="dh-mut">Se o ponto for aprovado, entra automaticamente no orçamento (Despesas manuais ou Outras receitas). Se for rejeitado ou anulado, sai.</div></div>` : ''}
               ${!p.comVotacao ? `<div class="field"><label>Resumo do que foi dito (entra na ata)</label><textarea data-pk="descricaoVoto" rows="2" ${trav ? 'disabled' : ''}>${esc(p.descricaoVoto)}</textarea></div>
                 <div class="field"><label>Comentários</label><textarea data-pk="comentarios" rows="2" ${trav ? 'disabled' : ''}>${esc(p.comentarios)}</textarea></div>` : ''}` : ''}
           </div>`; }).join('') : '<div class="dh-card dh-mut">Sem pontos adicionais. Use "+ Adicionar ponto" para acrescentar um ponto durante a reunião.</div>'}
@@ -498,13 +527,25 @@ async function passoOutros(el) {
   el.querySelectorAll('[data-pk]').forEach(i => i.addEventListener('input', () => { ativo[i.dataset.pk] = i.value; guardarDepois(); }));
   el.querySelectorAll('[data-cv]').forEach(b => b.addEventListener('click', async () => {
     ativo.comVotacao = b.dataset.cv === '1'; if (!ativo.comVotacao) ativo.resultadoConfirmado = null;
-    await guardarJa(); desenharDetalhe();
+    await guardarJa(); if (ativo.impacto?.tipo) await sincronizarOrc(); desenharDetalhe();
   }));
   el.querySelector('[data-rmpt]')?.addEventListener('click', async () => {
     if (!confirm(`Remover o ponto "${ativo.titulo}"?`)) return;
-    r.pontos = r.pontos.filter(p => p.id !== ativo.id); state.pontoAtivo = null; await guardarJa(); desenharDetalhe();
+    r.pontos = r.pontos.filter(p => p.id !== ativo.id); state.pontoAtivo = null; await guardarJa();
+    if (ativo.impacto?.tipo) await sincronizarOrc();
+    desenharDetalhe();
   });
-  if (ativo.comVotacao) ligarVoto(el, ativo);
+  el.querySelectorAll('[data-imp]').forEach(i => i.addEventListener('change', async () => {
+    const imp = { tipo: null, valor_centimos: 0, descricao: '', ...(ativo.impacto || {}) };
+    if (i.dataset.imp === 'tipo') imp.tipo = i.value || null;
+    if (i.dataset.imp === 'valor') imp.valor_centimos = Math.max(0, parseMoney(i.value) || 0);
+    if (i.dataset.imp === 'descricao') imp.descricao = i.value.trim();
+    ativo.impacto = imp;
+    await guardarJa();
+    if (ativo.resultadoConfirmado === 'aprovado') await sincronizarOrc();
+    if (i.dataset.imp === 'tipo') desenharDetalhe();
+  }));
+  if (ativo.comVotacao) ligarVoto(el, ativo, sincronizarOrc);
 }
 
 // ───────────────────────── 7. ATA ─────────────────────────

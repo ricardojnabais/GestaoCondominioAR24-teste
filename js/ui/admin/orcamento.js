@@ -142,10 +142,11 @@ async function renderBody() {
 
   bodyEl.innerHTML = `
     ${renderEstadoBanner(orc, historico)}
+    ${renderAssembleiaBanner(orc)}
     ${renderResumo(totais, editable, orc)}
-    ${renderQuotas(orc, editable)}
+    ${marcarSeccao(renderQuotas(orc, editable), orc, 'quotas', 'Rejeitado em assembleia · mantêm-se as quotas atuais')}
     ${renderOutrasReceitas(orc, editable)}
-    ${renderDespesasRubricas(orc, rubsLista, editable, ctxAnt)}
+    ${marcarSeccao(renderDespesasRubricas(orc, rubsLista, editable, ctxAnt), orc, 'despesas', 'Rejeitado em assembleia · não conta nos totais')}
     ${renderDespesasManuais(orc, editable)}
     ${renderObservacoes(orc, editable)}
     ${renderActions(orc, editable)}
@@ -156,6 +157,29 @@ async function renderBody() {
 }
 
 // ───────────────────────── BLOCOS ─────────────────────────
+
+// v2.28.27 · resultado da assembleia (vem de Assembleia › Reuniões)
+const NOMES_SEC = { despesas: 'Despesas por rúbrica', quotas: 'Quotas', outras: 'Outras receitas e despesas manuais' };
+function renderAssembleiaBanner(orc) {
+  const a = orc.assembleia;
+  if (!a || !Object.values(a.seccoes || {}).some(Boolean)) return '';
+  const dt = a.data ? a.data.split('-').reverse().join('/') : '';
+  const chips = Object.entries(a.seccoes).map(([k, v]) => `<span class="dg-chip ${v === 'aprovado' ? 'dg-chip-ok' : v === 'rejeitado' ? 'dg-chip-bad' : ''}">${NOMES_SEC[k] || k}: ${v === 'aprovado' ? 'aprovado' : v === 'rejeitado' ? 'rejeitado' : 'por votar'}</span>`).join('');
+  const temRej = Object.values(a.seccoes).includes('rejeitado');
+  return `<div class="orc-asm-banner"><strong>Votação na assembleia de ${escapeHtml(dt)}</strong><div style="margin-top:4px">${chips}</div>
+    ${temRej ? '<div class="orc-help" style="margin:6px 0 0">As linhas rejeitadas aparecem riscadas e não contam nos totais. Pode corrigi-las e voltar a votar na reunião.</div>' : ''}</div>`;
+}
+function marcarSeccao(html, orc, sec, texto) {
+  if (orc.assembleia?.seccoes?.[sec] !== 'rejeitado') return html;
+  return html.replace('<div class="orc-section">', '<div class="orc-section orc-sec-rej">')
+    .replace(/<\/h3>/, ` <span class="orc-tag orc-tag-rej">${texto}</span></h3>`);
+}
+function tagLinha(orc, linha) {
+  const e = orcamento.estadoLinha(orc, 'outras', linha);
+  if (e === 'rejeitado') return { cls: ' orc-rej', tag: '<span class="orc-tag orc-tag-rej">Rejeitado em assembleia</span>' };
+  if (e === 'assembleia') return { cls: '', tag: `<span class="orc-tag orc-tag-asm">Aprovado em assembleia${linha.origem?.ponto ? ` · ponto ${linha.origem.ponto}` : ''}</span>` };
+  return { cls: '', tag: '' };
+}
 
 function renderEstadoBanner(orc, historico) {
   const cls = orc.estado === 'aprovado' ? 'banner-ok' : 'banner-amber';
@@ -299,17 +323,18 @@ function renderQuotas(orc, editable) {
 }
 
 function renderOutrasReceitas(orc, editable) {
-  const rows = (orc.outrasReceitas || []).map(r => `
-    <div class="rec-row" data-id="${r.id}">
+  const rows = (orc.outrasReceitas || []).map(r => { const tg = tagLinha(orc, r); return `
+    <div class="rec-row${tg.cls}" data-id="${r.id}">
       ${editable
         ? `<input type="text" class="rec-desc" placeholder="Descrição (ex: Cessão telecom)" value="${escapeAttr(r.descricao)}">`
         : `<span class="rec-desc-ro">${escapeHtml(r.descricao)}</span>`}
       ${editable
         ? `<input type="text" class="rec-val" placeholder="0,00" value="${centavosToEur(r.valor_centimos)}">`
         : `<span class="rec-val-ro">${formatMoney(r.valor_centimos)}</span>`}
-      ${editable ? `<button class="btn-icon-mini" data-action="rec-del" title="Remover">✕</button>` : ''}
+      ${editable ? `<button class="btn-icon-mini" data-action="rec-del" title="Remover">✕</button>` : '<span></span>'}
+      ${tg.tag}
     </div>
-  `).join('');
+  `; }).join('');
   return `
     <div class="orc-section">
       <h3>Outras Receitas</h3>
@@ -413,17 +438,18 @@ function renderDespesasRubricas(orc, rubsLista, editable, ctx) {
 }
 
 function renderDespesasManuais(orc, editable) {
-  const rows = (orc.despesas?.manuais || []).map(m => `
-    <div class="rec-row" data-id="${m.id}">
+  const rows = (orc.despesas?.manuais || []).map(m => { const tg = tagLinha(orc, m); return `
+    <div class="rec-row${tg.cls}" data-id="${m.id}">
       ${editable
         ? `<input type="text" class="dm-desc" placeholder="Descrição (ex: Pintura do prédio)" value="${escapeAttr(m.descricao)}">`
         : `<span class="rec-desc-ro">${escapeHtml(m.descricao)}</span>`}
       ${editable
         ? `<input type="text" class="dm-val" placeholder="0,00" value="${centavosToEur(m.valor_centimos)}">`
         : `<span class="rec-val-ro">${formatMoney(m.valor_centimos)}</span>`}
-      ${editable ? `<button class="btn-icon-mini" data-action="dm-del" title="Remover">✕</button>` : ''}
+      ${editable ? `<button class="btn-icon-mini" data-action="dm-del" title="Remover">✕</button>` : '<span></span>'}
+      ${tg.tag}
     </div>
-  `).join('');
+  `; }).join('');
   return `
     <div class="orc-section">
       <h3>Despesas Manuais</h3>
@@ -652,8 +678,10 @@ function colherInputs(orc) {
 
   // Outras receitas
   const receitasNovas = [];
+  const recAnt = Object.fromEntries((orc.outrasReceitas || []).map(r => [r.id, r]));
   containerRef.querySelectorAll('#receitas-list .rec-row').forEach(row => {
     receitasNovas.push({
+      ...(recAnt[row.dataset.id] || {}),
       id: row.dataset.id,
       descricao: row.querySelector('.rec-desc')?.value.trim() || '',
       valor_centimos: eurToCentavos(row.querySelector('.rec-val')?.value)
@@ -668,8 +696,10 @@ function colherInputs(orc) {
     porRub[inp.dataset.rid] = eurToCentavos(inp.value);
   });
   const manuais = [];
+  const manAnt = Object.fromEntries((orc.despesas?.manuais || []).map(m => [m.id, m]));
   containerRef.querySelectorAll('#manuais-list .rec-row').forEach(row => {
     manuais.push({
+      ...(manAnt[row.dataset.id] || {}),
       id: row.dataset.id,
       descricao: row.querySelector('.dm-desc')?.value.trim() || '',
       valor_centimos: eurToCentavos(row.querySelector('.dm-val')?.value)

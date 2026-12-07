@@ -37,7 +37,7 @@ export async function obter(id) {
 }
 
 /** Cria uma reunião ordinária com os pontos fixos. */
-export async function criar({ data, hora = '21:00', hora2 = '21:30', local = 'Hall do prédio', tipo = 'ordinaria' }, operatorName) {
+export async function criar({ data, hora = '21:00', hora2 = '21:30', local = 'Sala do condomínio', tipo = 'ordinaria' }, operatorName) {
   if (!data) throw new Error('Indique a data da reunião.');
   const ano = Number(String(data).slice(0, 4));
   // Reunião em janeiro–junho: contas do ano anterior e orçamento do próprio ano.
@@ -163,7 +163,12 @@ export function resultadoPonto(ponto, idsVotantes) {
     if (conf.every(c => c === 'aprovado')) estado = 'aprovado';
     else if (conf.some(c => c === 'rejeitado')) estado = conf.every(c => c) ? 'parcial' : 'parcial';
     else if (conf.some(c => c === 'aprovado')) estado = 'parcial';
-    return { estado, seccoes: secs, texto: estado === 'aprovado' ? 'Aprovado (todas as secções)' : estado === 'parcial' ? 'Parcialmente aprovado' : 'Por votar' };
+    const decidido = conf.length > 0 && conf.every(c => c);
+    const rejeitadas = secs.filter(s => s.resultadoConfirmado === 'rejeitado').map(s => s.titulo.toLowerCase());
+    const texto = estado === 'aprovado' ? 'Aprovado (todas as secções)'
+      : decidido && rejeitadas.length < secs.length ? `Aprovado, exceto: ${rejeitadas.join('; ')}`
+      : decidido ? 'Rejeitado' : estado === 'parcial' ? 'Parcialmente votado' : 'Por votar';
+    return { estado, decidido, seccoes: secs, texto };
   }
   if (!ponto.comVotacao) return { estado: 'informativo', texto: 'Sem votação' };
   if (ponto.tipo === 'administracao' && (ponto.listas || []).length > 1) {
@@ -288,9 +293,44 @@ export function orcamentoParaPortal(dadosSeguinte, lista) {
       receitasTotal: dadosSeguinte.totais?.receitasTotal || 0, valorAnualQuotas: dadosSeguinte.totais?.valorAnualQuotas || 0,
       despesasTotal: dadosSeguinte.totais?.despesasTotal || 0, resultadoEsperado: dadosSeguinte.totais?.resultadoEsperado || 0,
     },
-    despesas: (dadosSeguinte.despesas || []).map(d => ({ nome: d.nome, valor_centimos: d.valor_centimos, anterior_centimos: d.realizadoAnoAnt_centimos ?? null })),
+    despesas: (dadosSeguinte.despesas || []).map(d => ({ nome: d.nome, valor_centimos: d.valor_centimos, anterior_centimos: d.realizadoAnoAnt_centimos ?? null,
+      estado: d.estado || (dadosSeguinte.despesasRejeitadas && !d.manual ? 'rejeitado' : null) })),
+    outrasReceitas: (dadosSeguinte.outrasReceitas || []).map(o => ({ nome: o.descricao || 'Receita', valor_centimos: o.valor_centimos || 0, estado: o.estado || null })),
     quotas: (dadosSeguinte.quotas || []).map(q => ({ tenantId: q.tenantId, fraction: q.fraction, letra: porId[q.tenantId]?.letra || '', permilage: q.permilage, anterior_centimos: q.mensalAnt_centimos, proposta_centimos: q.mensal_centimos })),
   };
+}
+
+/**
+ * v2.28.27 · Leva para o orçamento (rascunho) o resultado da assembleia:
+ *  - estado de cada secção (rejeitada → as linhas deixam de contar nos totais);
+ *  - pontos acrescentados com impacto no orçamento: aprovados entram como
+ *    despesa manual / outra receita com `origem`; rejeitados ou anulados saem.
+ * @returns {Promise<{ok:boolean, motivo?:string}>}
+ */
+export async function sincronizarOrcamento(r, orcamentoMod) {
+  const orc = await orcamentoMod.obterAtivo(r.anoOrcamento);
+  if (!orc) return { ok: false, motivo: 'sem-orcamento' };
+  const pt = (r.pontos || []).find(p => p.tipo === 'orcamento');
+  const seccoes = Object.fromEntries((pt?.seccoes || []).map(s => [s.id, s.resultadoConfirmado || null]));
+  const assembleia = { reuniaoId: r.id, data: r.data, seccoes };
+  const daReuniao = (l) => l.origem?.reuniaoId === r.id;
+  const manuais = (orc.despesas?.manuais || []).filter(l => !daReuniao(l));
+  const receitas = (orc.outrasReceitas || []).filter(l => !daReuniao(l));
+  for (const p of (r.pontos || [])) {
+    const imp = p.impacto;
+    if (p.tipo !== 'livre' || !p.comVotacao || p.resultadoConfirmado !== 'aprovado' || !imp?.tipo || !imp.valor_centimos) continue;
+    const n = r.pontos.indexOf(p) + 1;
+    const linha = { id: `asm_${p.id}`, descricao: imp.descricao || p.titulo, valor_centimos: imp.valor_centimos,
+      origem: { reuniaoId: r.id, pontoId: p.id, ponto: n, data: r.data } };
+    (imp.tipo === 'receita' ? receitas : manuais).push(linha);
+  }
+  const igual = JSON.stringify(orc.assembleia || null) === JSON.stringify(assembleia)
+    && JSON.stringify(orc.despesas?.manuais || []) === JSON.stringify(manuais)
+    && JSON.stringify(orc.outrasReceitas || []) === JSON.stringify(receitas);
+  if (igual) return { ok: true };
+  if (orc.estado !== 'rascunho') return { ok: false, motivo: 'aprovado' };
+  await orcamentoMod.atualizar(orc.id, { assembleia, outrasReceitas: receitas, despesas: { ...orc.despesas, manuais } });
+  return { ok: true };
 }
 
 /** Lê o que está publicado (portal). */
