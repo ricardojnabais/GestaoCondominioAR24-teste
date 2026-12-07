@@ -19,6 +19,7 @@
  *   (o cancelado sai + o estorno somava negativo).
  */
 import * as store from '../store/local-store.js';
+import { formatMoney } from '../utils/format.js';
 
 /** Um movimento é estorno se tem tipo 'estorno' ou aponta estornoDe. */
 function ehEstorno(m) {
@@ -154,4 +155,44 @@ export async function evolucaoMensal(n = 12) {
     out.push({ mes, saldo_centimos: saldo });
   }
   return out;
+}
+
+
+/**
+ * v2.28.29 · Movimentos bancários do ano (o mesmo que Pagamentos › Situação bancária),
+ * por ordem cronológica, com o saldo após cada movimento.
+ * Usado pela Situação bancária e pelo Anexo II da ata.
+ */
+export async function movimentosAno(ano) {
+  const anoStr = String(ano);
+  const base = await calcularSaldo(anoStr);
+  const filtroMarco = base.marco ? (m => !m.excluirDoSaldo) : (() => true);
+  const receipts = (await store.queryDocs('receipts', { ano: anoStr })).filter(filtroMarco).map(r => ({
+    id: r.id, data: r.data, descricao: r.descricao,
+    detalhe: `${r.fraction || ''} · ${r.tenantName || ''} · RCB ${r.recibo_numero || ''}`,
+    valor: r.valor_centimos, tipo: r.valor_centimos < 0 ? 'estorno' : 'recibo',
+    sourceId: r.id, sourceCol: 'receipts', cancelado: r.cancelado,
+  }));
+  const outros = (await store.queryDocs('outrosRecebimentos', { ano: anoStr })).filter(o => !o.espelhoDeRecibo).filter(filtroMarco).map(o => ({
+    id: 'o-' + o.id, data: o.data, descricao: o.descricao, detalhe: 'Outro recebimento',
+    valor: o.valor_centimos, tipo: 'outro', sourceId: o.id, sourceCol: 'outrosRecebimentos',
+  }));
+  const despesasList = (await store.listDocs('pagamentosDespesa'))
+    .filter(d => d.data && d.data.startsWith(anoStr))
+    .filter(filtroMarco)
+    // notas de crédito e despesas pagas só com crédito não movimentam o banco
+    .filter(d => !d.notaCredito && (d.valor_centimos || 0) !== 0)
+    .map(d => ({
+      id: 'd-' + d.id, data: d.data, descricao: d.descricao,
+      detalhe: d.estornoDe ? 'Estorno · reposição do pagamento' : `${d.fornecedor || 'Despesa'}${d.creditoUsado_centimos > 0 ? ` · + ${formatMoney(d.creditoUsado_centimos)} pagos com crédito` : ''}`,
+      valor: d.estornoDe ? Math.abs(d.valor_centimos) : -Math.abs(d.valor_centimos),
+      tipo: d.estornoDe ? 'estorno-despesa' : 'despesa',
+      sourceId: d.id, sourceCol: 'pagamentosDespesa', cancelado: !!(d.cancelada || d.cancelado),
+    }));
+  const movimentos = [...receipts, ...outros, ...despesasList];
+  movimentos.sort((a, b) => (a.data || '').localeCompare(b.data || '') || (a.id || '').localeCompare(b.id || ''));
+  // saldo acumulado sobre TODOS os movimentos (o anulado conta e o estorno repõe-no)
+  let acumulado = base.saldoInicial;
+  movimentos.forEach(m => { acumulado += m.valor; m.saldoApos = acumulado; });
+  return { ...base, movimentos };
 }

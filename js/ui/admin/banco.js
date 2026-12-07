@@ -10,7 +10,6 @@
  */
 
 import * as exercicio from '../../modules/exercicio.js';
-import * as store from '../../store/local-store.js';
 import * as saldoBanco from '../../modules/saldo-banco.js';
 import * as router from '../router.js';
 import * as modalDR from '../modal-detalhe-recibo.js';
@@ -138,66 +137,8 @@ async function renderAll() {
     btnEdit.addEventListener('click', () => abrirModalSaldoReal(saldoConhecido));
   }
 
-  // Construir lista de movimentos
-  // Quando é o ano do marco · só movimentos pós-go-live (importados têm excluirDoSaldo=true)
-  const filtroMarco = marco ? (m => !m.excluirDoSaldo) : (m => true);
-
-  const receipts = (await store.queryDocs('receipts', { ano })).filter(filtroMarco).map(r => ({
-    id: r.id,
-    data: r.data,
-    descricao: r.descricao,
-    detalhe: `${r.fraction || ''} · ${r.tenantName || ''} · RCB ${r.recibo_numero || ''}`,
-    valor: r.valor_centimos,
-    tipo: r.valor_centimos < 0 ? 'estorno' : 'recibo',
-    sourceId: r.id,
-    sourceCol: 'receipts',
-    cancelado: r.cancelado
-  }));
-
-  const outros = (await store.queryDocs('outrosRecebimentos', { ano })).filter(o => !o.espelhoDeRecibo).filter(filtroMarco).map(o => ({
-    id: 'o-' + o.id,
-    data: o.data,
-    descricao: o.descricao,
-    detalhe: 'Outro recebimento',
-    valor: o.valor_centimos,
-    tipo: 'outro',
-    sourceId: o.id,
-    sourceCol: 'outrosRecebimentos'
-  }));
-
-  const despesasList = (await store.listDocs('pagamentosDespesa'))
-    .filter(d => d.data && d.data.startsWith(ano))
-    .filter(filtroMarco)
-    // v2.28.19 · notas de crédito e despesas pagas só com crédito não movimentam o banco
-    .filter(d => !d.notaCredito && (d.valor_centimos || 0) !== 0)
-    .map(d => ({
-      id: 'd-' + d.id,
-      data: d.data,
-      descricao: d.descricao,
-      detalhe: d.estornoDe ? 'Estorno · reposição do pagamento' : `${d.fornecedor || 'Despesa'}${d.creditoUsado_centimos > 0 ? ` · + ${formatMoney(d.creditoUsado_centimos)} pagos com crédito` : ''}`,
-      // v2.13 · pagamento = saída (−); estorno/anulação de pagamento = reposição (+)
-      valor: d.estornoDe ? Math.abs(d.valor_centimos) : -Math.abs(d.valor_centimos),
-      tipo: d.estornoDe ? 'estorno-despesa' : 'despesa',
-      sourceId: d.id,
-      sourceCol: 'pagamentosDespesa',
-      cancelado: !!(d.cancelada || d.cancelado)
-    }));
-
-  let movimentos = [...receipts, ...outros, ...despesasList];
-
-  // Ordenar por data crescente (para calcular saldo acumulado)
-  movimentos.sort((a, b) =>
-    (a.data || '').localeCompare(b.data || '') || (a.id || '').localeCompare(b.id || '')
-  );
-
-  // v2.13 · saldo acumulado calculado sobre TODOS os movimentos (antes do filtro),
-  // como num extrato: o movimento anulado conta e o estorno repõe-no (soma 0).
-  // Antes: o original anulado era ignorado E o estorno também descontava → a dobrar.
-  let acumulado = saldoInicial;
-  movimentos.forEach(m => {
-    acumulado += m.valor;
-    m.saldoApos = acumulado;
-  });
+  // v2.28.29 · lista de movimentos vem de saldoBanco.movimentosAno (também usada no Anexo II da ata)
+  let { movimentos } = await saldoBanco.movimentosAno(ano);
 
   // Filtro por tipo (só afeta o que se mostra; o estorno de um pagamento fica junto das saídas)
   if (state.tipo === 'entradas') movimentos = movimentos.filter(m => m.valor > 0 && m.tipo !== 'estorno-despesa');

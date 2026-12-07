@@ -238,7 +238,7 @@ export function gerarAta(r, lista, cond = {}) {
   });
   p.push('<p>Sem mais nenhum assunto a discutir, foi dada por terminada a Assembleia Geral e em relação à qual se lavra esta Ata para leitura e assinatura de todos os presentes, signatários abaixo.</p>');
   p.push(`<div class="ata-assin">${lista.map(f => `<div><b>${esc(f.fraction)}</b><span></span></div>`).join('')}</div>`);
-  p.push('<p class="ata-anexos">Anexos: I · Quadro resumo do exercício · II · Posição bancária · III · Quotização · IV · Despesas correntes.</p>');
+  p.push(`<p class="ata-anexos">Anexos: I · Quadro resumo do exercício de ${esc(r.anoContas)} · II · Posição bancária e movimentos de ${esc(r.anoContas)} · III · Quotização de ${esc(r.anoContas)} · IV · Despesas correntes de ${esc(r.anoContas)} · V · Orçamento de ${esc(r.anoOrcamento)}.</p>`);
   return p.join('\n');
 }
 

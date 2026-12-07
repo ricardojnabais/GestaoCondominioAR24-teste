@@ -4054,3 +4054,5 @@ a.reu-item { display: flex; align-items: center; justify-content: space-between;
 .asm-desc { margin-top: 4px; font-size: 13px; color: #334155; background: #F8FAFC; border-radius: 8px; padding: 6px 8px; }
 .asm-txt-bad { color: #B42318; font-weight: 600; }
 .asm-txt-ok { color: #1B7A3E; font-weight: 600; }
+.reu-chk { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; color: #334155; line-height: 1.35; }
+.reu-chk input { margin-top: 2px; }
