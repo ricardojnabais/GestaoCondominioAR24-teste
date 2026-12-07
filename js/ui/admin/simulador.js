@@ -2,8 +2,9 @@
  * Página: Simulador de repartição · Admin · v2.28.20
  *
  * Simula quanto cada fração paga de uma despesa, por permilagem ou em partes iguais.
- * NÃO grava nada: é só uma ferramenta de cálculo (ex.: preparar uma quota extra
- * ou responder "quanto me toca desta obra?").
+ * Não grava nada na app: é uma ferramenta de cálculo (ex.: preparar uma quota extra
+ * ou responder "quanto me toca desta obra?"). v2.28.21: descrição da simulação e
+ * exportação para Excel (o Excel serve de registo).
  *
  * Arredondamento: cada parte é arredondada ao cêntimo e os cêntimos que sobram (ou faltam)
  * são atribuídos às frações com maior resto, para a soma dar exatamente o valor total.
@@ -12,6 +13,7 @@
 import * as store from '../../store/local-store.js';
 import * as router from '../router.js';
 import { icon } from '../icons.js';
+import { exportarSimulacao } from '../../modules/export-simulacao.js';
 import { formatMoney, parseMoney, compararFracao, letraFracao } from '../../utils/format.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -32,7 +34,8 @@ export function repartir(total, pesos) {
   return base;
 }
 
-let state = { valor: '', modo: 'permilagem' };
+let state = { descricao: '', valor: '', modo: 'permilagem' };
+let ultimo = null;   // última simulação calculada (para exportar)
 
 export async function render(container) {
   container.innerHTML = `
@@ -57,12 +60,19 @@ export async function render(container) {
               <div class="breadcrumb">Ferramentas</div>
               <h1>Simulador de repartição</h1>
             </div>
-            <button class="btn" id="btn-print" style="margin-left:auto">Imprimir</button>
+            <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn" id="btn-print">Imprimir</button>
+              <button class="btn primary" id="btn-excel">Exportar Excel</button>
+            </div>
           </div>
         </div>
 
         <section class="dh-card sim-form">
-          <div class="sim-aviso">Simulação apenas: <strong>nada é gravado</strong> na app.</div>
+          <div class="sim-aviso">Simulação: <strong>não fica registada nas contas</strong>. Para guardar, exporte para Excel.</div>
+          <div class="field">
+            <label for="sim-desc">Tipo de simulação</label>
+            <input type="text" id="sim-desc" maxlength="80" placeholder="ex: Reparação da garagem" value="${esc(state.descricao)}">
+          </div>
           <div class="field-row">
             <div class="field">
               <label for="sim-valor">Valor da despesa</label>
@@ -93,11 +103,16 @@ export async function render(container) {
     const somaPerm = pesosPerm.reduce((s, p) => s + p, 0);
     const pesos = state.modo === 'permilagem' ? pesosPerm : tenants.map(() => 1);
     const partes = repartir(total, pesos);
+    ultimo = {
+      descricao: state.descricao.trim(), modo: state.modo, total_centimos: total,
+      linhas: tenants.map((t, i) => ({ letra: letraFracao(t.fraction, t.letra) || '', fracao: t.fraction, permilagem: pesosPerm[i], valor_centimos: partes[i] })),
+    };
     const el = container.querySelector('#sim-resultado');
     if (!tenants.length) { el.innerHTML = '<div class="dg-vazio">Sem condóminos ativos.</div>'; return; }
     const aviso = state.modo === 'permilagem' && somaPerm !== 1000
       ? `<div class="sim-alerta">A soma das permilagens é ${somaPerm} ‰ (deveria ser 1000 ‰). O cálculo usa a proporção de cada fração nesse total; confirme as permilagens em Definições › Condóminos.</div>` : '';
     el.innerHTML = `
+      ${state.descricao ? `<h2 class="sim-titulo">${esc(state.descricao)}</h2>` : ''}
       <div class="dh-row"><span class="dh-lbl">${state.modo === 'permilagem' ? 'Repartição por permilagem' : `Repartição em partes iguais (${tenants.length} frações)`}</span>
         <span class="dh-mut">${total ? 'Total ' + formatMoney(total) : 'Escreva o valor da despesa'}</span></div>
       ${aviso}
@@ -121,6 +136,13 @@ export async function render(container) {
   container.querySelector('#sim-valor').addEventListener('input', (e) => { state.valor = e.target.value; desenhar(); });
   container.querySelectorAll('input[name="sim-modo"]').forEach(r => r.addEventListener('change', (e) => { state.modo = e.target.value; desenhar(); }));
   container.querySelector('#btn-print').addEventListener('click', () => window.print());
+  container.querySelector('#sim-desc').addEventListener('input', (e) => { state.descricao = e.target.value; desenhar(); });
+  container.querySelector('#btn-excel').addEventListener('click', async () => {
+    try {
+      if (!state.descricao.trim() && !confirm('A simulação não tem descrição. Exportar mesmo assim?')) return;
+      await exportarSimulacao(ultimo);
+    } catch (e) { alert('Erro: ' + e.message); }
+  });
   container.querySelector('#brand').addEventListener('click', () => router.navigate('admin/home'));
   container.querySelector('#back-home').addEventListener('click', () => router.navigate('admin/home'));
   container.querySelector('#hamburger').addEventListener('click', () => router.navigate('admin/home'));

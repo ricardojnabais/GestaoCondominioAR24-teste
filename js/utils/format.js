@@ -28,13 +28,20 @@ export function formatMoney(cents, symbol = true) {
 /**
  * String "47,00" ou "47" → cêntimos (4700)
  * Aceita ponto ou vírgula como decimal.
+ * v2.28.21 · aceita também separador de milhares em formato português:
+ *   "3.215,77" → 321577 · "1.500" → 150000 · "1 500,00" → 150000.
+ *   Antes, "3.215,77" era lido como 3,22 € (o ponto contava como decimal).
+ *   Um ponto com 1–2 casas no fim continua a ser decimal ("47.50" → 4750).
  */
 export function parseMoney(input) {
   if (typeof input === 'number') return Math.round(input * 100);
-  const cleaned = String(input)
-    .replace(/[€\s]/g, '')
-    .replace(',', '.');
-  const n = parseFloat(cleaned);
+  let t = String(input).replace(/[€\s\u00A0]/g, '');
+  if (t.includes(',')) {
+    t = t.replace(/\./g, '').replace(',', '.');          // "3.215,77" → "3215.77"
+  } else if (/^-?\d{1,3}(\.\d{3})+$/.test(t)) {
+    t = t.replace(/\./g, '');                           // "1.500" / "12.345.678" → milhares
+  }
+  const n = parseFloat(t);
   if (isNaN(n)) return null;
   return Math.round(n * 100);
 }

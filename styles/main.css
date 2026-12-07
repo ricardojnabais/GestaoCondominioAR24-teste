@@ -3937,3 +3937,6 @@ a.dh-card:hover { border-color: #CBD5E1; }
   .sim-tabela th { font-size: 10.5px; letter-spacing: .02em; }
   .sim-letra { margin-right: 5px; }
 }
+.sim-titulo { font-size: 18px; font-weight: 800; color: #0F172A; margin: 0 0 6px; }
+.pc-sim .sim-form > .field { margin-bottom: 12px; }
+@media print { #btn-excel { display: none !important; } }
