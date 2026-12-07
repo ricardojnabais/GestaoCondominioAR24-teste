@@ -64,9 +64,10 @@ export async function render(container) {
     partes.push(`<section class="dh-card asm-card">
       <div class="row-sb"><span class="dh-lbl">Resultados</span><span class="dh-mut">${a.resultados.presentes} de ${a.resultados.total} frações presentes ou representadas</span></div>
       ${a.resultados.pontos.map(p => `<div class="asm-res">
-        <div class="row-sb"><b>${esc(p.titulo)}</b>${p.estado === 'aprovado' ? '<span class="dg-chip dg-chip-ok">✓</span>' : p.estado === 'rejeitado' ? '<span class="dg-chip dg-chip-bad">✕</span>' : ''}</div>
+        <div class="row-sb"><b>${esc(p.titulo)}</b>${p.estado === 'aprovado' ? '<span class="dg-chip dg-chip-ok">✓ Aprovado</span>' : p.estado === 'rejeitado' ? '<span class="dg-chip dg-chip-bad">✕ Rejeitado</span>' : p.estado === 'parcial' ? '<span class="dg-chip reu-chip-warn">Aprovado em parte</span>' : p.estado === 'informativo' ? '<span class="dg-chip">Informativo</span>' : '<span class="dg-chip">Por votar</span>'}</div>
         <div class="dh-mut">${esc(p.texto)}</div>
-        ${(p.seccoes || []).map(s => `<div class="dh-mut asm-sec">· ${esc(s.titulo)}: ${esc(s.texto)}</div>`).join('')}
+        ${(p.seccoes || []).map(s => `<div class="dh-mut asm-sec">· ${esc(s.titulo)}: <span class="${s.estado === 'rejeitado' ? 'asm-txt-bad' : s.estado === 'aprovado' ? 'asm-txt-ok' : ''}">${esc(s.texto)}</span></div>`).join('')}
+        ${p.descricao ? `<div class="asm-desc">${esc(p.descricao)}</div>` : ''}
       </div>`).join('')}
     </section>`);
   }
@@ -99,11 +100,21 @@ export async function render(container) {
   if (a.ata) {
     partes.push(`<section class="dh-card asm-card">
       <div class="row-sb"><span class="dh-lbl">Ata</span><span class="dg-chip ${a.ata.estado === 'assinada' ? 'dg-chip-ok' : 'reu-chip-warn'}">${a.ata.estado === 'assinada' ? 'Assinada' : 'Provisória'}</span></div>
-      <details class="asm-det"><summary>Ler a ata</summary><div class="reu-ata-txt">${a.ata.texto}</div></details>
+      <details class="asm-det" open><summary>Ler a ata</summary><div class="reu-ata-txt" id="asm-ata-txt">${a.ata.texto}</div></details>
+      <button class="btn" id="asm-ata-print" style="margin-top:8px">Imprimir / guardar em PDF</button>
     </section>`);
   }
 
   body.innerHTML = partes.join('');
+  body.querySelector('#asm-ata-print')?.addEventListener('click', () => {
+    const w = window.open('', '_blank');
+    if (!w) { alert('O navegador bloqueou a janela. Permita pop-ups para este site.'); return; }
+    const marca = a.ata.estado === 'assinada' ? '' : '<div style="position:fixed;top:40%;left:0;right:0;text-align:center;font-size:90px;color:rgba(200,0,0,.08);transform:rotate(-30deg);pointer-events:none">PROVISÓRIA</div>';
+    w.document.write(`<!doctype html><html lang="pt"><head><meta charset="utf-8"><title>Ata da assembleia ${esc(formatDate(a.data))}</title>
+      <style>body{font-family:Arial,sans-serif;font-size:12pt;line-height:1.5;max-width:720px;margin:24px auto;padding:0 16px;color:#111}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:6px}</style></head>
+      <body>${marca}${a.ata.texto}<script>setTimeout(()=>print(),300)<\/script></body></html>`);
+    w.document.close();
+  });
   body.querySelector('#asm-cal')?.addEventListener('click', () => {
     const [h, m] = String(a.hora || '21:00').split(':');
     const ini = `${a.data.replace(/-/g, '')}T${h}${m}00`;
