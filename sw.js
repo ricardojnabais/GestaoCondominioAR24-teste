@@ -15,7 +15,7 @@
  * mais lentos.
  */
 
-const CACHE_VERSION = 'ar24-v2.28.19';
+const CACHE_VERSION = 'ar24-v2.28.20';
 const ASSETS_TO_PRECACHE = [
   './',
   './index.html',

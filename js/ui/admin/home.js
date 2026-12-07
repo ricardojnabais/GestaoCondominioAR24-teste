@@ -222,7 +222,7 @@ async function refreshSaldo(container, naoLidas = 0) {
   const ir = [
     ['admin/quotas', 'Quotas'], ['admin/em-aberto', 'Em aberto'], ['admin/planos', 'Planos'], ['admin/banco', 'Banco'],
     ['admin/analise', 'Análise'], ['admin/orcamento', 'Orçamento'], ['admin/manutencao', 'Agenda'],
-    ['admin/comunicacoes', 'Comunicações', naoLidas], ['admin/definicoes', 'Definições'],
+    ['admin/comunicacoes', 'Comunicações', naoLidas], ['admin/simulador', 'Simulador'], ['admin/definicoes', 'Definições'],
   ];
 
   el.innerHTML = `
