@@ -29,6 +29,7 @@ import * as quotasLedger from './quotas-ledger.js';
 import * as emAberto from './em-aberto.js';
 import * as orcamento from './orcamento.js';
 import * as saldoBanco from './saldo-banco.js';
+import * as despesasMod from './despesas.js';
 
 export const ANO_MINIMO = 2026; // a app só audita dados a partir de 2026 (igual a export-excel.js)
 export const MESES_LBL = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
@@ -242,6 +243,8 @@ async function calcularExercicio(ano, tenants, prestacoes, planosMap, hoje) {
       orcadoTotal_centimos: tot?.despesasTotal || 0,
       linhas: linhasDespesa,
     },
+    // v2.28.19 · notas de crédito (não entram nas despesas: não houve dinheiro)
+    creditos: await despesasMod.creditosResumo(anoStr).catch(() => null),
     resultado: {
       saldoInicial_centimos: tot?.saldoInicial || 0,
       previsto_centimos: tot?.resultadoEsperado ?? null,

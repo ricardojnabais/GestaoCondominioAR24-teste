@@ -8,6 +8,7 @@ import * as despesas from '../../modules/despesas.js';
 import * as rubricas from '../../modules/rubricas.js';
 import * as router from '../router.js';
 import * as modalND from '../modal-nova-despesa.js';
+import * as modalNC from '../modal-nota-credito.js';
 import * as auth from '../../auth/local-auth.js';
 import { icon } from '../icons.js';
 import { formatMoney, formatDate } from '../../utils/format.js';
@@ -44,7 +45,10 @@ export async function render(container) {
               <div class="breadcrumb">Pagamentos do Condomínio</div>
               <h1>Despesas</h1>
             </div>
-            <button class="btn primary" id="btn-new" style="margin-left:auto">+ Despesa</button>
+            <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn" id="btn-nc">+ Nota de crédito</button>
+              <button class="btn primary" id="btn-new">+ Despesa</button>
+            </div>
           </div>
         </div>
 
@@ -63,6 +67,9 @@ export async function render(container) {
   container.querySelector('#hamburger').addEventListener('click', () => router.navigate('admin/home'));
   container.querySelector('#btn-new').addEventListener('click', () => {
     modalND.open({ onSuccess: () => { renderList(); renderFilters(); } });
+  });
+  container.querySelector('#btn-nc').addEventListener('click', () => {
+    modalNC.open({ rubricaId: state.rubricaId, onSuccess: () => renderList() });
   });
 }
 
@@ -141,6 +148,22 @@ async function renderList() {
       </div>
     `;
   }
+  // v2.28.19 · crédito disponível por rúbrica (notas de crédito)
+  const cr = await despesas.creditosResumo(state.ano);
+  const comCredito = cr.porRubrica.filter(l => l.disponivel > 0 || l.emitidoAno || l.usadoAno);
+  if (comCredito.length) {
+    aggHtml += `
+      <div class="rub-summary cred-summary">
+        <div class="rub-summary-head">Crédito (notas de crédito)</div>
+        ${comCredito.map(l => `
+          <div class="rub-row">
+            <div class="rub-name">${l.nome}<div class="cred-sub">${state.ano}: emitido ${formatMoney(l.emitidoAno)} · usado ${formatMoney(l.usadoAno)}</div></div>
+            <div></div>
+            <div class="rub-val cred-val">${formatMoney(l.disponivel)}<span class="rub-pct">disponível</span></div>
+          </div>`).join('')}
+        <div class="cred-nota">Sem movimento bancário: o crédito desconta nos próximos pagamentos da rúbrica.</div>
+      </div>`;
+  }
   containerRef.querySelector('#resumo-rubricas').innerHTML = aggHtml;
 
   if (list.length === 0) {
@@ -166,13 +189,24 @@ async function onClickDespesa(id) {
   const d = (await despesas.listar({ ano: state.ano })).find(x => x.id === id);
   if (!d) return;
 
+  if (d.notaCredito) {
+    const disp = await despesas.creditoDisponivel(d.rubricaId);
+    const info = `Nota de crédito: ${d.descricao}\nRúbrica: ${d.rubricaNome}\nFornecedor: ${d.fornecedor}${d.documento ? '\nDocumento: ' + d.documento : ''}\nCrédito: ${formatMoney(Math.abs(d.credito_centimos))}\nData: ${formatDate(d.data)}\nDisponível na rúbrica: ${formatMoney(disp)}`;
+    if (d.cancelada || d.estornoDe) { alert(info + `\nEstado: ${d.cancelada ? 'CANCELADA' : 'ANULAÇÃO'}`); return; }
+    if (!confirm(info + '\n\nCancelar esta nota de crédito? (só é possível se o crédito ainda não foi usado)')) return;
+    const m = prompt('Motivo do cancelamento:', '');
+    if (m === null) return;
+    try { await despesas.cancelar(d.id, m, auth.getSession()?.operatorName); alert('Nota de crédito cancelada.'); renderList(); }
+    catch (e) { alert('Erro: ' + e.message); }
+    return;
+  }
   if (d.cancelada || d.estornoDe) {
     alert(`Despesa: ${d.descricao}\nValor: ${formatMoney(d.valor_centimos)}\nData: ${formatDate(d.data)}\nEstado: ${d.cancelada ? 'CANCELADA' : 'ESTORNO'}\n${d.motivoCancelamento || ''}`);
     return;
   }
 
   const acao = confirm(
-    `Despesa: ${d.descricao}\nFornecedor: ${d.fornecedor}\nValor: ${formatMoney(d.valor_centimos)}\nData: ${formatDate(d.data)}\nMétodo: ${d.metodoPagamento}\n\nCancelar esta despesa? (cria estorno automaticamente)`
+    `Despesa: ${d.descricao}\nFornecedor: ${d.fornecedor}\nValor pago: ${formatMoney(d.valor_centimos)}${d.creditoUsado_centimos ? `\nPago com crédito: ${formatMoney(d.creditoUsado_centimos)} (volta a ficar disponível se cancelar)` : ''}\nData: ${formatDate(d.data)}\nMétodo: ${d.metodoPagamento}\n\nCancelar esta despesa? (cria estorno automaticamente)`
   );
   if (!acao) return;
 
@@ -189,6 +223,36 @@ async function onClickDespesa(id) {
 }
 
 function buildRow(d) {
+  // v2.28.19 · nota de crédito: linha própria, sem dinheiro
+  if (d.notaCredito) {
+    const anul = !!d.estornoDe;
+    const v = Math.abs(d.credito_centimos || 0);
+    return `
+    <div class="${d.cancelada ? 'mov cancelled' : 'mov'} mov-credito" data-id="${d.id}">
+      <div class="mov-ic in">${icon('ic-quota-in', 'm-ic')}</div>
+      <div class="mov-txt">
+        <div class="mov-title">
+          ${d.cancelada ? '<span class="badge-cancelled">CANC</span> ' : ''}<span class="badge-credito">${anul ? 'ANULAÇÃO NC' : 'NOTA DE CRÉDITO'}</span>
+          ${d.descricao}
+        </div>
+        <div class="mov-meta">${formatDate(d.data)} · ${d.rubricaNome}${d.documento ? ' · ' + d.documento : ''} · sem movimento bancário</div>
+      </div>
+      <div class="mov-val cred">${anul ? '−' : '+'}${formatMoney(v)}<span class="mov-val-sub">crédito</span></div>
+    </div>`;
+  }
+  const linhaCredito = (!d.estornoDe && d.creditoUsado_centimos > 0) ? `
+    <div class="mov mov-credito-uso ${d.cancelada ? 'cancelled' : ''}">
+      <div class="mov-ic"></div>
+      <div class="mov-txt">
+        <div class="mov-title"><span class="badge-credito">CRÉDITO</span> Pago com crédito · ${d.descricao}</div>
+        <div class="mov-meta">${formatDate(d.data)} · ${d.rubricaNome} · sem saída de dinheiro · total da fatura ${formatMoney((d.valor_centimos || 0) + d.creditoUsado_centimos)}</div>
+      </div>
+      <div class="mov-val cred">−${formatMoney(d.creditoUsado_centimos)}<span class="mov-val-sub">crédito</span></div>
+    </div>` : '';
+  return buildRowDespesa(d) + linhaCredito;
+}
+
+function buildRowDespesa(d) {
   const isEstorno = d.estornoDe;
   const isCancelled = d.cancelada;
   const sign = isEstorno ? 'in' : 'out';

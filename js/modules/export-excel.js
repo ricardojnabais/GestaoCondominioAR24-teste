@@ -15,6 +15,7 @@
 import * as store from '../store/local-store.js';
 import * as receipts from './receipts.js';
 import * as quotasLedger from './quotas-ledger.js';
+import * as despesas from './despesas.js';
 import * as analise from './analise.js';
 import * as planos from './planos.js';
 import * as orcamento from './orcamento.js';
@@ -383,10 +384,11 @@ async function addFolhaDespesas(wb, ano) {
   const desp = (await store.queryDocs('pagamentosDespesa', { ano }))
     .sort((a, b) => (a.data || '').localeCompare(b.data || ''));
 
-  setTitle(sheet, `Despesas · ${ano}`, 7);
+  setTitle(sheet, `Despesas · ${ano}`, 8);
 
   const headerRow = 3;
-  const headers = ['Data', 'Rúbrica', 'Fornecedor', 'Descrição', 'Método', 'Valor', 'Estado'];
+  // v2.28.19 · coluna Crédito: notas de crédito (+) e crédito usado em pagamentos (−)
+  const headers = ['Data', 'Rúbrica', 'Fornecedor', 'Descrição', 'Método', 'Valor pago', 'Crédito', 'Estado'];
   headers.forEach((h, i) => sheet.getCell(headerRow, i + 1).value = h);
   styleHeaderRow(sheet, headerRow, headers.length);
 
@@ -395,21 +397,23 @@ async function addFolhaDespesas(wb, ano) {
     sheet.getCell(r, 1).value = d.data || '';
     sheet.getCell(r, 2).value = d.rubricaNome || '';
     sheet.getCell(r, 3).value = d.fornecedor || '';
-    sheet.getCell(r, 4).value = d.descricao || '';
-    sheet.getCell(r, 5).value = d.metodoPagamento || '';
-    sheet.getCell(r, 6).value = centavosToEur(d.valor_centimos);
-    let estado = 'Válida', estadoColor = null;
+    sheet.getCell(r, 4).value = d.notaCredito ? `Nota de crédito${d.documento ? ' n.º ' + d.documento : ''} · ${d.descricao || ''}` : (d.descricao || '');
+    sheet.getCell(r, 5).value = d.notaCredito ? 'Crédito (sem movimento bancário)' : (d.metodoPagamento || '');
+    sheet.getCell(r, 6).value = d.notaCredito ? null : centavosToEur(d.valor_centimos);
+    if (d.notaCredito) sheet.getCell(r, 7).value = centavosToEur(d.credito_centimos);
+    else if (d.creditoUsado_centimos > 0) sheet.getCell(r, 7).value = centavosToEur(-d.creditoUsado_centimos);
+    let estado = d.notaCredito ? 'Nota de crédito' : 'Válida', estadoColor = d.notaCredito ? C.GREEN_LT : null;
     if (d.cancelada)     { estado = 'Cancelada'; estadoColor = C.RED_LT; }
-    else if (d.estornoDe) { estado = 'Estorno'; estadoColor = C.AMBER_LT; }
-    sheet.getCell(r, 7).value = estado;
+    else if (d.estornoDe) { estado = d.notaCredito ? 'Anulação de nota de crédito' : 'Estorno'; estadoColor = C.AMBER_LT; }
+    sheet.getCell(r, 8).value = estado;
     if (estadoColor) {
-      sheet.getCell(r, 7).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: estadoColor } };
+      sheet.getCell(r, 8).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: estadoColor } };
     }
     r++;
   }
   const lastDataRow = r - 1;
   styleDataRows(sheet, headerRow + 1, lastDataRow, headers.length);
-  applyEur(sheet, ['F']);
+  applyEur(sheet, ['F', 'G']);
 
   // Breakdown por rúbrica
   r += 2;
@@ -441,9 +445,32 @@ async function addFolhaDespesas(wb, ano) {
   sheet.getColumn(2).width = 22;
   sheet.getColumn(3).width = 22;
   sheet.getColumn(4).width = 30;
-  sheet.getColumn(5).width = 14;
+  sheet.getColumn(5).width = 18;
   sheet.getColumn(6).width = 12;
   sheet.getColumn(7).width = 12;
+  sheet.getColumn(8).width = 16;
+
+  // v2.28.19 · crédito por rúbrica (notas de crédito)
+  const cr = await despesas.creditosResumo(ano);
+  if (cr.porRubrica.length) {
+    r += 3;
+    sheet.getCell(r, 1).value = 'NOTAS DE CRÉDITO POR RÚBRICA (sem movimento bancário)';
+    sheet.getCell(r, 1).font = { bold: true, size: 12, color: { argb: C.PRIMARY } };
+    r++;
+    ['Rúbrica', `Emitido ${ano}`, `Usado ${ano}`, 'Disponível'].forEach((h, i) => sheet.getCell(r, i + 1).value = h);
+    styleHeaderRow(sheet, r, 4);
+    r++;
+    const ini = r;
+    for (const l of cr.porRubrica) {
+      sheet.getCell(r, 1).value = l.nome;
+      sheet.getCell(r, 2).value = centavosToEur(l.emitidoAno);
+      sheet.getCell(r, 3).value = centavosToEur(l.usadoAno);
+      sheet.getCell(r, 4).value = centavosToEur(l.disponivel);
+      for (const c of [2, 3, 4]) sheet.getCell(r, c).numFmt = EUR_FMT;
+      r++;
+    }
+    styleDataRows(sheet, ini, r - 1, 4);
+  }
 
   applyFreeze(sheet, headerRow);
   sheet.autoFilter = { from: { row: headerRow, column: 1 }, to: { row: lastDataRow, column: headers.length } };
@@ -500,6 +527,7 @@ async function addFolhaBanco(wb, ano) {
     .filter(o => !o.espelhoDeRecibo)   // v2.15 · o espelho não é movimento bancário (o recibo já aparece)
     .map(o => ({ data: o.data, descricao: o.descricao, valor: o.valor_centimos, tipo: o.cancelado ? 'CANCELADO · Outro' : 'Outro Recebimento', origem: o.origem || '' }));
   const desps = (await store.queryDocs('pagamentosDespesa', { ano }))
+    .filter(d => !d.notaCredito && (d.valor_centimos || 0) !== 0)   // v2.28.19 · crédito não é movimento bancário
     .map(d => ({ data: d.data, descricao: d.descricao, valor: d.estornoDe ? Math.abs(d.valor_centimos) : -Math.abs(d.valor_centimos), tipo: d.cancelada ? 'ANULADO · Despesa' : (d.estornoDe ? 'Estorno Despesa (reposição)' : 'Despesa'), origem: d.fornecedor || '' }));
 
   const all = [...recs, ...outros, ...desps].sort((a, b) => (a.data || '').localeCompare(b.data || ''));

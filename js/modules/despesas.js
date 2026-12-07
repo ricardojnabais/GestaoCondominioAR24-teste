@@ -28,7 +28,15 @@ import { todayISO } from '../utils/format.js';
 export async function registar(data, operatorName) {
   // Validações
   if (!data.rubricaId) throw new Error('Falta a rúbrica.');
-  if (!data.valor_centimos || data.valor_centimos <= 0) throw new Error('Valor inválido.');
+  // v2.28.19 · notas de crédito: valor_centimos = parte paga em DINHEIRO (pode ser 0 se
+  // tudo for pago com crédito); creditoUsado_centimos = parte descontada ao crédito.
+  const credito = Math.max(0, Math.round(data.creditoUsado_centimos || 0));
+  const dinheiro = Math.round(data.valor_centimos || 0);
+  if (dinheiro < 0 || (dinheiro + credito) <= 0) throw new Error('Valor inválido.');
+  if (credito > 0) {
+    const disp = await creditoDisponivel(data.rubricaId);
+    if (credito > disp) throw new Error(`Crédito insuficiente nesta rúbrica: disponível ${(disp / 100).toFixed(2).replace('.', ',')} €.`);
+  }
 
   const rubrica = await store.getDoc('rubricas', data.rubricaId);
   if (!rubrica) throw new Error('Rúbrica não encontrada.');
@@ -42,7 +50,9 @@ export async function registar(data, operatorName) {
     rubricaNome: rubrica.nome,
     ano,
     data: dataDespesa,
-    valor_centimos: data.valor_centimos,
+    valor_centimos: dinheiro,
+    creditoUsado_centimos: credito,
+    valorTotal_centimos: dinheiro + credito,
     descricao: data.descricao || rubrica.nome,
     fornecedor: data.fornecedor || rubrica.nome,
     metodoPagamento: data.metodoPagamento || 'transferencia',
@@ -65,6 +75,7 @@ export async function cancelar(despesaId, motivo, operatorName) {
   if (original.cancelada) throw new Error('Despesa já cancelada.');
   if (original.estornoDe) throw new Error('Não é possível cancelar um estorno.');
   await exercicio.assertAberto(original.data || original.ano, 'cancelar despesas');  // v2.15
+  if (original.notaCredito) return cancelarNotaCredito(original, motivo, operatorName);
 
   // Marcar original
   original.cancelada = true;
@@ -80,6 +91,7 @@ export async function cancelar(despesaId, motivo, operatorName) {
     ano: original.ano,
     data: todayISO(),
     valor_centimos: -original.valor_centimos,  // negativo = entrada no saldo
+    creditoUsado_centimos: 0,                  // o crédito da original volta a ficar disponível (a original fica cancelada)
     descricao: `Estorno: ${original.descricao}. ${motivo || ''}`.trim(),
     fornecedor: original.fornecedor,
     metodoPagamento: original.metodoPagamento,
@@ -125,8 +137,122 @@ export async function totalPorRubrica(ano) {
     // v2.12 · o estorno (negativo) NÃO conta: o original cancelado já saiu da soma.
     // Sem isto, cada despesa cancelada era subtraída a dobrar (igual ao bug corrigido em saldo-banco.js).
     if (d.estornoDe || d.tipo === 'estorno') continue;
+    if (d.notaCredito) continue;   // v2.28.19 · nota de crédito não é pagamento
     if (!agg[d.rubricaId]) agg[d.rubricaId] = { nome: d.rubricaNome, total: 0 };
     agg[d.rubricaId].total += d.valor_centimos;
   }
   return agg;
+}
+
+// ─────────────────────────── v2.28.19 · NOTAS DE CRÉDITO ───────────────────────────
+//
+// Uma nota de crédito (NC) é emitida por um fornecedor quando pagámos a mais. Fica guardada
+// em `pagamentosDespesa` com `notaCredito: true`, `valor_centimos: 0` (não há movimento de
+// dinheiro, por isso o saldo bancário, o orçamento e o fecho não mudam) e o valor do
+// crédito em `credito_centimos`.
+// O crédito é por RÚBRICA e passa de ano para ano até ser todo usado:
+//   disponível = Σ NC válidas da rúbrica − Σ creditoUsado das despesas válidas da rúbrica.
+// Uma despesa paga com crédito guarda em `valor_centimos` só a parte em dinheiro e em
+// `creditoUsado_centimos` a parte descontada. Cancelar a despesa devolve o crédito.
+
+const valida = (d) => !d.cancelada && !d.cancelado && !d.estornoDe && d.tipo !== 'estorno';
+
+/** Regista uma nota de crédito numa rúbrica. */
+export async function registarNotaCredito(data, operatorName) {
+  if (!data.rubricaId) throw new Error('Falta a rúbrica.');
+  const valor = Math.round(data.valor_centimos || 0);
+  if (valor <= 0) throw new Error('Valor inválido.');
+  const rubrica = await store.getDoc('rubricas', data.rubricaId);
+  if (!rubrica) throw new Error('Rúbrica não encontrada.');
+  const dataNC = data.data || todayISO();
+  await exercicio.assertAberto(dataNC, 'registar notas de crédito');
+  const doc = {
+    notaCredito: true,
+    rubricaId: data.rubricaId,
+    rubricaNome: rubrica.nome,
+    ano: dataNC.split('-')[0],
+    data: dataNC,
+    valor_centimos: 0,                 // sem saída nem entrada de dinheiro
+    credito_centimos: valor,
+    documento: (data.documento || '').trim() || null,
+    descricao: (data.descricao || '').trim() || `Nota de crédito · ${rubrica.nome}`,
+    fornecedor: (data.fornecedor || '').trim() || rubrica.nome,
+    despesaOrigemId: data.despesaOrigemId || null,
+    metodoPagamento: 'credito',
+    cancelada: false,
+    estornoDe: null,
+    registadoPor: operatorName || null,
+    createdAt: Date.now(),
+  };
+  return await store.setDoc('pagamentosDespesa', doc);
+}
+
+/** Cancela uma NC (só se o crédito ainda não tiver sido usado). */
+async function cancelarNotaCredito(original, motivo, operatorName) {
+  const disp = await creditoDisponivel(original.rubricaId);
+  if (disp < (original.credito_centimos || 0)) {
+    throw new Error('Esta nota de crédito já foi usada (total ou parcialmente). Cancela primeiro as despesas que a usaram.');
+  }
+  original.cancelada = true;
+  original.canceladaEm = Date.now();
+  original.canceladaPor = operatorName || null;
+  original.motivoCancelamento = motivo || 'Cancelada pelo administrador';
+  await store.setDoc('pagamentosDespesa', original);
+  return await store.setDoc('pagamentosDespesa', {
+    notaCredito: true,
+    rubricaId: original.rubricaId,
+    rubricaNome: original.rubricaNome,
+    ano: original.ano,
+    data: todayISO(),
+    valor_centimos: 0,
+    credito_centimos: -(original.credito_centimos || 0),
+    descricao: `Anulação: ${original.descricao}. ${motivo || ''}`.trim(),
+    fornecedor: original.fornecedor,
+    metodoPagamento: 'credito',
+    cancelada: false,
+    estornoDe: original.id,
+    registadoPor: operatorName || null,
+    createdAt: Date.now(),
+  });
+}
+
+/** Crédito disponível numa rúbrica (todas as datas). */
+export async function creditoDisponivel(rubricaId) {
+  const todas = await store.listDocs('pagamentosDespesa');
+  let disp = 0;
+  for (const d of todas) {
+    if (d.rubricaId !== rubricaId || !valida(d)) continue;
+    if (d.notaCredito) disp += d.credito_centimos || 0;
+    else disp -= d.creditoUsado_centimos || 0;
+  }
+  return Math.max(0, disp);
+}
+
+/**
+ * Resumo do crédito por rúbrica, para as listas e as análises.
+ * @param {string} [ano] se indicado, calcula também o emitido e o usado nesse ano
+ * @returns {Promise<{ porRubrica: Array<{rubricaId,nome,emitido,usado,disponivel,emitidoAno,usadoAno}>,
+ *                     totais: {emitido,usado,disponivel,emitidoAno,usadoAno} }>}
+ */
+export async function creditosResumo(ano) {
+  const a = ano ? String(ano) : null;
+  const todas = await store.listDocs('pagamentosDespesa');
+  const mapa = {};
+  const linha = (d) => (mapa[d.rubricaId] ||= { rubricaId: d.rubricaId, nome: d.rubricaNome || '—', emitido: 0, usado: 0, disponivel: 0, emitidoAno: 0, usadoAno: 0 });
+  for (const d of todas) {
+    if (!valida(d)) continue;
+    const doAno = a && String(d.ano || (d.data || '').slice(0, 4)) === a;
+    if (d.notaCredito) {
+      const l = linha(d); l.emitido += d.credito_centimos || 0; if (doAno) l.emitidoAno += d.credito_centimos || 0;
+    } else if (d.creditoUsado_centimos > 0) {
+      const l = linha(d); l.usado += d.creditoUsado_centimos; if (doAno) l.usadoAno += d.creditoUsado_centimos;
+    }
+  }
+  const porRubrica = Object.values(mapa).map(l => ({ ...l, disponivel: Math.max(0, l.emitido - l.usado) }))
+    .sort((x, y) => y.disponivel - x.disponivel || y.emitido - x.emitido);
+  const totais = porRubrica.reduce((t, l) => {
+    for (const k of ['emitido', 'usado', 'disponivel', 'emitidoAno', 'usadoAno']) t[k] += l[k];
+    return t;
+  }, { emitido: 0, usado: 0, disponivel: 0, emitidoAno: 0, usadoAno: 0 });
+  return { porRubrica, totais };
 }
