@@ -15,6 +15,7 @@ import { formatMoney, formatDate } from '../../utils/format.js';
 import * as orcamento from '../../modules/orcamento.js';
 import * as quotasLedger from '../../modules/quotas-ledger.js';
 import * as dg from '../dash-graficos.js';
+import { GRUPOS_ADMIN } from '../drawer.js';
 import * as manut from '../../modules/manutencoes.js';
 import * as emAberto from '../../modules/em-aberto.js';
 import * as migracoes from '../../modules/migracoes.js';
@@ -219,11 +220,8 @@ async function refreshSaldo(container, naoLidas = 0) {
     { nome: 'Entradas', cor: dg.COR_ENTRADAS, valores: meses.map(m => m.receitas_centimos) },
     { nome: 'Saídas', cor: dg.COR_SAIDAS, valores: meses.map(m => m.despesas_centimos) },
   ];
-  const ir = [
-    ['admin/quotas', 'Quotas'], ['admin/em-aberto', 'Em aberto'], ['admin/planos', 'Planos'], ['admin/banco', 'Banco'],
-    ['admin/analise', 'Análise'], ['admin/orcamento', 'Orçamento'], ['admin/manutencao', 'Agenda'],
-    ['admin/comunicacoes', 'Comunicações', naoLidas], ['admin/simulador', 'Simulador'], ['admin/definicoes', 'Definições'],
-  ];
+  // v2.28.26 · "Ir para" com os mesmos grupos do menu
+  const grupos = GRUPOS_ADMIN;
 
   el.innerHTML = `
     <a class="dh-card dh-saldo" data-route="admin/banco" href="#">
@@ -263,7 +261,8 @@ async function refreshSaldo(container, naoLidas = 0) {
         <button class="btn" data-route="admin/recibos">Recibos</button>
       </div>
       <span class="dh-lbl" style="margin-top:6px">Ir para</span>
-      <div class="dh-ir">${ir.map(([r, n, b]) => `<a href="#" data-route="${r}"><span>${n}</span>${b ? `<span class="b">${b}</span>` : '<span aria-hidden="true">›</span>'}</a>`).join('')}</div>
+      ${grupos.map(g => `<div class="dh-ir-g">${g.label}</div>
+      <div class="dh-ir">${g.itens.map(it => { const b = it.route === 'admin/comunicacoes' ? naoLidas : 0; return `<a href="#" data-route="${it.route}"><span>${it.label}</span>${b ? `<span class="b">${b}</span>` : '<span aria-hidden="true">›</span>'}</a>`; }).join('')}</div>`).join('')}
       <div id="ck-portal" class="ck-portal" style="text-align:left">${portalAntes || 'A atualizar o portal dos condóminos…'}</div>
     </section>
   `;

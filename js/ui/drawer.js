@@ -85,36 +85,49 @@ export async function open(role) {
 
 // ───────────────────────── ITEMS ─────────────────────────
 
+// v2.28.26 · menu organizado por temas (7 grupos)
+export const GRUPOS_ADMIN = [
+  { label: 'Recebimentos', itens: [
+    { route: 'admin/quotas',          icon: 'ic-quota-in',    label: 'Quotas' },
+    { route: 'admin/recibos',         icon: 'ic-receipt',     label: 'Recibos' },
+    { route: 'admin/planos',          icon: 'ic-quota-in',    label: 'Planos de pagamento' },
+    { route: 'admin/em-aberto',       icon: 'ic-payment-out', label: 'Em aberto' },
+    { route: 'admin/avisos',          icon: 'ic-receipt',     label: 'Avisos de atraso' },
+    { route: 'admin/declaracoes',     icon: 'ic-receipt',     label: 'Declarações' },
+  ] },
+  { label: 'Pagamentos', itens: [
+    { route: 'admin/despesas',        icon: 'ic-payment-out', label: 'Despesas e notas de crédito' },
+    { route: 'admin/despesas-mensal', icon: 'ic-dashboard',   label: 'Mapa mensal de despesas' },
+    { route: 'admin/banco',           icon: 'ic-bank',        label: 'Situação bancária' },
+  ] },
+  { label: 'Assembleia', itens: [
+    { route: 'admin/reunioes',        icon: 'ic-calendar',    label: 'Reuniões' },
+    { route: 'admin/orcamento',       icon: 'ic-quota-in',    label: 'Orçamento' },
+    { route: 'admin/fecho',           icon: 'ic-calendar',    label: 'Fecho do exercício' },
+  ] },
+  { label: 'Análise', itens: [
+    { route: 'admin/analise',         icon: 'ic-dashboard',   label: 'Análise' },
+    { route: 'admin/simulador',       icon: 'ic-dashboard',   label: 'Simulador de repartição' },
+  ] },
+  { label: 'Condóminos', itens: [
+    { route: 'admin/condominos',      icon: 'ic-settings',    label: 'Condóminos' },
+    { route: 'admin/comunicacoes',    icon: 'ic-chat',        label: 'Comunicações' },
+  ] },
+  { label: 'Prédio e definições', itens: [
+    { route: 'admin/manutencao',      icon: 'ic-calendar',    label: 'Agenda e manutenção' },
+    { route: 'admin/definicoes-dados',icon: 'ic-settings',    label: 'Dados do condomínio' },
+    { route: 'admin/rubricas',        icon: 'ic-settings',    label: 'Rúbricas' },
+    { route: 'admin/importar-dados',  icon: 'ic-settings',    label: 'Cópia de segurança / importar' },
+  ] },
+];
+
 async function buildAdminItems() {
-  return [
-    { route: 'admin/home',           icon: 'ic-home',         label: 'Início' },
-    { sep: true, label: 'Operações' },
-    { route: 'admin/quotas',         icon: 'ic-quota-in',     label: 'Quotas' },
-    { route: 'admin/recibos',        icon: 'ic-receipt',      label: 'Recibos' },
-    { route: 'admin/declaracoes',    icon: 'ic-receipt',      label: 'Declarações' },
-    { route: 'admin/banco',          icon: 'ic-bank',         label: 'Situação Bancária' },
-    { route: 'admin/despesas',       icon: 'ic-payment-out',  label: 'Despesas' },
-    { route: 'admin/planos',         icon: 'ic-quota-in',     label: 'Planos de Pagamento' },
-    { route: 'admin/em-aberto',      icon: 'ic-payment-out',  label: 'Em Aberto' },
-    { route: 'admin/avisos',         icon: 'ic-receipt',      label: 'Avisos de Atraso' },
-    { sep: true, label: 'Visão e Gestão' },
-    { route: 'admin/analise',        icon: 'ic-dashboard',    label: 'Análise' },
-    { route: 'admin/despesas-mensal',icon: 'ic-dashboard',    label: 'Mapa Mensal de Despesas' },
-    { route: 'admin/orcamento',      icon: 'ic-quota-in',     label: 'Orçamento' },
-    { route: 'admin/reuniao',        icon: 'ic-calendar',     label: 'Preparação da Reunião' },
-    { route: 'admin/fecho',          icon: 'ic-calendar',     label: 'Fecho de Exercício' },   // v2.15
-    { route: 'admin/simulador',      icon: 'ic-dashboard',    label: 'Simulador de repartição' },   // v2.28.20
-    { route: 'admin/comunicacoes',   icon: 'ic-chat',         label: 'Comunicações' },
-    { route: 'admin/manutencao',     icon: 'ic-calendar',     label: 'Agenda' },
-    { sep: true, label: 'Definições' },
-    { route: 'admin/condominos',     icon: 'ic-settings',     label: 'Condóminos' },
-    // 'Acessos ao Portal' (admin/utilizadores) APOSENTADO na v2.2 ·
-    // a gestão de contas faz-se agora em "Condóminos" + script gerir-contas.js.
-    // A rota continua registada mas sem entrada no menu (sistema 'users' legado).
-    { route: 'admin/rubricas',       icon: 'ic-settings',     label: 'Rúbricas' },
-    { route: 'admin/definicoes-dados', icon: 'ic-settings',   label: 'Dados do Condomínio' },
-    { route: 'admin/importar-dados', icon: 'ic-settings',     label: 'Importar Dados (JSON)' }
-  ];
+  const out = [{ route: 'admin/home', icon: 'ic-home', label: 'Início' }];
+  for (const g of GRUPOS_ADMIN) {
+    out.push({ sep: true, label: g.label });
+    out.push(...g.itens);
+  }
+  return out;
 }
 
 async function buildCondominoItems(tenantId) {
@@ -130,6 +143,7 @@ async function buildCondominoItems(tenantId) {
     { route: 'condomino/comunicacoes', icon: 'ic-chat',         label: 'Mensagens', badge: naoLidas },
     { sep: true, label: 'Condomínio' },
     { route: 'condomino/contas',   icon: 'ic-bank',         label: 'Contas do prédio' },
+    { route: 'condomino/assembleia', icon: 'ic-calendar',   label: 'Assembleia e orçamento' },   // v2.28.26
     { sep: true, label: 'Conta Pessoal' },
     { route: 'condomino/dados',    icon: 'ic-settings',     label: 'Os Meus Dados' }
   ];
