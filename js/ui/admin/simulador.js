@@ -70,7 +70,7 @@ export async function render(container) {
         <section class="dh-card sim-form">
           <div class="sim-aviso">Simulação: <strong>não fica registada nas contas</strong>. Para guardar, exporte para Excel.</div>
           <div class="field">
-            <label for="sim-desc">Tipo de simulação</label>
+            <label for="sim-desc">Título da simulação</label>
             <input type="text" id="sim-desc" maxlength="80" placeholder="ex: Reparação da garagem" value="${esc(state.descricao)}">
           </div>
           <div class="field-row">
@@ -139,7 +139,7 @@ export async function render(container) {
   container.querySelector('#sim-desc').addEventListener('input', (e) => { state.descricao = e.target.value; desenhar(); });
   container.querySelector('#btn-excel').addEventListener('click', async () => {
     try {
-      if (!state.descricao.trim() && !confirm('A simulação não tem descrição. Exportar mesmo assim?')) return;
+      if (!state.descricao.trim() && !confirm('A simulação não tem título. Exportar mesmo assim?')) return;
       await exportarSimulacao(ultimo);
     } catch (e) { alert('Erro: ' + e.message); }
   });

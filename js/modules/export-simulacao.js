@@ -22,7 +22,7 @@ export async function exportarSimulacao(sim) {
   const modoTxt = sim.modo === 'permilagem' ? 'Por permilagem' : `Partes iguais (${sim.linhas.length} frações)`;
 
   ws.mergeCells('A1:D1');
-  ws.getCell('A1').value = `Simulação de repartição · ${sim.descricao || 'sem descrição'}`;
+  ws.getCell('A1').value = `Simulação de repartição · ${sim.descricao || 'sem título'}`;
   ws.getCell('A1').font = { bold: true, size: 14, color: { argb: 'FF1E54C7' } };
   ws.getRow(1).height = 26;
   ws.mergeCells('A2:D2');
