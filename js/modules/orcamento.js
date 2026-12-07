@@ -290,7 +290,31 @@ export function recalcularDespesas(orc) {
   for (const [rid, val] of Object.entries(base)) {
     out[rid] = Math.round(val * (1 + pct / 100));
   }
+  // v2.28.23 · rúbricas novas (sem realizado no ano anterior) mantêm o valor escrito
+  for (const [rid, val] of Object.entries(orc.despesas?.porRubrica || {})) {
+    if (!(rid in out)) out[rid] = val;
+  }
   return out;
+}
+
+/**
+ * v2.28.23 · Contexto do ano anterior para preparar o orçamento:
+ * orçamentado (versão aprovada) e realizado até hoje, por rúbrica.
+ */
+export async function contextoAnoAnterior(ano) {
+  const anoAnt = String(parseInt(ano, 10) - 1);
+  const todos = await store.queryDocs('orcamentos', { ano: anoAnt });
+  const aprovado = todos.filter(o => o.estado === 'aprovado').sort((a, b) => (b.versao || 0) - (a.versao || 0))[0] || null;
+  const totais = await despesas.totalPorRubrica(anoAnt);
+  const realizado = {};
+  for (const [rid, t] of Object.entries(totais)) realizado[rid] = t.total || 0;
+  return {
+    anoAnt,
+    temOrcamento: !!aprovado,
+    orcado: { ...(aprovado?.despesas?.porRubrica || {}) },
+    orcadoManuais_centimos: (aprovado?.despesas?.manuais || []).reduce((s, m) => s + (m.valor_centimos || 0), 0),
+    realizado,
+  };
 }
 
 export function calcularTotais(orc) {

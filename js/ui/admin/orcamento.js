@@ -136,13 +136,16 @@ async function renderBody() {
   const totais = orcamento.calcularTotais(orc);
   const editable = orc.estado === 'rascunho';
   const rubsLista = await rubricas.listar();
+  // v2.28.23 · orçamentado e realizado (até hoje) do ano anterior
+  const ctxAnt = await orcamento.contextoAnoAnterior(orc.ano).catch(() => null);
+  if (ctxAnt && editable) orc.despesas.realizadoAnoAnt = { ...(orc.despesas.realizadoAnoAnt || {}), ...ctxAnt.realizado };
 
   bodyEl.innerHTML = `
     ${renderEstadoBanner(orc, historico)}
     ${renderResumo(totais, editable, orc)}
     ${renderQuotas(orc, editable)}
     ${renderOutrasReceitas(orc, editable)}
-    ${renderDespesasRubricas(orc, rubsLista, editable)}
+    ${renderDespesasRubricas(orc, rubsLista, editable, ctxAnt)}
     ${renderDespesasManuais(orc, editable)}
     ${renderObservacoes(orc, editable)}
     ${renderActions(orc, editable)}
@@ -313,27 +316,36 @@ function renderOutrasReceitas(orc, editable) {
   `;
 }
 
-function renderDespesasRubricas(orc, rubsLista, editable) {
+function renderDespesasRubricas(orc, rubsLista, editable, ctx) {
   const anoAnt = String(parseInt(orc.ano, 10) - 1);
   const ativas = rubsLista.filter(r => !r.terminadaEm);
-  const realizadoAnt = orc.despesas?.realizadoAnoAnt || {};
+  const realizadoAnt = ctx?.realizado || orc.despesas?.realizadoAnoAnt || {};
+  const orcadoAnt = ctx?.orcado || {};
   const porRub = orc.despesas?.porRubrica || {};
   const pctMassa = orc.despesas?.incrementoPctMassa || 0;
+  const anoAntCorrente = Number(anoAnt) === new Date().getFullYear();
+  let tOrc = 0, tReal = 0, tNovo = 0;
 
   const rows = ativas.map(r => {
     const ant = realizadoAnt[r.id] || 0;
+    const orcAnt = orcadoAnt[r.id] || 0;
     const novo = porRub[r.id] || 0;
-    const variacao = ant > 0 ? Math.round((novo - ant) / ant * 100) : null;
+    tOrc += orcAnt; tReal += ant; tNovo += novo;
+    // variação face ao orçamentado do ano anterior (ou ao realizado, se não havia orçamento para a rúbrica)
+    const refVar = orcAnt || ant;
+    const variacao = refVar > 0 ? Math.round((novo - refVar) / refVar * 100) : null;
+    const execPct = orcAnt > 0 ? Math.round(ant / orcAnt * 100) : null;
     return `
       <tr data-rid="${r.id}">
-        <td class="td-rub-name">${escapeHtml(r.nome)}</td>
-        <td class="num">${formatMoney(ant)}</td>
+        <td class="td-rub-name">${escapeHtml(r.nome)}${!orcAnt && !ant ? ' <span class="orc-nova">nova</span>' : ''}</td>
+        <td class="num">${orcAnt ? formatMoney(orcAnt) : '<span class="orc-mut">—</span>'}</td>
+        <td class="num">${formatMoney(ant)}${execPct !== null ? `<span class="orc-exec ${execPct > 100 ? 'acima' : ''}">${execPct}%</span>` : ''}</td>
         <td class="num">
           ${editable
             ? `<input type="text" class="td-rub-val" data-rid="${r.id}" value="${centavosToEur(novo)}">`
             : `<span>${formatMoney(novo)}</span>`}
           ${variacao !== null && variacao !== 0
-            ? `<span class="tq-var ${variacao > 0 ? 'var-up' : 'var-down'}">${variacao > 0 ? '+' : ''}${variacao}%</span>`
+            ? `<span class="tq-var ${variacao > 0 ? 'var-up' : 'var-down'}" title="Face ao ${orcAnt ? 'orçamentado' : 'realizado'} de ${anoAnt}">${variacao > 0 ? '+' : ''}${variacao}%</span>`
             : ''}
         </td>
       </tr>
@@ -341,19 +353,27 @@ function renderDespesasRubricas(orc, rubsLista, editable) {
   }).join('');
 
   const semAtivas = ativas.length === 0
-    ? `<p class="orc-help" style="color:var(--text-muted)">Sem rúbricas ativas. Cria-as em <em>Definições → Rúbricas</em>.</p>`
+    ? `<p class="orc-help" style="color:var(--text-muted)">Sem rúbricas ativas. Usa "+ Adicionar rúbrica" ou cria-as em <em>Definições → Rúbricas</em>.</p>`
     : '';
+  const notaOrc = ctx && !ctx.temOrcamento ? ` Não há orçamento aprovado de ${anoAnt}.` : '';
+  const notaManuais = ctx?.orcadoManuais_centimos ? ` O orçamento de ${anoAnt} tinha ainda ${formatMoney(ctx.orcadoManuais_centimos)} em despesas manuais (fora desta tabela).` : '';
 
   return `
     <div class="orc-section">
       <h3>Despesas Previstas por Rúbrica</h3>
-      <p class="orc-help">Pré-preenchidas com o realizado em ${anoAnt}. Aplica majoração em massa ou edita cada uma.</p>
+      <p class="orc-help">Comparação com o orçamentado e o realizado ${anoAntCorrente ? 'até hoje ' : ''}em ${anoAnt}. Previsto pré-preenchido com o realizado; aplica majoração em massa (sobre o realizado ou o orçamentado) ou edita cada uma. A variação % compara com o orçamentado de ${anoAnt}.${notaOrc}${notaManuais}</p>
 
       ${editable && ativas.length > 0 ? `
         <div class="orc-control-line">
           <label>Majoração em massa
             <input type="text" class="ctrl-input" id="d-pct" value="${pctMassa}" placeholder="0">
             <span class="unit">%</span>
+          </label>
+          <label>Sobre
+            <select class="ctrl-input" id="d-base">
+              <option value="realizado" ${orc.despesas?.baseMassa !== 'orcado' ? 'selected' : ''}>Realizado ${anoAnt}</option>
+              <option value="orcado" ${orc.despesas?.baseMassa === 'orcado' ? 'selected' : ''}>Orçamentado ${anoAnt}</option>
+            </select>
           </label>
           <button class="btn" id="btn-recalc-despesas">↻ Aplicar a todas</button>
         </div>
@@ -362,18 +382,28 @@ function renderDespesasRubricas(orc, rubsLista, editable) {
       ${semAtivas}
       ${ativas.length > 0 ? `
         <div class="tab-quotas-wrap">
-          <table class="tab-quotas">
+          <table class="tab-quotas tab-orc-rub">
             <thead>
               <tr>
                 <th>Rúbrica</th>
-                <th class="num">Realizado ${anoAnt}</th>
+                <th class="num">Orçamentado ${anoAnt}</th>
+                <th class="num">Realizado ${anoAnt}${anoAntCorrente ? ' (até hoje)' : ''}</th>
                 <th class="num">Previsto ${orc.ano}</th>
               </tr>
             </thead>
             <tbody>${rows}</tbody>
+            <tfoot>
+              <tr>
+                <td class="tq-tot-lbl">Total</td>
+                <td class="num"><strong>${formatMoney(tOrc)}</strong></td>
+                <td class="num"><strong>${formatMoney(tReal)}</strong></td>
+                <td class="num"><strong>${formatMoney(tNovo)}</strong></td>
+              </tr>
+            </tfoot>
           </table>
         </div>
       ` : ''}
+      ${editable ? `<button class="btn ghost" id="btn-rub-add" style="margin-top:10px">+ Adicionar rúbrica</button>` : ''}
     </div>
   `;
 }
@@ -461,6 +491,9 @@ function bindEvents() {
     const btnDmAdd = containerRef.querySelector('#btn-dm-add');
     if (btnDmAdd) btnDmAdd.addEventListener('click', addManual);
 
+    const btnRubAdd = containerRef.querySelector('#btn-rub-add');
+    if (btnRubAdd) btnRubAdd.addEventListener('click', addRubrica);
+
     containerRef.querySelectorAll('[data-action="rec-del"]').forEach(btn => {
       btn.addEventListener('click', (e) => {
         const id = e.target.closest('.rec-row').dataset.id;
@@ -500,7 +533,20 @@ async function recalcDespesas() {
   const orc = state.orcamento;
   const pct = parseFloat((containerRef.querySelector('#d-pct').value || '0').replace(',', '.')) || 0;
   orc.despesas.incrementoPctMassa = pct;
-  orc.despesas.porRubrica = orcamento.recalcularDespesas(orc);
+  // v2.28.23 · base da majoração: realizado (por defeito) ou orçamentado do ano anterior
+  const baseSel = containerRef.querySelector('#d-base')?.value || 'realizado';
+  orc.despesas.baseMassa = baseSel;
+  if (baseSel === 'orcado') {
+    const ctx = await orcamento.contextoAnoAnterior(orc.ano).catch(() => null);
+    const out = { ...(orc.despesas.porRubrica || {}) };
+    for (const rid of Object.keys(out)) {
+      const base = ctx?.orcado?.[rid] ?? ctx?.realizado?.[rid] ?? orc.despesas.realizadoAnoAnt?.[rid];
+      if (base) out[rid] = Math.round(base * (1 + pct / 100));
+    }
+    orc.despesas.porRubrica = out;
+  } else {
+    orc.despesas.porRubrica = orcamento.recalcularDespesas(orc);
+  }
   await orcamento.atualizar(orc.id, { despesas: orc.despesas });
   await renderBody();
 }
@@ -519,6 +565,21 @@ async function removeReceita(id) {
   orc.outrasReceitas = (orc.outrasReceitas || []).filter(r => r.id !== id);
   await orcamento.atualizar(orc.id, { outrasReceitas: orc.outrasReceitas });
   renderBody();
+}
+
+// v2.28.23 · nova rúbrica a partir do orçamento (fica disponível também nas despesas)
+async function addRubrica() {
+  const nome = prompt('Nome da nova rúbrica (ex: Pintura da fachada):', '');
+  if (!nome || !nome.trim()) return;
+  await guardarSilencioso();
+  try {
+    const nova = await rubricas.criar({ nome: nome.trim() }, auth.getSession()?.operatorName);
+    const orc = state.orcamento;
+    orc.despesas.porRubrica = { ...(orc.despesas.porRubrica || {}), [nova.id]: 0 };
+    await orcamento.atualizar(orc.id, { despesas: orc.despesas });
+    await renderBody();
+    containerRef.querySelector(`.td-rub-val[data-rid="${nova.id}"]`)?.focus();
+  } catch (e) { alert('Erro: ' + e.message); }
 }
 
 async function addManual() {

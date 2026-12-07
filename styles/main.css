@@ -3940,3 +3940,11 @@ a.dh-card:hover { border-color: #CBD5E1; }
 .sim-titulo { font-size: 18px; font-weight: 800; color: #0F172A; margin: 0 0 6px; }
 .pc-sim .sim-form > .field { margin-bottom: 12px; }
 @media print { #btn-excel { display: none !important; } }
+
+/* v2.28.23 · orçamento: orçamentado e realizado do ano anterior */
+.orc-exec { display: block; font-size: 11px; font-weight: 700; color: #5B6B80; }
+.orc-exec.acima { color: var(--red, #BE123C); }
+.orc-mut { color: #94A3B8; }
+.orc-nova { display: inline-block; font-size: 10.5px; font-weight: 800; padding: 1px 6px; border-radius: 6px; background: #EEF2FF; color: #1E54C7; vertical-align: 1px; }
+.tab-orc-rub tfoot td { border-top: 2px solid #CBD5E1; padding-top: 10px; }
+.orc-control-line #d-base { min-width: 175px; }
