@@ -11,10 +11,11 @@ import * as router from '../router.js';
 import * as receipts from '../../modules/receipts.js';
 import * as quotasLedger from '../../modules/quotas-ledger.js';
 import * as emAberto from '../../modules/em-aberto.js';
+import * as reunioes from '../../modules/reunioes.js';
 import * as comunicacoes from '../../modules/comunicacoes.js';
 import * as condominioInfo from '../../modules/condominio-info.js';
 
-import { formatMoney, currentMonthRef, monthsOfYear } from '../../utils/format.js';
+import { formatMoney, formatDate, currentMonthRef, monthsOfYear } from '../../utils/format.js';
 
 /** IBAN do condomínio (reserva, se ainda não estiver em Dados do condomínio). */
 const IBAN_RESERVA = 'PT50 0010 0000 3632 2570 0014 4';
@@ -33,6 +34,10 @@ export async function render(container) {
   const ano = new Date().getFullYear().toString();
   const quotaMensal = tenant?.rentByYear?.[ano] || 0;
   const naoLidas = await comunicacoes.contagemNaoLidasCondomino(tenantId);
+  // v2.28.26 · assembleia publicada (convocatória / orçamento proposto / resultados)
+  let asm = null;
+  try { asm = await reunioes.lerPublico(); } catch (e) { /* sem assembleia */ }
+  const asmVisivel = asm && (asm.convocatoria || asm.orcamento || asm.resultados || asm.ata);
 
   // KPIs pessoais
   const saldo = await receipts.saldoCondomino(tenantId);
@@ -128,6 +133,14 @@ export async function render(container) {
           </div>
           <div class="pt-txt pt-muted">Na descrição da transferência escreva: <strong>${escapeHtml(refPag)}</strong></div>
         </section>` : ''}
+
+        ${asmVisivel ? `
+        <a class="pt-card pt-msg" data-route="condomino/assembleia" href="#" style="border-color:#C7D2FE">
+          <div class="pt-cap" style="color:#1E54C7">${asm.resultados ? 'Assembleia realizada' : 'Assembleia de condóminos'}</div>
+          <div class="pt-strong">${formatDate(asm.data)} · ${escapeHtml(asm.hora || '')} · ${escapeHtml(asm.local || '')}</div>
+          <div class="pt-txt">${asm.resultados ? 'Veja os resultados das votações' + (asm.ata ? ' e a ata' : '') + '.' : (asm.orcamento ? 'Ordem de trabalhos e orçamento proposto para ' + escapeHtml(asm.orcamento.ano) + '.' : 'Ordem de trabalhos.')}</div>
+          <span class="pt-link">Ver ›</span>
+        </a>` : ''}
 
         <nav class="pt-tiles" aria-label="Menu">
           <a class="pt-tile pt-tile-primary" data-route="condomino/conta" href="#">
