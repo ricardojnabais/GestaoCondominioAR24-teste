@@ -314,10 +314,9 @@ function folhaPrevReal(wb, d) {
   r = seccao(ws, r, 'Resultado', 6);
   r = header(ws, r, ['', 'Previsto', 'Real']);
   const res = ex.resultado;
-  r = linha(ws, r, ['Saldo inicial', eur(res.saldoInicial_centimos), eur(res.saldoInicial_centimos)], { eurCols: [2, 3] });
+  r = linha(ws, r, ['Saldo bancário inicial (à ordem + poupança)', eur(res.saldoInicial_centimos), eur(res.saldoInicial_centimos)], { eurCols: [2, 3] });
   r = linha(ws, r, ['+ Receitas', eur(ex.receitas.orcadoTotal_centimos), eur(ex.receitas.total_centimos)], { eurCols: [2, 3] });
   r = linha(ws, r, ['− Despesas', eur(-ex.despesas.orcadoTotal_centimos), eur(-ex.despesas.total_centimos)], { eurCols: [2, 3] });
-  if (orc?.totais?.fundoReserva) r = linha(ws, r, ['− Fundo de reserva', eur(-orc.totais.fundoReserva), null], { eurCols: [2, 3] });
   r = linha(ws, r, ['= Saldo final', res.previsto_centimos === null ? '—' : eur(res.previsto_centimos), eur(res.real_centimos)], { eurCols: [2, 3] });
   total(ws, r - 1, 3);
   r++;
@@ -340,7 +339,9 @@ function folhaOrcamentoSeguinte(wb, d, nomes) {
   }
   const t = o.totais;
   r = seccao(ws, r, `Conta condomínio a 01 de janeiro ${o.ano}`, 6);
-  r = linha(ws, r, ['Saldo inicial transitado', eur(t.saldoInicial)], { eurCols: [2] });
+  r = linha(ws, r, ['Saldo conta à ordem esperado a 1 de janeiro', eur(t.saldoInicial)], { eurCols: [2] });
+  r = linha(ws, r, ['Saldo conta poupança esperado a 1 de janeiro', eur(t.saldoPoupanca ?? t.fundoReserva ?? 0)], { eurCols: [2] });
+  r = linha(ws, r, ['Saldo bancário esperado a 1 de janeiro', eur(t.saldoBancarioInicial ?? (t.saldoInicial + (t.fundoReserva || 0)))], { eurCols: [2], bold: true });
 
   r++;
   r = seccao(ws, r, `Receitas ${o.ano}`, 6);
@@ -358,7 +359,6 @@ function folhaOrcamentoSeguinte(wb, d, nomes) {
       x.realizadoAnoAnt_centimos == null ? null : eur(x.realizadoAnoAnt_centimos)], { eurCols: [2, 3], zebra: i % 2 === 0 });
   }
   r = linha(ws, r, [`Total de despesas estimadas ${o.ano}`, eur(t.despesasTotal)], { eurCols: [2], bold: true }); total(ws, r - 1, 3);
-  if (t.fundoReserva) r = linha(ws, r, ['Fundo de reserva', eur(t.fundoReserva)], { eurCols: [2] });
 
   r++;
   r = linha(ws, r, [`Saldo final estimado ${o.ano}`, eur(t.resultadoEsperado)], { eurCols: [2], bold: true });

@@ -7,7 +7,7 @@
  *  - Outras Receitas (lista livre)
  *  - Despesas por Rúbrica (pré-preenchidas, majoração %, edição individual)
  *  - Despesas Manuais (lista livre)
- *  - Saldo Inicial + Fundo de Reserva + Observações
+ *  - Saldo conta à ordem + saldo conta poupança a 1 de janeiro (v2.28.24) + Observações
  *  - Ações (Gravar / Aprovar / Editar versão / Descartar)
  */
 
@@ -175,10 +175,20 @@ function renderResumo(t, editable, orc) {
   return `
     <div class="orc-resumo">
       <div class="resumo-line">
-        <span class="rl-label">Saldo Inicial Transitado</span>
+        <span class="rl-label">Saldo conta à ordem esperado a 1 de janeiro</span>
         ${editable
           ? `<input type="text" class="rl-input" id="r-saldo-inicial" value="${centavosToEur(t.saldoInicial)}">`
           : `<span class="rl-val">${formatMoney(t.saldoInicial)}</span>`}
+      </div>
+      <div class="resumo-line">
+        <span class="rl-label">+ Saldo conta poupança esperado a 1 de janeiro</span>
+        ${editable
+          ? `<input type="text" class="rl-input" id="r-fundo" value="${centavosToEur(t.saldoPoupanca)}">`
+          : `<span class="rl-val">${formatMoney(t.saldoPoupanca)}</span>`}
+      </div>
+      <div class="resumo-line resumo-sub">
+        <span class="rl-label">= Saldo bancário esperado a 1 de janeiro</span>
+        <span class="rl-val">${formatMoney(t.saldoBancarioInicial)}</span>
       </div>
       <div class="resumo-line">
         <span class="rl-label">+ Quotas Previstas (anual)</span>
@@ -195,12 +205,6 @@ function renderResumo(t, editable, orc) {
       <div class="resumo-line">
         <span class="rl-label">− Despesas Manuais</span>
         <span class="rl-val negative">${formatMoney(t.despesasManuais)}</span>
-      </div>
-      <div class="resumo-line">
-        <span class="rl-label">− Fundo de Reserva</span>
-        ${editable
-          ? `<input type="text" class="rl-input" id="r-fundo" value="${centavosToEur(t.fundoReserva)}">`
-          : `<span class="rl-val negative">${formatMoney(t.fundoReserva)}</span>`}
       </div>
       <div class="resumo-line resumo-total ${resCls}">
         <span class="rl-label">= Resultado Esperado</span>
