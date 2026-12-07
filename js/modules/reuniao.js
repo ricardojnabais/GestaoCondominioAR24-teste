@@ -284,14 +284,15 @@ async function calcularOrcamentoSeguinte(anoSeg, tenants) {
     }))
     .sort((a, b) => b.valor_centimos - a.valor_centimos);
   for (const m of (orc.despesas?.manuais || [])) {
-    despesas.push({ nome: m.descricao, valor_centimos: m.valor_centimos || 0, realizadoAnoAnt_centimos: null, manual: true });
+    despesas.push({ nome: m.descricao, valor_centimos: m.valor_centimos || 0, realizadoAnoAnt_centimos: null, manual: true, origem: m.origem || null, estado: orcamento.estadoLinha(orc, 'outras', m) });
   }
   return {
     ano: anoSeg, estado: orc.estado, versao: orc.versao,
     aprovadoEm: orc.aprovadoEm, aprovadoPor: orc.aprovadoPor,
     incrementoPct: orc.quotas?.incrementoPct || 0,
     totais, quotas, despesas,
-    outrasReceitas: orc.outrasReceitas || [],
+    outrasReceitas: (orc.outrasReceitas || []).map(o => ({ ...o, estado: orcamento.estadoLinha(orc, 'outras', o) })),
+    despesasRejeitadas: orc.assembleia?.seccoes?.despesas === 'rejeitado',
     observacoes: orc.observacoes || '',
   };
 }

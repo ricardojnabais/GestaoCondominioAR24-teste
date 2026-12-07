@@ -317,17 +317,32 @@ export async function contextoAnoAnterior(ano) {
   };
 }
 
+/**
+ * v2.28.27 · Estado de uma linha do orçamento face à assembleia.
+ * 'rejeitado' → secção rejeitada (não conta nos totais) · 'assembleia' → acrescentada
+ * por um ponto aprovado na reunião · null → normal.
+ */
+export function estadoLinha(orc, seccao, linha) {
+  if (linha?.origem) return 'assembleia';
+  return orc?.assembleia?.seccoes?.[seccao] === 'rejeitado' ? 'rejeitado' : null;
+}
+
 export function calcularTotais(orc) {
-  const quotasMensais = orc.quotas?.quotasMensaisPorTenant || {};
+  const secAsm = orc.assembleia?.seccoes || {};
+  // Quotas rejeitadas em assembleia → mantêm-se as do ano anterior (provisórias)
+  const quotasMensais = secAsm.quotas === 'rejeitado'
+    ? (orc.quotas?.quotasMensaisAnoAnt || {})
+    : (orc.quotas?.quotasMensaisPorTenant || {});
   const totalMensalQuotas = Object.values(quotasMensais).reduce((s, v) => s + (v || 0), 0);
   const valorAnualQuotas = totalMensalQuotas * 12;
+  const conta = (sec, l) => estadoLinha(orc, sec, l) === 'rejeitado' ? 0 : (l.valor_centimos || 0);
   const outrasReceitas = (orc.outrasReceitas || [])
-    .reduce((s, r) => s + (r.valor_centimos || 0), 0);
+    .reduce((s, r) => s + conta('outras', r), 0);
   const receitasTotal = valorAnualQuotas + outrasReceitas;
-  const despesasPorRub = Object.values(orc.despesas?.porRubrica || {})
+  const despesasPorRub = secAsm.despesas === 'rejeitado' ? 0 : Object.values(orc.despesas?.porRubrica || {})
     .reduce((s, v) => s + (v || 0), 0);
   const despesasManuais = (orc.despesas?.manuais || [])
-    .reduce((s, m) => s + (m.valor_centimos || 0), 0);
+    .reduce((s, m) => s + conta('outras', m), 0);
   const despesasTotal = despesasPorRub + despesasManuais;
   // v2.28.24 · o antigo "Fundo de reserva" é o saldo da CONTA POUPANÇA a 1 de janeiro
   // (campo fundoReserva_centimos mantido por compatibilidade). Não é uma despesa:
