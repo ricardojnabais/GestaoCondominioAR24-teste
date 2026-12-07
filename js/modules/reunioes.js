@@ -265,14 +265,16 @@ export async function publicar(r, ctx = {}) {
       pontos: r.pontos.map(pt => {
         const res = resultadoPonto(pt, ids);
         if (pt.tipo === 'orcamento') {
-          return { titulo: pt.titulo, texto: res.texto, seccoes: res.seccoes.map(s => ({ titulo: s.titulo, texto: s.resultadoConfirmado ? `${s.resultadoConfirmado === 'aprovado' ? 'Aprovada' : 'Rejeitada'} · ${s.calc.favor} a favor, ${s.calc.contra} contra, ${s.calc.abstencao} abst.` : 'Por votar', estado: s.resultadoConfirmado || null })) };
+          const nRej = res.seccoes.filter(s => s.resultadoConfirmado === 'rejeitado').length;
+          const estOrc = res.estado === 'aprovado' ? 'aprovado' : res.decidido ? (nRej === res.seccoes.length ? 'rejeitado' : 'parcial') : null;
+          return { titulo: pt.titulo, texto: res.texto, estado: estOrc, descricao: pt.descricaoVoto || '', seccoes: res.seccoes.map(s => ({ titulo: s.titulo, texto: s.resultadoConfirmado ? `${s.resultadoConfirmado === 'aprovado' ? 'Aprovada' : 'Rejeitada'} · ${s.calc.favor} a favor, ${s.calc.contra} contra, ${s.calc.abstencao} abst.` : 'Por votar', estado: s.resultadoConfirmado || null })) };
         }
         if (pt.tipo === 'administracao' && (pt.listas || []).length) {
           const venc = pt.listas.length > 1 ? pt.listas.find(l => l.id === (pt.resultadoConfirmado || res.vencedora)) : (pt.resultadoConfirmado === 'aprovado' ? pt.listas[0] : null);
           const membros = venc ? (venc.empresa || lista.filter(f => (venc.membros || []).includes(f.id)).map(f => f.fraction).join(' e ')) : null;
-          return { titulo: pt.titulo, texto: venc ? `Eleita: ${membros}` : res.texto, estado: venc ? 'aprovado' : null };
+          return { titulo: pt.titulo, texto: venc ? `Eleita: ${membros}` : res.texto, estado: venc ? 'aprovado' : null, descricao: pt.descricaoVoto || '' };
         }
-        return { titulo: pt.titulo, texto: pt.comVotacao ? (pt.resultadoConfirmado ? `${pt.resultadoConfirmado === 'aprovado' ? 'Aprovado' : 'Rejeitado'} · ${res.favor} a favor, ${res.contra} contra, ${res.abstencao} abst.` : res.texto) : 'Informativo', estado: pt.comVotacao ? (pt.resultadoConfirmado || null) : 'informativo' };
+        return { titulo: pt.titulo, texto: pt.comVotacao ? (pt.resultadoConfirmado ? `${pt.resultadoConfirmado === 'aprovado' ? 'Aprovado' : 'Rejeitado'} · ${res.favor} a favor, ${res.contra} contra, ${res.abstencao} abst.` : res.texto) : 'Informativo', estado: pt.comVotacao ? (pt.resultadoConfirmado || null) : 'informativo', descricao: pt.descricaoVoto || '' };
       }),
     };
   }

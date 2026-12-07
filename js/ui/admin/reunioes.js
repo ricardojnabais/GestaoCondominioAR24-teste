@@ -154,6 +154,7 @@ async function desenharDetalhe() {
         }).join('')}</nav>
         <div class="reu-pubbox"><span class="dh-lbl">Portal dos condóminos</span>
           ${linhaPub('convocatoria', 'Convocatória')}${linhaPub('orcamento', 'Orçamento proposto')}${linhaPub('resultados', 'Resultados')}${linhaPub('ata', 'Ata')}
+          <div class="dh-mut" style="margin-top:4px">Marque o que os condóminos podem ver em Assembleia e orçamento. Depois de marcado, as alterações atualizam-se sozinhas.</div>
           <span class="dh-mut" id="reu-pubmsg"></span></div>
       </aside>
       <section class="reu-main" id="reu-passo"><div class="dh-card">A carregar…</div></section>
@@ -242,6 +243,7 @@ function ligarVoto(el, alvo, aoConfirmar) {
     alvo.resultadoConfirmado = b.dataset.conf || null;
     await guardarJa();
     if (aoConfirmar) await aoConfirmar(alvo.resultadoConfirmado);
+    if (state.r.publicacao?.resultados || state.r.publicacao?.orcamento) await publicarPortal();
     desenharDetalhe();
   }));
   box.querySelectorAll('[data-txt]').forEach(t => t.addEventListener('input', () => { alvo[t.dataset.txt] = t.value; guardarDepois(); }));
