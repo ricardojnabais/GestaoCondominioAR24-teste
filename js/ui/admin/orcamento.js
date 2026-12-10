@@ -143,7 +143,7 @@ async function renderBody() {
   bodyEl.innerHTML = `
     ${renderEstadoBanner(orc, historico)}
     ${renderAssembleiaBanner(orc)}
-    ${renderResumo(totais, editable, orc)}
+    ${renderResumo(totais, editable, orc, rubsLista)}
     ${marcarSeccao(renderQuotas(orc, editable), orc, 'quotas', 'Rejeitado em assembleia · mantêm-se as quotas atuais')}
     ${renderOutrasReceitas(orc, editable)}
     ${marcarSeccao(renderDespesasRubricas(orc, rubsLista, editable, ctxAnt), orc, 'despesas', 'Rejeitado em assembleia · não conta nos totais')}
@@ -194,8 +194,24 @@ function renderEstadoBanner(orc, historico) {
   `;
 }
 
-function renderResumo(t, editable, orc) {
+function renderResumo(t, editable, orc, rubsLista = []) {
   const resCls = t.resultadoEsperado >= 0 ? 'resumo-positive' : 'resumo-negative';
+  // v2.27.20 / v2.28.30 · receitas e despesas agregadas, com os itens discriminados
+  const item = (nome, v, rej = false, tag = '') => `<div class="resumo-item${rej ? ' resumo-item-rej' : ''}"><span>${escapeHtml(nome)}${tag}</span><span>${formatMoney(v || 0)}</span></div>`;
+  const est = (l) => orcamento.estadoLinha(orc, 'outras', l);
+  const tagAsm = (l) => est(l) === 'assembleia' ? ' <span class="orc-tag orc-tag-asm">assembleia</span>' : est(l) === 'rejeitado' ? ' <span class="orc-tag orc-tag-rej">rejeitado</span>' : '';
+  const rec = [
+    item('Quotas (anual)', t.valorAnualQuotas),
+    ...(orc.outrasReceitas || []).map(r => item(r.descricao || 'Outra receita', r.valor_centimos, est(r) === 'rejeitado', tagAsm(r))),
+  ].join('');
+  const porRub = orc.despesas?.porRubrica || {};
+  const despRejeitadas = orc.assembleia?.seccoes?.despesas === 'rejeitado';
+  const nomes = Object.fromEntries(rubsLista.map(r => [r.id, r.nome]));
+  const ordem = [...rubsLista.map(r => r.id), ...Object.keys(porRub).filter(id => !(id in nomes))];
+  const desp = [
+    ...ordem.filter(id => (porRub[id] || 0) > 0).map(id => item(nomes[id] || id, porRub[id], despRejeitadas)),
+    ...(orc.despesas?.manuais || []).map(m => item(m.descricao || 'Despesa', m.valor_centimos, est(m) === 'rejeitado', tagAsm(m))),
+  ].join('');
   return `
     <div class="orc-resumo">
       <div class="resumo-line">
@@ -214,22 +230,16 @@ function renderResumo(t, editable, orc) {
         <span class="rl-label">= Saldo bancário esperado a 1 de janeiro</span>
         <span class="rl-val">${formatMoney(t.saldoBancarioInicial)}</span>
       </div>
-      <div class="resumo-line">
-        <span class="rl-label">+ Quotas Previstas (anual)</span>
-        <span class="rl-val positive">${formatMoney(t.valorAnualQuotas)}</span>
+      <div class="resumo-line resumo-grupo">
+        <span class="rl-label">+ Receitas</span>
+        <span class="rl-val positive">${formatMoney(t.receitasTotal)}</span>
       </div>
-      <div class="resumo-line">
-        <span class="rl-label">+ Outras Receitas</span>
-        <span class="rl-val positive">${formatMoney(t.outrasReceitas)}</span>
+      <div class="resumo-itens">${rec}</div>
+      <div class="resumo-line resumo-grupo">
+        <span class="rl-label">− Despesas</span>
+        <span class="rl-val negative">${formatMoney(t.despesasTotal)}</span>
       </div>
-      <div class="resumo-line">
-        <span class="rl-label">− Despesas por Rúbrica</span>
-        <span class="rl-val negative">${formatMoney(t.despesasPorRub)}</span>
-      </div>
-      <div class="resumo-line">
-        <span class="rl-label">− Despesas Manuais</span>
-        <span class="rl-val negative">${formatMoney(t.despesasManuais)}</span>
-      </div>
+      <div class="resumo-itens">${desp || '<div class="resumo-item"><span>Sem despesas previstas</span><span></span></div>'}</div>
       <div class="resumo-line resumo-total ${resCls}">
         <span class="rl-label">= Resultado Esperado</span>
         <span class="rl-val">${formatMoney(t.resultadoEsperado)}</span>
