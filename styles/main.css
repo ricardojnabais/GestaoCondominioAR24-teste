@@ -4056,3 +4056,10 @@ a.reu-item { display: flex; align-items: center; justify-content: space-between;
 .asm-txt-ok { color: #1B7A3E; font-weight: 600; }
 .reu-chk { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; color: #334155; line-height: 1.35; }
 .reu-chk input { margin-top: 2px; }
+/* v2.27.20 / v2.28.30 · resumo do orçamento com itens */
+.orc-resumo .resumo-grupo .rl-label { font-weight: 700; }
+.orc-resumo .resumo-itens { padding: 2px 0 6px 14px; border-bottom: 1px dashed var(--border); }
+.orc-resumo .resumo-item { display: flex; justify-content: space-between; gap: 12px; font-size: 12.5px; color: #475569; padding: 2px 0; font-variant-numeric: tabular-nums; }
+.orc-resumo .resumo-item span:last-child { white-space: nowrap; }
+.orc-resumo .resumo-item-rej span { text-decoration: line-through; color: #94A3B8; }
+.orc-resumo .resumo-item .orc-tag { font-size: 10px; padding: 1px 6px; text-decoration: none; }

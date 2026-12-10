@@ -52,7 +52,7 @@ import * as adminFecho from './ui/admin/fecho.js';
 // ─── Bootstrap ────────────────────────────────────────────
 
 async function main() {
-  console.log('[app] Gestão do Condomínio AR24 · v2.28.29 · produção');
+  console.log('[app] Gestão do Condomínio AR24 · v2.28.30 · produção');
   console.log('[app] Backend: Firestore (Via B · login seguro + RGPD)');
 
   // 1. Montar SVG sprite (ícones disponíveis para toda a app)
@@ -103,9 +103,9 @@ async function main() {
   router.register('admin/rubricas',        adminRubricas,        { requiresAuth: 'admin' });
   router.register('admin/avisos',          adminAvisos,          { requiresAuth: 'admin' });
   router.register('admin/declaracoes',     adminDeclaracoes,     { requiresAuth: 'admin' });
-  router.register('admin/simulador',       adminSimulador,       { requiresAuth: 'admin' });   // v2.28.29
-  router.register('admin/reunioes',        adminReunioes,        { requiresAuth: 'admin' });   // v2.28.29
-  router.register('condomino/assembleia',   condominoAssembleia,  { requiresAuth: 'condomino' });   // v2.28.29
+  router.register('admin/simulador',       adminSimulador,       { requiresAuth: 'admin' });   // v2.28.30
+  router.register('admin/reunioes',        adminReunioes,        { requiresAuth: 'admin' });   // v2.28.30
+  router.register('condomino/assembleia',   condominoAssembleia,  { requiresAuth: 'condomino' });   // v2.28.30
   router.register('admin/planos',          adminPlanos,          { requiresAuth: 'admin' });
   router.register('admin/analise',         adminAnalise,         { requiresAuth: 'admin' });
   router.register('admin/orcamento',       adminOrcamento,       { requiresAuth: 'admin' });
