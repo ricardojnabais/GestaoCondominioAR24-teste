@@ -45,6 +45,7 @@ import * as authMod from './auth/local-auth.js';
 import * as adminDeclaracoes from './ui/admin/declaracoes.js';
 import * as adminSimulador from './ui/admin/simulador.js';
 import * as adminReunioes from './ui/admin/reunioes.js';
+import * as adminAcordos from './ui/admin/acordos.js';
 import * as condominoAssembleia from './ui/condomino/assembleia.js';
 import * as adminReuniao from './ui/admin/reuniao.js';
 import * as adminFecho from './ui/admin/fecho.js';
@@ -52,7 +53,7 @@ import * as adminFecho from './ui/admin/fecho.js';
 // ─── Bootstrap ────────────────────────────────────────────
 
 async function main() {
-  console.log('[app] Gestão do Condomínio AR24 · v2.28.30 · produção');
+  console.log('[app] Gestão do Condomínio AR24 · v2.28.31 · produção');
   console.log('[app] Backend: Firestore (Via B · login seguro + RGPD)');
 
   // 1. Montar SVG sprite (ícones disponíveis para toda a app)
@@ -103,9 +104,10 @@ async function main() {
   router.register('admin/rubricas',        adminRubricas,        { requiresAuth: 'admin' });
   router.register('admin/avisos',          adminAvisos,          { requiresAuth: 'admin' });
   router.register('admin/declaracoes',     adminDeclaracoes,     { requiresAuth: 'admin' });
-  router.register('admin/simulador',       adminSimulador,       { requiresAuth: 'admin' });   // v2.28.30
-  router.register('admin/reunioes',        adminReunioes,        { requiresAuth: 'admin' });   // v2.28.30
-  router.register('condomino/assembleia',   condominoAssembleia,  { requiresAuth: 'condomino' });   // v2.28.30
+  router.register('admin/simulador',       adminSimulador,       { requiresAuth: 'admin' });   // v2.28.31
+  router.register('admin/reunioes',        adminReunioes,        { requiresAuth: 'admin' });   // v2.28.31
+  router.register('admin/acordos',         adminAcordos,         { requiresAuth: 'admin' });   // v2.28.31
+  router.register('condomino/assembleia',   condominoAssembleia,  { requiresAuth: 'condomino' });   // v2.28.31
   router.register('admin/planos',          adminPlanos,          { requiresAuth: 'admin' });
   router.register('admin/analise',         adminAnalise,         { requiresAuth: 'admin' });
   router.register('admin/orcamento',       adminOrcamento,       { requiresAuth: 'admin' });

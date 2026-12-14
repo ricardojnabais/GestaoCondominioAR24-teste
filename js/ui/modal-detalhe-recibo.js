@@ -96,6 +96,11 @@ function buildHTML(r) {
             <div class="dr-lbl">Valor</div>
             <div class="dr-val dr-amount ${r.valor_centimos < 0 ? 'neg' : 'pos'}">${formatMoney(r.valor_centimos)}</div>
           </div>
+          ${(r.componentes || []).length ? `
+          <div class="dr-row">
+            <div class="dr-lbl">Dos quais</div>
+            <div class="dr-val">${(r.mesReferencia || []).length ? `${formatMoney(Math.max(0, (r.valor_centimos || 0) + (r.saldoUsado_centimos || 0) - (r.excesso_centimos || 0) - (r.componentesTotal_centimos || 0)))} · quotas (${mesesStr})<br>` : ''}${r.componentes.map(c => `${formatMoney(c.aplicado_centimos ?? c.valor_centimos)} · ${c.descricao}`).join('<br>')}</div>
+          </div>` : ''}
           ${r.estornoDe ? `
           <div class="dr-row dr-warn">
             <div class="dr-lbl">Estorno de</div>
@@ -129,6 +134,7 @@ function tipoLabel(tipo) {
   return {
     'quota': 'Quota mensal',
     'prestacao': 'Prestação de plano',
+    'divida': 'Pagamento de valores em dívida',
     'estorno': 'Estorno',
     'outro': 'Outro recebimento',
     'recebimento': 'Recebimento'

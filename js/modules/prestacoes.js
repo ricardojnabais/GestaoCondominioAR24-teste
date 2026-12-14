@@ -33,7 +33,8 @@ export async function listar(filtros = {}) {
  */
 export async function pendentesParaCondominoPlano(tenantId, planoId) {
   const all = await listar({ planoId, tenantId });
-  return all.filter(p => p.estado === 'pendente' || p.estado === 'em_atraso');
+  // v2.28.31 · prestações incluídas num acordo de pagamento pagam-se pelo acordo
+  return all.filter(p => (p.estado === 'pendente' || p.estado === 'em_atraso') && !p.acordoId);
 }
 
 /**

@@ -27,6 +27,7 @@ const COR_PRETA = [20, 26, 46];
 const TIPO_LABEL = {
   quota: 'Quota mensal',
   prestacao: 'Prestação de Plano',
+  divida: 'Pagamento de valores em dívida',
   outro: 'Outro recebimento',
   recebimento: 'Recebimento',
   estorno: 'Estorno'
@@ -102,8 +103,11 @@ async function prepararExtra(recibo, tenant) {
   const linhas = [], notas = [];
   const meses = [...(recibo.mesReferencia || [])].sort();
   const excesso = recibo.excesso_centimos || 0;
+  // v2.28.31 · outras dívidas pagas no mesmo recibo (amortizações, acordo)
+  const linhasComp = (recibo.componentes || []).filter(c => (c.aplicado_centimos ?? c.valor_centimos) > 0)
+    .map(c => ({ texto: c.descricao || 'Amortização de valor em dívida', valor_centimos: c.aplicado_centimos ?? c.valor_centimos }));
   if (recibo.tipo === 'quota' && meses.length) {
-    const base = (recibo.valor_centimos || 0) - excesso;
+    const base = (recibo.valor_centimos || 0) - excesso - (recibo.componentesTotal_centimos || 0);
     let aloc = recibo.quotaAlloc;
     if (!aloc) {
       const por = Math.floor(base / meses.length); let resto = base - por * meses.length;
@@ -119,6 +123,7 @@ async function prepararExtra(recibo, tenant) {
       }
       linhas.push({ texto, valor_centimos: v });
     }
+    linhas.push(...linhasComp);
     if (excesso > 0) linhas.push({ texto: 'Fica a crédito (saldo a favor)', valor_centimos: excesso });
     // situação: quotas do ano pagas (x/12) · v2.28.10
     const ano = meses[meses.length - 1].slice(0, 4);
@@ -141,12 +146,19 @@ async function prepararExtra(recibo, tenant) {
         .filter(p => p.tenantId === recibo.tenantId && p.estado !== 'cancelada');
       if (prest.length) notas.push({ rotulo: 'Situação após este recibo', valor: `Prestações pagas: ${prest.filter(p => p.estado === 'paga').length}/${prest.length}` });
     } catch (e) { /* sem acesso às prestações */ }
+  } else if (recibo.tipo === 'divida' && linhasComp.length) {
+    linhas.push(...linhasComp);
+    if (excesso > 0) linhas.push({ texto: 'Fica a crédito (saldo a favor)', valor_centimos: excesso });
   } else {
     linhas.push({ texto: recibo.descricao || 'Recebimento', valor_centimos: recibo.valor_centimos || 0 });
   }
+  if (linhasComp.length && recibo.tipo === 'quota') {
+    notas.push({ rotulo: 'Composição do pagamento', valor: `Total ${formatValor(recibo.valor_centimos)} €: quotas ${formatValor(Math.max(0, (recibo.valor_centimos || 0) - excesso - (recibo.componentesTotal_centimos || 0)))} € + outras dívidas ${formatValor(recibo.componentesTotal_centimos || 0)} €` });
+  }
   if (recibo.saldoUsado_centimos > 0) notas.push({ rotulo: 'Pago com saldo a favor', valor: `${formatValor(recibo.saldoUsado_centimos)} €` });
   // tipo de pagamento escolhido no registo (a data já está no cabeçalho) · v2.28.10
-  let tipoTxt = { quota: 'Pagamento de quota', prestacao: 'Pagamento de prestação', outro: 'Outro recebimento', recebimento: 'Recebimento' }[recibo.tipo] || 'Pagamento';
+  let tipoTxt = { quota: 'Pagamento de quota', prestacao: 'Pagamento de prestação', divida: 'Pagamento de valores em dívida', outro: 'Outro recebimento', recebimento: 'Recebimento' }[recibo.tipo] || 'Pagamento';
+  if (recibo.tipo === 'quota' && linhasComp.length) tipoTxt = 'Pagamento de quota e de valores em dívida';
   if (recibo.tipo === 'prestacao' && recibo.planoId) {
     const plano = await store.getDoc('planos', recibo.planoId).catch(() => null);
     if (plano?.nome) tipoTxt += ` · ${plano.nome}`;

@@ -91,6 +91,7 @@ export const GRUPOS_ADMIN = [
     { route: 'admin/quotas',          icon: 'ic-quota-in',    label: 'Quotas' },
     { route: 'admin/recibos',         icon: 'ic-receipt',     label: 'Recibos' },
     { route: 'admin/planos',          icon: 'ic-quota-in',    label: 'Planos de pagamento' },
+    { route: 'admin/acordos',         icon: 'ic-receipt',     label: 'Acordos de pagamento' },
     { route: 'admin/em-aberto',       icon: 'ic-payment-out', label: 'Em aberto' },
     { route: 'admin/avisos',          icon: 'ic-receipt',     label: 'Avisos de atraso' },
     { route: 'admin/declaracoes',     icon: 'ic-receipt',     label: 'Declarações' },

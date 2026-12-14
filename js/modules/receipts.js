@@ -15,6 +15,7 @@ import * as numeracao from './numeracao.js';
 import * as quotasLedger from './quotas-ledger.js';
 import * as exercicio from './exercicio.js';
 import * as prestacoes from './prestacoes.js';
+import * as contasAbertas from './contas-abertas.js';
 import { todayISO } from '../utils/format.js';
 
 /**
@@ -31,6 +32,9 @@ import { todayISO } from '../utils/format.js';
  * @param {string} [data.descricao] - texto livre
  * @param {string} [data.planoId] - se for prestação de plano
  * @param {Array<string>} [data.prestacoesIds] - ids das prestações pagas (se tipo=prestacao)
+ * @param {Array<Object>} [data.componentes] - v2.28.31 · outras dívidas pagas no mesmo recibo:
+ *        { tipo:'plano', planoId, descricao, valor_centimos } | { tipo:'divida', anoChave, descricao, valor_centimos }.
+ *        Com tipo 'divida' o recibo só tem componentes (sem meses de quota).
  * @returns {Promise<Object>} - documento gravado
  */
 export async function emitir(data) {
@@ -38,8 +42,15 @@ export async function emitir(data) {
   if (!data.tenantId) throw new Error('Falta o condómino.');
   if (!data.tipo) throw new Error('Falta o tipo de recibo.');
   if (!data.valor_centimos || data.valor_centimos <= 0) throw new Error('Valor inválido.');
-  if (!data.mesReferencia || data.mesReferencia.length === 0) {
+  const componentes = (data.componentes || []).filter(c => (c.valor_centimos || 0) > 0);
+  const componentesTotal = componentes.reduce((s, c) => s + c.valor_centimos, 0);
+  if (data.tipo === 'divida') {
+    if (!componentes.length) throw new Error('Escolha pelo menos um valor em dívida a pagar.');
+  } else if (!data.mesReferencia || data.mesReferencia.length === 0) {
     throw new Error('Indique pelo menos um mês de referência.');
+  }
+  if (componentesTotal > (data.valor_centimos || 0) + (data.saldoUsado_centimos || 0) - (data.excesso_centimos || 0)) {
+    throw new Error('Os valores distribuídos são maiores do que o valor recebido.');
   }
   if (data.tipo === 'prestacao' && (!data.planoId || !data.prestacoesIds || data.prestacoesIds.length === 0)) {
     throw new Error('Para prestações: plano e prestações são obrigatórios.');
@@ -62,8 +73,11 @@ export async function emitir(data) {
       const plano = await store.getDoc('planos', data.planoId);
       const numLabel = data.prestacoesIds.length === 1 ? '1 prestação' : `${data.prestacoesIds.length} prestações`;
       descricao = `${numLabel} · ${plano?.nome || 'Plano'}`;
+    } else if (data.tipo === 'divida') {
+      descricao = componentes.map(c => c.descricao).join(' + ');
     } else {
       descricao = autoDescricao(data.tipo, data.mesReferencia);
+      if (componentes.length) descricao += ' + ' + componentes.map(c => c.descricao).join(' + ');
     }
   }
 
@@ -78,7 +92,9 @@ export async function emitir(data) {
     valor_centimos: data.valor_centimos,
     excesso_centimos: data.excesso_centimos || 0,
     saldoUsado_centimos: data.saldoUsado_centimos || 0,
-    mesReferencia: [...data.mesReferencia].sort(),
+    mesReferencia: [...(data.mesReferencia || [])].sort(),
+    componentes: componentes.length ? componentes.map(c => ({ tipo: c.tipo, planoId: c.planoId || null, anoChave: c.anoChave || null, descricao: c.descricao || '', valor_centimos: c.valor_centimos })) : null,
+    componentesTotal_centimos: componentesTotal,
     descricao,
     tipo: data.tipo,
     planoId: data.planoId || null,
@@ -94,9 +110,7 @@ export async function emitir(data) {
   // A quota coberta = valor recebido + saldo usado − excesso (igual a quotaCobertaPorRecibo).
   if (data.tipo === 'quota' && !doc.excluirDeContagem && !doc.auditoria) {
     try {
-      const quotaCoberta = (doc.valor_centimos || 0)
-        + (doc.saldoUsado_centimos || 0)
-        - (doc.excesso_centimos || 0);
+      const quotaCoberta = quotaCobertaPorRecibo(doc);
       const aloc = await quotasLedger.registarPagamento(doc.tenantId, doc.mesReferencia, quotaCoberta);
       // v2.28 · guarda a distribuição por mês, para reverter exatamente no cancelamento
       if (aloc && Object.keys(aloc).length) {
@@ -108,26 +122,33 @@ export async function emitir(data) {
     }
   }
 
-  // Se for de prestações, aplicar o valor coberto às prestações (suporta PARCIAL)
+  // Se for de prestações, aplicar o valor coberto às prestações (suporta PARCIAL).
+  // v2.28.31 · se o plano for um acordo, o valor é repartido pelas dívidas do acordo.
   if (data.tipo === 'prestacao' && data.prestacoesIds) {
-    let restante = (doc.valor_centimos || 0)
-      + (doc.saldoUsado_centimos || 0)
-      - (doc.excesso_centimos || 0);
-    const alloc = [];
-    for (const prestId of data.prestacoesIds) {
-      if (restante <= 0) break;
-      try {
-        const r = await prestacoes.aplicarPagamento(prestId, restante, saved.id);
-        if (r.aplicado > 0) { alloc.push({ prestId, valor: r.aplicado }); restante -= r.aplicado; }
-      } catch (e) {
-        console.warn(`Falhou aplicar pagamento à prestação ${prestId}:`, e);
+    const restante = quotaCobertaPorRecibo(doc);
+    try {
+      const r = await contasAbertas.aplicarPlano(data.planoId, data.tenantId, restante, saved.id, data.prestacoesIds);
+      // Guardar a alocação no recibo, para reverter com precisão no cancelamento
+      if (r.prestAlloc.length || r.acordoAlloc) {
+        saved.prestacoesAlloc = r.prestAlloc;
+        if (r.acordoAlloc) saved.acordoAlloc = r.acordoAlloc;
+        await store.setDoc('receipts', saved);
       }
+    } catch (e) {
+      console.warn('Falhou aplicar pagamento às prestações:', e);
     }
-    // Guardar a alocação no recibo, para reverter com precisão no cancelamento
-    if (alloc.length) {
-      saved.prestacoesAlloc = alloc;
-      await store.setDoc('receipts', saved);
+  }
+
+  // v2.28.31 · outras dívidas pagas no mesmo recibo
+  if (componentes.length) {
+    const r = await contasAbertas.aplicarComponentes(componentes, data.tenantId, saved.id);
+    saved.componentes = r.componentes;
+    if (r.sobra > 0) {
+      // o que não coube em nenhuma dívida fica como saldo a favor
+      saved.componentesTotal_centimos -= r.sobra;
+      saved.excesso_centimos = (saved.excesso_centimos || 0) + r.sobra;
     }
+    await store.setDoc('receipts', saved);
   }
 
   return saved;
@@ -208,13 +229,17 @@ export async function cancelar(receiptId, motivo) {
   // Reverte exatamente a quota que este recibo cobriu.
   if (original.tipo === 'quota' && !original.excluirDeContagem && !original.auditoria) {
     try {
-      const quotaCoberta = (original.valor_centimos || 0)
-        + (original.saldoUsado_centimos || 0)
-        - (original.excesso_centimos || 0);
+      const quotaCoberta = quotaCobertaPorRecibo(original);
       await quotasLedger.reverterPagamento(original.tenantId, original.mesReferencia, quotaCoberta, original.quotaAlloc || null);
     } catch (e) {
       console.warn('[receipts] Falhou reverter ledger de quotas no cancelamento:', e);
     }
+  }
+
+  // v2.28.31 · reverter outras dívidas pagas no recibo e repartições de acordos
+  if (original.componentes?.length || original.acordoAlloc) {
+    try { await contasAbertas.reverterComponentes(original); }
+    catch (e) { console.warn('[receipts] Falhou reverter componentes:', e); }
   }
 
   // Se era recibo de prestações, reverter o que foi aplicado a cada prestação
@@ -309,10 +334,11 @@ export async function recibosDeCondominoNoMes(tenantId, mesRef) {
  * Note: valor_centimos é dinheiro real recebido. Excesso vai para o
  * saldo do condómino. SaldoUsado vem do saldo prévio e é aplicado à quota.
  */
-function quotaCobertaPorRecibo(recibo) {
+export function quotaCobertaPorRecibo(recibo) {
   return (recibo.valor_centimos || 0)
        + (recibo.saldoUsado_centimos || 0)
-       - (recibo.excesso_centimos || 0);
+       - (recibo.excesso_centimos || 0)
+       - (recibo.componentesTotal_centimos || 0);   // v2.28.31 · parte paga a outras dívidas
 }
 
 /**
