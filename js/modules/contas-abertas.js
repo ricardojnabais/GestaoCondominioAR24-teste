@@ -20,6 +20,52 @@ import * as prestacoes from './prestacoes.js';
 import * as quotasLedger from './quotas-ledger.js';
 import { currentMonthRef } from '../utils/format.js';
 
+// Compatível com a v2.27 (produção), que ainda não tem quotaDoMes nem alocação por mês no registo.
+export const quotaDoMes = (tenant, mref) => (typeof quotasLedger.quotaDoMes === 'function'
+  ? quotasLedger.quotaDoMes(tenant, mref)
+  : (tenant?.rentByYear?.[String(mref).slice(0, 4)] || 0));
+
+/** Abate `valor` a meses de quotas no registo (mais antigos primeiro, até à quota de cada mês). Devolve { mref: cêntimos }. */
+async function ledgerAplicar(tenantId, meses, valor) {
+  const tenant = await store.getDoc('tenants', tenantId);
+  const alloc = {};
+  let rest = valor;
+  const porAno = {};
+  for (const m of [...new Set(meses || [])].sort()) (porAno[m.slice(0, 4)] = porAno[m.slice(0, 4)] || []).push(m);
+  for (const [ano, lista] of Object.entries(porAno)) {
+    if (rest <= 0) break;
+    const ledger = (await quotasLedger.getLedger(ano)) || { id: quotasLedger.ledgerIdDoAno(ano), ano, pagamentos: {}, criadoEm: new Date().toISOString(), origem: 'criado por acordo de pagamento' };
+    if (!ledger.pagamentos) ledger.pagamentos = {};
+    const pt = ledger.pagamentos[tenantId] = ledger.pagamentos[tenantId] || {};
+    for (const m of lista) {
+      if (rest <= 0) break;
+      const falta = Math.max(0, (quotaDoMes(tenant, m) || 0) - (pt[m] || 0));
+      const a = Math.min(rest, falta);
+      if (a <= 0) continue;
+      pt[m] = (pt[m] || 0) + a; alloc[m] = a; rest -= a;
+    }
+    ledger.atualizadoEm = new Date().toISOString();
+    await store.setDoc('meta', ledger);
+  }
+  return alloc;
+}
+
+async function ledgerReverter(tenantId, alloc) {
+  const porAno = {};
+  for (const [m, v] of Object.entries(alloc || {})) (porAno[m.slice(0, 4)] = porAno[m.slice(0, 4)] || {})[m] = v;
+  for (const [ano, al] of Object.entries(porAno)) {
+    const ledger = await quotasLedger.getLedger(ano);
+    const pt = ledger?.pagamentos?.[tenantId];
+    if (!pt) continue;
+    for (const [m, v] of Object.entries(al)) {
+      const novo = (pt[m] || 0) - v;
+      if (novo > 0) pt[m] = novo; else delete pt[m];
+    }
+    ledger.atualizadoEm = new Date().toISOString();
+    await store.setDoc('meta', ledger);
+  }
+}
+
 const MES_ABREV = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 const mesCurto = (mref) => { const [y, m] = mref.split('-'); return `${MES_ABREV[Number(m) - 1]} ${y}`; };
 
@@ -41,7 +87,7 @@ export async function itensEmAberto(tenantId, anoCorrente = new Date().getFullYe
   if (total) {
     const tenant = await store.getDoc('tenants', tenantId);
     for (const mref of [...new Set(total.mesesFaltaRef || [])].sort()) {
-      const q = quotasLedger.quotaDoMes(tenant, mref) || 0;
+      const q = quotaDoMes(tenant, mref) || 0;
       const pago = (await quotasLedger.valorPagoNoMes(tenantId, mref)) || 0;
       if (q - pago > 0) quotas.push({ mref, emFalta: q - pago });
     }
@@ -190,7 +236,7 @@ async function amortizarAcordo(plano, valor, reciboId) {
     } else if (it.tipo === 'divida') {
       await aplicarDivida(it.anoChave, plano.tenantId, v, reciboId);
     } else if (it.tipo === 'quotas') {
-      reg.ledgerAlloc = await quotasLedger.registarPagamento(plano.tenantId, it.meses || [], v);
+      reg.ledgerAlloc = await ledgerAplicar(plano.tenantId, it.meses || [], v);
     }
     it.amortizado_centimos = (it.amortizado_centimos || 0) + v;
     alloc.push(reg);
@@ -217,7 +263,7 @@ async function reverterAcordo(planoId, acordoAlloc, reciboId) {
     } else if (it.tipo === 'divida') {
       await reverterDivida(it.anoChave, plano.tenantId, reg.valor, reciboId);
     } else if (it.tipo === 'quotas' && reg.ledgerAlloc) {
-      await quotasLedger.reverterPagamento(plano.tenantId, Object.keys(reg.ledgerAlloc), null, reg.ledgerAlloc);
+      await ledgerReverter(plano.tenantId, reg.ledgerAlloc);
     }
     it.amortizado_centimos = Math.max(0, (it.amortizado_centimos || 0) - reg.valor);
   }
