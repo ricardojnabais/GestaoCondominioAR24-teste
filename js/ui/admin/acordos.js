@@ -10,7 +10,7 @@ import * as store from '../../store/local-store.js';
 import * as router from '../router.js';
 import * as auth from '../../auth/local-auth.js';
 import * as acordos from '../../modules/acordos.js';
-import * as quotasLedger from '../../modules/quotas-ledger.js';
+import { quotaDoMes } from '../../modules/contas-abertas.js';
 import { icon } from '../icons.js';
 import { formatMoney, currentMonthRef } from '../../utils/format.js';
 
@@ -139,7 +139,7 @@ async function desenharNovo() {
   const n = Math.max(1, Math.min(60, parseInt(state.meses, 10) || 1));
   const parcelas = total > 0 ? acordos.calcularPrestacoes(total, n, state.inicio) : [];
   const tenant = c ? await store.getDoc('tenants', c.tenantId) : null;
-  const quota = tenant ? quotasLedger.quotaDoMes(tenant, state.inicio) || 0 : 0;
+  const quota = tenant ? quotaDoMes(tenant, state.inicio) || 0 : 0;
 
   el.innerHTML = `<div class="dh-card ac-novo">
     <div class="row-sb"><b>Novo acordo de pagamento</b><button class="btn ghost" id="ac-fechar">Fechar</button></div>
