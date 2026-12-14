@@ -279,44 +279,40 @@ async function eliminarPagamento({ tenantId, mes, nome, pago }) {
     return;
   }
 
-  // 1. Remover do ledger (zera o mês)
+  // v2.28.33 · Primeiro os RECIBOS que cobrem este mês: cancelá-los (com estorno) é o que
+  // repõe tudo certo — o registo das quotas, o saldo a favor e as outras dívidas pagas no
+  // mesmo recibo. Antes limpava-se só o registo e o recibo ficava válido (saldo errado).
+  let doMes = [];
   try {
-    await quotasLedger.reverterPagamento(tenantId, [mes], null);
-  } catch (e) {
-    alert('Erro ao remover do ledger: ' + (e?.message || e));
-    return;
-  }
+    doMes = (await receipts.listar({ tenantId })).filter(r =>
+      !r.cancelado && !r.estornoDe && r.tipo === 'quota' &&
+      Array.isArray(r.mesReferencia) && r.mesReferencia.includes(mes));
+  } catch (e) { doMes = []; }
 
-  // 2. Procurar recibo(s) de quota que cobrem SÓ este mês (simples)
-  let recibosSimples = [];
-  try {
-    const doTenant = await receipts.listar({ tenantId, tipo: 'quota' });
-    recibosSimples = doTenant.filter(r =>
-      !r.cancelado &&
-      Array.isArray(r.mesReferencia) &&
-      r.mesReferencia.length === 1 &&
-      r.mesReferencia[0] === mes
-    );
-  } catch (e) { recibosSimples = []; }
-
-  // 3. Perguntar se quer cancelar o recibo
-  if (recibosSimples.length === 1) {
-    const r = recibosSimples[0];
-    if (confirm(`Ledger limpo · ${mesNome} está agora em aberto.\n\nQueres também CANCELAR o recibo ${r.recibo_numero} (${formatMoney(r.valor_centimos)})?\n\n(Cria um estorno · o recibo fica registado como cancelado.)`)) {
-      try {
-        await receipts.cancelar(r.id, `Pagamento eliminado · ${mesNome}`);
-        alert(`✓ Pagamento eliminado e recibo ${r.recibo_numero} cancelado.`);
-      } catch (e) {
-        alert('Ledger limpo, mas falhou cancelar o recibo: ' + (e?.message || e));
-      }
-    } else {
-      alert(`✓ Pagamento eliminado do ledger. O recibo ${r.recibo_numero} NÃO foi cancelado (trata-o manualmente se necessário).`);
+  const cancelados = [];
+  for (const r of doMes) {
+    const outrosMeses = r.mesReferencia.filter(m => m !== mes);
+    const extra = [
+      outrosMeses.length ? `\n• Também volta a abrir: ${outrosMeses.join(', ')}` : '',
+      r.componentesTotal_centimos > 0 ? `\n• Também anula o que pagou de outras dívidas (${formatMoney(r.componentesTotal_centimos)})` : '',
+      r.excesso_centimos > 0 ? `\n• Retira o saldo a favor criado por este recibo (${formatMoney(r.excesso_centimos)})` : '',
+    ].join('');
+    if (confirm(`Cancelar o recibo ${r.recibo_numero} (${formatMoney(r.valor_centimos)}, ${r.descricao || ''})?\n\nÉ criado um recibo de estorno e o recibo fica registado como cancelado.${extra}`)) {
+      try { await receipts.cancelar(r.id, `Pagamento eliminado · ${mesNome}`); cancelados.push(r.recibo_numero); }
+      catch (e) { alert(`Falhou cancelar o recibo ${r.recibo_numero}: ` + (e?.message || e)); }
     }
-  } else if (recibosSimples.length === 0) {
-    alert('✓ Pagamento eliminado do ledger. Não encontrei um recibo simples deste mês para oferecer cancelar (verifica os Recibos se necessário).');
-  } else {
-    alert(`✓ Pagamento eliminado do ledger. Há ${recibosSimples.length} recibos deste mês · trata-os manualmente na página Recibos (não cancelo automaticamente para evitar enganos).`);
   }
+
+  // O que ainda ficar no registo deste mês sem recibo (dados importados) limpa-se à parte
+  const resto = await receipts.valorPagoNoMes(tenantId, mes).catch(() => 0);
+  if (resto > 0) {
+    const semRecibo = doMes.length === 0;
+    if (semRecibo || confirm(`Ainda fica ${formatMoney(resto)} registado em ${mesNome}${cancelados.length ? '' : ' (não cancelou nenhum recibo)'}.\n\nLimpar também esse valor do registo de quotas?${doMes.length > cancelados.length ? '\n\nAtenção: há recibos deste mês que continuam válidos.' : ''}`)) {
+      try { await quotasLedger.reverterPagamento(tenantId, [mes], null); }
+      catch (e) { alert('Erro ao limpar o registo: ' + (e?.message || e)); }
+    }
+  }
+  if (cancelados.length) alert(`✓ ${mesNome} está agora em aberto. Recibo(s) cancelado(s) com estorno: ${cancelados.join(', ')}.`);
 
   renderTable();
 }

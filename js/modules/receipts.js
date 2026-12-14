@@ -60,6 +60,15 @@ export async function emitir(data) {
   const ano = dataRecibo.split('-')[0];
   await exercicio.assertAberto(dataRecibo, 'emitir recibos');  // v2.15
 
+  // v2.28.33 · confirmar, ANTES de numerar, que cada valor ainda está em dívida
+  // (evita que um 2.º registo igual transforme o pagamento em saldo a favor).
+  for (const c of componentes) {
+    const emDivida = await contasAbertas.emDividaComponente(c, data.tenantId);
+    if (c.valor_centimos > emDivida) {
+      throw new Error(`"${c.descricao}": só estão em dívida ${(emDivida / 100).toFixed(2).replace('.', ',')} €. Este valor pode já ter sido registado noutro recibo — confirme na página Recibos.`);
+    }
+  }
+
   // Atribuir número sequencial
   const { numero, formatado } = await numeracao.nextReceiptNumber(ano);
 

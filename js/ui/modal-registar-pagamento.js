@@ -610,6 +610,10 @@ async function submit() {
     };
   }
 
+  // v2.28.33 · evita recibos em duplicado (duplo clique / clique repetido enquanto grava)
+  const btn = modalEl.querySelector('#rp-submit');
+  if (btn.dataset.aEmitir) return;
+  btn.dataset.aEmitir = '1'; btn.disabled = true; btn.textContent = 'A emitir…';
   try {
     const recibo = await receipts.emitir(payload);
     close();
@@ -618,6 +622,7 @@ async function submit() {
     if (onSuccessCallback) onSuccessCallback(recibo);
   } catch (e) {
     alert('Erro: ' + e.message);
+    if (modalEl) { const b = modalEl.querySelector('#rp-submit'); delete b.dataset.aEmitir; b.disabled = false; b.textContent = 'Emitir Recibo'; }
   }
 }
 
