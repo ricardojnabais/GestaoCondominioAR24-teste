@@ -71,6 +71,7 @@ function buildCard(r) {
   const cls = isEstorno ? 'rec-card-estorno' : 'rec-card';
   const tipo = r.tipo === 'quota' ? 'Quota'
               : r.tipo === 'prestacao' ? 'Prestação'
+              : r.tipo === 'divida' ? 'Valores em dívida'
               : r.tipo === 'outro' ? 'Outro'
               : r.tipo;
   const meses = (r.mesReferencia || []).length;

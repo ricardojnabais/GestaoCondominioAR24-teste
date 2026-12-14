@@ -4063,3 +4063,22 @@ a.reu-item { display: flex; align-items: center; justify-content: space-between;
 .orc-resumo .resumo-item span:last-child { white-space: nowrap; }
 .orc-resumo .resumo-item-rej span { text-decoration: line-through; color: #94A3B8; }
 .orc-resumo .resumo-item .orc-tag { font-size: 10px; padding: 1px 6px; text-decoration: none; }
+/* v2.28.31 · valores em aberto no registo de pagamento + acordos */
+.rp-abertos { border: 1px solid #C9D7FA; background: #F5F8FF; border-radius: 12px; padding: 10px 12px; margin: 4px 0 12px; display: flex; flex-direction: column; gap: 8px; }
+.rp-ab-tit { font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #1E54C7; }
+.rp-ab-ok { color: #1B7A3E; font-weight: 700; font-size: 14px; }
+.rp-ab-linha { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13.5px; padding: 6px 0; border-top: 1px dashed #D5DFF5; }
+.rp-ab-linha.on { background: #EAF1FF; border-radius: 8px; padding: 6px 8px; }
+.rp-ab-chk { display: flex; gap: 8px; align-items: flex-start; flex: 1; cursor: pointer; }
+.rp-ab-chk input { margin-top: 3px; }
+.rp-ab-val { width: 92px; height: 34px; text-align: right; border: 1px solid #CBD5E1; border-radius: 8px; padding: 0 8px; font: inherit; font-weight: 700; }
+.rp-ab-val:disabled { background: #F1F5F9; }
+.ac-lista { display: flex; flex-direction: column; gap: 10px; }
+.ac-card { cursor: pointer; }
+.ac-item { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; border-bottom: 1px dashed var(--border); font-size: 14px; }
+.ac-item span { flex: 1; }
+.ac-total { font-size: 15px; margin: 6px 0 10px; }
+.ac-prev { background: #F5F8FF; border: 1px solid #C9D7FA; border-radius: 10px; padding: 10px 12px; margin: 6px 0 12px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.ac-novo { margin-bottom: 14px; display: flex; flex-direction: column; gap: 8px; }
+@media (min-width: 1100px) { .pc-acordos .ac-lista { display: grid; grid-template-columns: 1fr 1fr; } }
+.rp-ab-linha > span, .dp-row strong { white-space: nowrap; }

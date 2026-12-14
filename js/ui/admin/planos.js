@@ -87,7 +87,8 @@ async function renderList() {
   const filtros = {};
   if (state.estado) filtros.estado = state.estado;
 
-  const list = await planos.listar(filtros);
+  // v2.28.31 · acordos de pagamento têm página própria (Recebimentos › Acordos de pagamento)
+  const list = (await planos.listar(filtros)).filter(p => p.tipo !== 'acordo');
 
   if (list.length === 0) {
     containerRef.querySelector('#lista').innerHTML = `

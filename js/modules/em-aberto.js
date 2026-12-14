@@ -19,7 +19,9 @@ import * as quotasLedger from './quotas-ledger.js';
 export async function dividasArrastadas(anoCorrente = new Date().getFullYear()) {
   const config = await store.getDoc('meta', 'config');
   const dividas = config?.dividasAnoAnterior?.[String(anoCorrente)];
-  const out = dividas ? Object.values(dividas).map(d => ({
+  // v2.28.31 · dívidas incluídas num acordo de pagamento ou já liquidadas saem daqui
+  // (passam a aparecer como o próprio acordo, em prestações).
+  const out = dividas ? Object.values(dividas).filter(d => !d.acordoId && (d.valor_centimos || 0) > 0).map(d => ({
     tenantId: d.tenantId,
     tenantName: d.tenantName,
     fraction: d.fraction,
@@ -30,8 +32,9 @@ export async function dividasArrastadas(anoCorrente = new Date().getFullYear()) 
 
   const tenants = await store.listDocs('tenants');
   const hoje = new Date();
+  const emAcordo = await mesesEmAcordo();
   for (let y = quotasLedger.ANO_LEDGER_MIN; y < Number(anoCorrente); y++) {
-    const atrasos = await atrasoDoAno(String(y), tenants, hoje);
+    const atrasos = (await atrasoDoAno(String(y), tenants, hoje, emAcordo)).filter(a => a.totalEmFalta > 0);
     for (const a of atrasos) {
       out.push({
         tenantId: a.tenantId,
@@ -68,7 +71,7 @@ async function coberturaDoAno(anoStr) {
       if (r.excluirDeContagem) return;
       if (r.cancelado || r.tipo !== 'quota') return;
       if (!Array.isArray(r.mesReferencia) || r.mesReferencia.length === 0) return;
-      const valPorMes = (r.valor_centimos || 0) / r.mesReferencia.length;
+      const valPorMes = ((r.valor_centimos || 0) - (r.componentesTotal_centimos || 0)) / r.mesReferencia.length;
       r.mesReferencia.forEach(mref => {
         if (!cobertura[r.tenantId]) cobertura[r.tenantId] = {};
         cobertura[r.tenantId][mref] = (cobertura[r.tenantId][mref] || 0) + valPorMes;
@@ -78,8 +81,22 @@ async function coberturaDoAno(anoStr) {
   return cobertura;
 }
 
+/** v2.28.31 · meses de quotas que estão dentro de acordos de pagamento ativos: { tenantId: Set(mref) } */
+async function mesesEmAcordo() {
+  const out = {};
+  for (const p of await store.listDocs('planos')) {
+    if (p.tipo !== 'acordo' || p.estado !== 'ativo') continue;
+    for (const it of p.itens || []) {
+      if (it.tipo !== 'quotas') continue;
+      if (!out[p.tenantId]) out[p.tenantId] = new Set();
+      (it.meses || []).forEach(m => out[p.tenantId].add(m));
+    }
+  }
+  return out;
+}
+
 /** Quotas em atraso de UM ano (meses já vencidos, regra do dia 8). */
-async function atrasoDoAno(anoStr, tenants, hoje) {
+async function atrasoDoAno(anoStr, tenants, hoje, emAcordo = {}) {
   const ano = Number(anoStr);
   const cobertura = await coberturaDoAno(anoStr);
   const resultado = [];
@@ -93,6 +110,7 @@ async function atrasoDoAno(anoStr, tenants, hoje) {
     const mesesFaltaRef = [];
     for (let m = 1; m <= 12; m++) {
       const mref = `${anoStr}-${String(m).padStart(2, '0')}`;
+      if (emAcordo[t.id]?.has(mref)) continue;
       const pago = cobertura[t.id]?.[mref] || 0;
       // v1.0.40 · só é "em atraso" depois do dia 8.
       const quotaMes = quotasLedger.quotaDoMes(t, mref);   // v2.28 · quota pode mudar a meio do ano
@@ -181,7 +199,7 @@ export async function prestacoesAtraso() {
     prestPlano.forEach(p => {
       if (!porTenant[p.tenantId]) porTenant[p.tenantId] = { pendentes: [], totalPendente: 0, jaPago: 0 };
       const falta = (p.valor_centimos || 0) - (p.valorPago_centimos || 0);
-      if (p.estado !== 'paga' && falta > 0) {
+      if (p.estado !== 'paga' && p.estado !== 'cancelada' && !p.acordoId && falta > 0) {
         porTenant[p.tenantId].pendentes.push(p);
         porTenant[p.tenantId].totalPendente += falta;
         porTenant[p.tenantId].jaPago += (p.valorPago_centimos || 0);

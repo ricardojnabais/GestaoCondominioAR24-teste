@@ -13,6 +13,7 @@ import * as receipts from '../modules/receipts.js';
 import * as quotasLedger from '../modules/quotas-ledger.js';
 import * as planos from '../modules/planos.js';
 import * as prestacoes from '../modules/prestacoes.js';
+import * as contasAbertas from '../modules/contas-abertas.js';
 import { todayISO, formatMoney, parseMoney, formatMonth, monthsOfYear } from '../utils/format.js';
 
 let modalEl = null;
@@ -21,6 +22,9 @@ let planosAtivos = [];
 let prestacoesAtuais = [];   // prestações listadas quando tipo=prestação
 let onSuccessCallback = null;
 let saldoTenantAtual = 0;
+// v2.28.31 · valores em aberto do condómino (dívidas antigas, planos, acordo) e escolhas
+let abertos = null;
+let compSel = {};      // id → { on, valor, auto (valor sugerido, recalcula), manual (o admin mexeu na caixa) }
 
 export async function open(opts = {}) {
   tenants = await store.listDocs('tenants');
@@ -41,6 +45,7 @@ export async function open(opts = {}) {
   bindEvents();
   popularSeletorAno();
   await refreshSaldoCard();
+  await refreshAbertos();
   await refreshChips();
   refreshComputation();
 }
@@ -136,6 +141,8 @@ function buildHTML(opts) {
           <input type="text" id="rp-valor" placeholder="0,00" inputmode="decimal">
         </div>
 
+        <div id="rp-abertos" class="rp-abertos" style="display:none"></div>
+
         <div id="rp-usar-saldo-wrap" class="usar-saldo-wrap" style="display:none">
           <label class="checkbox-label">
             <input type="checkbox" id="rp-usar-saldo">
@@ -178,6 +185,7 @@ function bindEvents() {
 
   modalEl.querySelector('#rp-tenant').addEventListener('change', async () => {
     await refreshSaldoCard();
+    await refreshAbertos();
     await refreshChips();
     refreshComputation();
   });
@@ -192,6 +200,7 @@ function bindEvents() {
       ? 'Toca na prestação para a selecionar (fica azul). Podes selecionar várias.'
       : 'Selecciona vários para pagamentos semestrais ou anuais';
     await refreshChips();
+    desenharAbertos();
     refreshComputation();
   });
   modalEl.querySelector('#rp-ano-quota').addEventListener('change', async () => {
@@ -203,7 +212,7 @@ function bindEvents() {
     refreshComputation();
   });
 
-  modalEl.querySelector('#rp-valor').addEventListener('input', refreshComputation);
+  modalEl.querySelector('#rp-valor').addEventListener('input', async () => { await refreshComputation(); if (resugerir()) { desenharAbertos(); refreshComputation(); } });
   modalEl.querySelector('#rp-usar-saldo').addEventListener('change', refreshComputation);
   modalEl.querySelector('#rp-submit').addEventListener('click', submit);
 }
@@ -305,9 +314,107 @@ function bindChipsClick() {
     chip.addEventListener('click', () => {
       if (chip.classList.contains('disabled')) return;
       chip.classList.toggle('selected');
-      refreshComputation();
+      sugerirAcordo();
+      refreshComputation().then(() => { if (resugerir()) { desenharAbertos(); refreshComputation(); } });
     });
   });
+}
+
+// ───────────── v2.28.31 · valores em aberto + pagamento combinado ─────────────
+const fmtMes = (mref) => { const [y, m] = mref.split('-'); return `${['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'][Number(m) - 1]} ${y}`; };
+
+async function refreshAbertos() {
+  const tenantId = modalEl.querySelector('#rp-tenant').value;
+  compSel = {};
+  abertos = tenantId ? await contasAbertas.itensEmAberto(tenantId) : null;
+  desenharAbertos();
+}
+
+function itensSelecionaveis() {
+  return abertos ? [...abertos.dividas, ...abertos.planos] : [];
+}
+
+function desenharAbertos() {
+  const box = modalEl.querySelector('#rp-abertos');
+  const tipo = modalEl.querySelector('#rp-tipo').value;
+  if (!abertos || tipo !== 'quota') { box.style.display = 'none'; return; }
+  box.style.display = 'block';
+  const q = abertos.quotas;
+  const itens = itensSelecionaveis();
+  if (!q.length && !itens.length) {
+    box.innerHTML = `<div class="rp-ab-tit">Valores em aberto</div><div class="rp-ab-ok">✓ Sem valores em atraso</div>`;
+    return;
+  }
+  const totalQ = q.reduce((s, x) => s + x.emFalta, 0);
+  box.innerHTML = `
+    <div class="rp-ab-tit row-sb"><span>Valores em aberto</span><b>${formatMoney(abertos.totalEmFalta)}</b></div>
+    ${q.length ? `<div class="rp-ab-linha"><div><b>Quotas em atraso</b><div class="hint">${q.map(x => fmtMes(x.mref)).join(', ')} · selecione os meses acima</div></div><span>${formatMoney(totalQ)}</span></div>` : ''}
+    ${itens.map(it => {
+      const s = compSel[it.id] || {};
+      const sub = it.tipo === 'divida' ? 'Dívida de anos anteriores'
+        : it.acordo ? `Acordo de pagamento${it.vencido ? ` · em atraso ${formatMoney(it.vencido)}` : ''}${it.proxima ? ` · prestação de ${fmtMes(it.proxima.mref)}: ${formatMoney(it.proxima.valor)}` : ''}`
+        : `Plano de pagamento${it.vencido ? ` · vencido ${formatMoney(it.vencido)}` : ' · sem prestações vencidas'}`;
+      return `<div class="rp-ab-linha ${s.on ? 'on' : ''}">
+        <label class="rp-ab-chk"><input type="checkbox" data-comp="${it.id}" ${s.on ? 'checked' : ''}>
+          <div><b>${it.acordo ? 'Acordo de pagamento' : escHtml(it.descricao)}</b><div class="hint">${sub} · em falta ${formatMoney(it.emFalta)}</div></div></label>
+        <input type="text" inputmode="decimal" class="rp-ab-val" data-comp-val="${it.id}" placeholder="0,00" value="${s.on && s.valor ? (s.valor / 100).toFixed(2).replace('.', ',') : ''}" ${s.on ? '' : 'disabled'}>
+      </div>`;
+    }).join('')}
+    <div class="hint">Marque o que este pagamento também paga e indique o valor. Fica tudo no mesmo recibo, com o valor de cada parte.</div>`;
+  box.querySelectorAll('[data-comp]').forEach(cb => cb.addEventListener('change', () => {
+    const it = itensSelecionaveis().find(x => x.id === cb.dataset.comp);
+    if (cb.checked) compSel[it.id] = { on: true, valor: valorSugerido(it), auto: true, manual: true };
+    else compSel[it.id] = { on: false, valor: 0, auto: false, manual: true };
+    desenharAbertos();
+    refreshComputation();
+  }));
+  box.querySelectorAll('[data-comp-val]').forEach(inp => inp.addEventListener('input', () => {
+    const it = itensSelecionaveis().find(x => x.id === inp.dataset.compVal);
+    const v = Math.max(0, Math.min(parseMoney(inp.value) || 0, it.emFalta));
+    compSel[it.id] = { on: true, valor: v, auto: false, manual: true };
+    refreshComputation();
+  }));
+}
+
+function escHtml(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+/** Valor sugerido ao marcar uma dívida: o que sobra do valor recebido (limitado ao que falta), senão o vencido. */
+function valorSugerido(it) {
+  const valor = parseMoney(modalEl.querySelector('#rp-valor').value) || 0;
+  const outros = Object.entries(compSel).filter(([id, s]) => id !== it.id && s.on).reduce((s, [, x]) => s + (x.valor || 0), 0);
+  const sobra = valor - (Number(modalEl.dataset.esperadoQuotas) || 0) - outros;
+  if (sobra > 0) return Math.min(sobra, it.emFalta);
+  return Math.min(it.vencido || it.proxima?.valor || it.emFalta, it.emFalta);
+}
+
+/** Recalcula os valores sugeridos (marcados mas não escritos à mão) quando muda o valor recebido ou os meses. */
+function resugerir() {
+  let mudou = false;
+  for (const it of itensSelecionaveis()) {
+    const s = compSel[it.id];
+    if (!s?.on || !s.auto || !s.manual) continue;
+    const v = valorSugerido(it);
+    if (v !== s.valor) { s.valor = v; mudou = true; }
+  }
+  return mudou;
+}
+
+/** "Quota + acordo": ao escolher meses, junta a prestação do acordo desses meses (se o admin não mexeu). */
+function sugerirAcordo() {
+  const ac = abertos?.planos.find(p => p.acordo);
+  if (!ac || compSel[ac.id]?.manual) return;
+  const meses = getSelectedChips().map(c => c.dataset.month);
+  const v = Math.min(ac.emFalta, meses.reduce((s, m) => s + (ac.porMes?.[m] || 0), 0));
+  compSel[ac.id] = v > 0 ? { on: true, valor: v, manual: false } : { on: false, valor: 0, manual: false };
+  desenharAbertos();
+}
+
+function componentesEscolhidos() {
+  return itensSelecionaveis().filter(it => compSel[it.id]?.on && compSel[it.id].valor > 0).map(it => ({
+    tipo: it.tipo, planoId: it.planoId || null, anoChave: it.anoChave || null,
+    descricao: it.tipo === 'divida' ? `Amortização · ${it.descricao}` : it.acordo ? 'Acordo de pagamento' : `Amortização · ${it.descricao}`,
+    valor_centimos: compSel[it.id].valor,
+  }));
 }
 
 function getSelectedChips() {
@@ -325,7 +432,9 @@ async function refreshComputation() {
   const submit = modalEl.querySelector('#rp-submit');
   const usarWrap = modalEl.querySelector('#rp-usar-saldo-wrap');
 
-  if (!tenantId || selectedChips.length === 0) {
+  const comps = tipo === 'quota' ? componentesEscolhidos() : [];
+  if (!tenantId || (selectedChips.length === 0 && comps.length === 0)) {
+    modalEl.dataset.esperadoQuotas = 0;
     panel.style.display = 'none';
     submit.disabled = false;
     usarWrap.style.display = 'none';
@@ -381,6 +490,12 @@ async function refreshComputation() {
         </div>
       `);
     }
+  }
+
+  modalEl.dataset.esperadoQuotas = esperado;
+  for (const c of comps) {
+    esperado += c.valor_centimos;
+    rowsHtml.push(`<div class="dp-row"><span>${escHtml(c.descricao)}</span><strong>${formatMoney(c.valor_centimos)}</strong></div>`);
   }
 
   // Calcular saldoUsado / excesso
@@ -459,8 +574,9 @@ async function submit() {
 
   // Validação com mensagem clara (em vez de botão inativo silencioso)
   if (!tenantId) return alert('Falta escolher o condómino.');
-  if (chips.length === 0) {
-    return alert('Toca na prestação (ou mês) que queres pagar para a selecionar — fica azul quando selecionada. Só depois "Emitir Recibo".');
+  const comps = tipo === 'quota' ? componentesEscolhidos() : [];
+  if (chips.length === 0 && comps.length === 0) {
+    return alert('Toca na prestação (ou mês) que queres pagar para a selecionar — fica azul quando selecionada — ou marca um valor em aberto. Só depois "Emitir Recibo".');
   }
   if (!valor || valor <= 0) return alert('Indica o valor recebido.');
 
@@ -469,8 +585,9 @@ async function submit() {
   if (tipo === 'quota') {
     const meses = chips.map(c => c.dataset.month).sort();
     payload = {
-      tenantId, tipo: 'quota', data,
+      tenantId, tipo: meses.length ? 'quota' : 'divida', data,
       mesReferencia: meses,
+      componentes: comps,
       valor_centimos: valor,
       excesso_centimos: excesso,
       saldoUsado_centimos: saldoUsado,

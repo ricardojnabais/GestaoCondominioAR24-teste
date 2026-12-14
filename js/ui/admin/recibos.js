@@ -24,7 +24,7 @@ let state = {
   incluirCancelados: false,
   procura: ''
 };
-const TIPO_TXT = { quota: 'Pagamento de quota', prestacao: 'Pagamento de prestação', recebimento: 'Recebimento', outro: 'Outro recebimento', estorno: 'Estorno' };
+const TIPO_TXT = { quota: 'Pagamento de quota', prestacao: 'Pagamento de prestação', divida: 'Pagamento de valores em dívida', recebimento: 'Recebimento', outro: 'Outro recebimento', estorno: 'Estorno' };
 let tenantsById = {};
 
 let containerRef = null;
@@ -149,6 +149,7 @@ async function renderFilters() {
         <option value="">— Todos —</option>
         <option value="quota" ${state.tipo === 'quota' ? 'selected' : ''}>Quotas</option>
         <option value="prestacao" ${state.tipo === 'prestacao' ? 'selected' : ''}>Prestações</option>
+        <option value="divida" ${state.tipo === 'divida' ? 'selected' : ''}>Valores em dívida</option>
         <option value="recebimento" ${state.tipo === 'recebimento' ? 'selected' : ''}>Recebimentos</option>
         <option value="estorno" ${state.tipo === 'estorno' ? 'selected' : ''}>Estornos</option>
       </select>

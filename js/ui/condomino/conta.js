@@ -159,7 +159,8 @@ function buildPlanoCard(p) {
   const pct = p.progresso.percentagem;
   return `
     <section class="pt-card">
-      <div class="pt-cap">Plano de pagamento · ${escapeHtml(p.plano.nome)}</div>
+      <div class="pt-cap">${p.plano.tipo === 'acordo' ? 'Acordo de pagamento' : `Plano de pagamento · ${escapeHtml(p.plano.nome)}`}</div>
+      ${p.plano.tipo === 'acordo' ? `<div class="pt-row"><span>Prestação mensal (soma-se à quota)</span><strong>${formatMoney(Math.floor((p.plano.valorTotal_centimos || 0) / (p.plano.numeroPrestacoes || 1)))}</strong></div>` : ''}
       <div class="pt-row"><span>Pago</span><strong>${p.progresso.pagas} de ${p.progresso.total} prestações</strong></div>
       <div class="pt-bar"><div style="width:${pct}%"></div></div>
       ${p.progresso.emAtraso > 0 ? `<div class="pt-alert">${p.progresso.emAtraso} prestação(ões) em atraso</div>` : ''}
