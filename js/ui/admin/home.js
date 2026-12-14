@@ -18,6 +18,7 @@ import * as dg from '../dash-graficos.js';
 import { GRUPOS_ADMIN } from '../drawer.js';
 import * as manut from '../../modules/manutencoes.js';
 import * as emAberto from '../../modules/em-aberto.js';
+import * as contasAbertas from '../../modules/contas-abertas.js';
 import * as migracoes from '../../modules/migracoes.js';
 import * as resumoPublico from '../../modules/resumo-publico.js';
 
@@ -128,9 +129,9 @@ async function refreshSaldo(container, naoLidas = 0) {
   const year = new Date().getFullYear().toString();
   const portalAntes = el.querySelector('#ck-portal')?.innerHTML;
 
-  let kpis, evol, meses, atrasos, prest, agenda, tenants, orcSum;
+  let kpis, evol, meses, atrasos, prest, agenda, tenants, orcSum, abertos;
   try {
-    [kpis, evol, meses, atrasos, prest, agenda, tenants, orcSum] = await Promise.all([
+    [kpis, evol, meses, atrasos, prest, agenda, tenants, orcSum, abertos] = await Promise.all([
       analise.kpisYTD(year),
       saldoBanco.evolucaoMensal(12),
       ultimos6Meses(),
@@ -139,6 +140,7 @@ async function refreshSaldo(container, naoLidas = 0) {
       manut.proximas(2).catch(() => []),
       store.listDocs('tenants'),
       orcamento.execucaoSumario(year).catch(() => null),
+      contasAbertas.resumoPorCondomino().catch(() => []),   // v2.28.34
     ]);
   } catch (e) {
     el.innerHTML = `<div class="dh-card">Erro a carregar o painel: ${escapeHtml(e?.message || String(e))}</div>`;
@@ -171,6 +173,9 @@ async function refreshSaldo(container, naoLidas = 0) {
     if (pago >= q - 100) pagasMes++;
   }
   const totalFalta = atrasos.reduce((s, a) => s + (a.totalEmFalta || 0), 0);
+  // v2.28.34 · "Em atraso" inclui quotas, dívidas antigas, planos e acordos (igual ao quadro por condómino)
+  const nAtraso = abertos?.length ? abertos.filter(a => a.totalAtraso > 0).length : atrasos.length;
+  const totalAtrasoGeral = abertos?.length ? abertos.reduce((s, a) => s + a.totalAtraso, 0) : totalFalta;
   const marca = dg.pctAnoDecorrido(year);
   const orcOk = orcSum && orcSum.estado === 'aprovado' && orcSum.despesas?.orcado > 0;
   const pctDesp = orcOk ? Math.round(orcSum.despesas.realizado / orcSum.despesas.orcado * 100) : null;
@@ -186,11 +191,23 @@ async function refreshSaldo(container, naoLidas = 0) {
     itens.push({ cor: 'gray', route: 'admin/quotas', icone: 'plano',
       titulo: `${comQuota - pagasMes} quota${comQuota - pagasMes > 1 ? 's' : ''} de ${MESES_LONGO[hoje.getMonth()]} por pagar`, sub: 'Prazo até dia 8' });
   }
-  if (prest.length) {
-    const tp = prest.reduce((s, p) => s + (p.totalPendente || 0), 0);
+  // v2.28.34 · planos de obras e acordos de pagamento em separado
+  const prestPlanos = (abertos || []).filter(a => a.planos > 0);
+  const prestAcordos = (abertos || []).filter(a => a.acordo > 0);
+  if (prestPlanos.length) {
+    const tp = prestPlanos.reduce((s, a) => s + a.planos, 0);
     itens.push({ cor: 'amber', route: 'admin/planos', icone: 'plano',
-      titulo: `Prestações em atraso · ${formatMoney(tp)}`,
-      sub: `${prest.length} fração(ões) em planos de pagamento` });
+      titulo: `Prestações de planos em atraso · ${formatMoney(tp)}`,
+      sub: `${prestPlanos.map(a => a.fraction).join(' · ')} · planos de pagamento` });
+  } else if (prest.length && !abertos) {
+    const tp = prest.reduce((s, p) => s + (p.totalPendente || 0), 0);
+    itens.push({ cor: 'amber', route: 'admin/planos', icone: 'plano', titulo: `Prestações em atraso · ${formatMoney(tp)}`, sub: `${prest.length} fração(ões) em planos de pagamento` });
+  }
+  if (prestAcordos.length) {
+    const tp = prestAcordos.reduce((s, a) => s + a.acordo, 0);
+    itens.push({ cor: 'amber', route: 'admin/acordos', icone: 'plano',
+      titulo: `Acordos de pagamento em atraso · ${formatMoney(tp)}`,
+      sub: `${prestAcordos.map(a => a.fraction).join(' · ')}` });
   }
   for (const m of agenda) {
     const quando = m.estado === 'vencida' ? `vencida há ${Math.abs(m.diasAte)} dias`
@@ -237,8 +254,8 @@ async function refreshSaldo(container, naoLidas = 0) {
     </a>
     <div class="dh-card dh-strip">
       <a href="#" data-route="admin/em-aberto"><span class="dh-lbl">Em atraso</span>
-        <div class="dh-num ${atrasos.length ? 'red' : ''}">${atrasos.length ? `${atrasos.length} fraç${atrasos.length > 1 ? 'ões' : 'ão'}` : 'Ninguém'}</div>
-        <div class="dh-mut">${atrasos.length ? formatMoney(totalFalta) + ' em falta' : 'tudo em dia'}</div></a>
+        <div class="dh-num ${nAtraso ? 'red' : ''}">${nAtraso ? `${nAtraso} fraç${nAtraso > 1 ? 'ões' : 'ão'}` : 'Ninguém'}</div>
+        <div class="dh-mut">${nAtraso ? formatMoney(totalAtrasoGeral) + ' em falta' : 'tudo em dia'}</div></a>
       <a href="#" data-route="admin/quotas"><span class="dh-lbl">${MESES_LONGO[hoje.getMonth()]}</span>
         <div class="dh-num">${pagasMes} / ${comQuota}</div>
         <div class="dh-mut">quotas pagas · prazo dia 8</div></a>
@@ -246,6 +263,7 @@ async function refreshSaldo(container, naoLidas = 0) {
         <div class="dh-num">${pctDesp !== null ? pctDesp + '%' : '—'}</div>
         <div class="dh-mut">${pctDesp !== null ? `${dg.eur0(orcSum.despesas.realizado)} de ${dg.eur0(orcSum.despesas.orcado)} · esperado ${marca}%` : 'sem orçamento aprovado'}</div></a>
     </div>
+    ${blocoAbertos(abertos)}
     <a class="dh-card dh-graf" data-route="admin/analise" href="#">
       <div class="dh-row"><span class="dh-lbl">Entradas e saídas · últimos 6 meses</span>${dg.legenda(series)}</div>
       ${dg.barrasMensais(meses.map(m => m.mes), series, { altura: 260 })}
@@ -273,10 +291,38 @@ async function refreshSaldo(container, naoLidas = 0) {
       router.navigate(node.dataset.route);
     });
   });
+  el.querySelectorAll('[data-pagar]').forEach(b => b.addEventListener('click', (e) => {
+    e.preventDefault();
+    modalRP.open({ tenantId: b.dataset.pagar, onSuccess: () => { refreshSaldo(container, naoLidas); resumoPublico.publicarAtual().catch(() => {}); } });
+  }));
   el.querySelector('[data-action="registar-pagamento"]')?.addEventListener('click', () =>
     modalRP.open({ onSuccess: () => { refreshSaldo(container, naoLidas); resumoPublico.publicarAtual().catch(() => {}); } }));
   el.querySelector('[data-action="nova-despesa"]')?.addEventListener('click', () =>
     modalND.open({ onSuccess: () => { refreshSaldo(container, naoLidas); resumoPublico.publicarAtual().catch(() => {}); } }));
+}
+
+/** v2.28.34 · Valores em aberto por condómino (quotas, dívidas antigas, planos, acordos). */
+function blocoAbertos(abertos) {
+  if (!abertos?.length) return '';
+  const comDivida = abertos.filter(a => a.totalAtraso > 0);
+  const total = comDivida.reduce((s, a) => s + a.totalAtraso, 0);
+  const partes = (a) => [
+    a.quotas ? `Quotas ${formatMoney(a.quotas)}` : '',
+    a.dividas ? `Dívidas antigas ${formatMoney(a.dividas)}` : '',
+    a.planos ? `Planos ${formatMoney(a.planos)}` : '',
+    a.acordo ? `Acordo ${formatMoney(a.acordo)}` : '',
+  ].filter(Boolean).join(' · ');
+  return `<section class="dh-card dh-abertos">
+    <div class="dh-row"><span class="dh-lbl">Valores em aberto por condómino</span>
+      <span class="dh-mut">${comDivida.length ? `${formatMoney(total)} em atraso` : 'ninguém em atraso'}</span></div>
+    <div class="dh-ab-lista">${abertos.map(a => `
+      <a href="#" class="dh-ab ${a.totalAtraso ? 'dev' : 'ok'}" data-pagar="${a.tenantId}" title="Registar pagamento">
+        <span class="dh-ab-f"><b>${escapeHtml(a.fraction)}</b> ${escapeHtml(a.tenantName || '')}${a.temAcordo ? ' <span class="dh-ab-tag">acordo</span>' : ''}</span>
+        <span class="dh-ab-d">${a.totalAtraso ? partes(a) : 'Sem valores em atraso'}${a.temAcordo ? ` · acordo por pagar ${formatMoney(a.acordoEmFalta)}` : ''}</span>
+        <span class="dh-ab-v">${a.totalAtraso ? formatMoney(a.totalAtraso) : '✓'}</span>
+      </a>`).join('')}</div>
+    <div class="dh-mut">Toque num condómino para registar um pagamento · <a href="#" data-route="admin/em-aberto">Em aberto ›</a> · <a href="#" data-route="admin/acordos">Acordos ›</a></div>
+  </section>`;
 }
 
 function escapeHtml(s) { return String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
