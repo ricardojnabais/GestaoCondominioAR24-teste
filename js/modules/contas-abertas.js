@@ -257,3 +257,33 @@ export async function reverterComponentes(recibo) {
 }
 
 export { mesCurto };
+
+/**
+ * v2.28.34 · Resumo para o Início: valores em aberto de TODOS os condóminos, numa só passagem.
+ * @returns {Promise<Array<{ tenantId, fraction, tenantName, quotas, dividas, planos, acordo, total, totalAtraso }>>}
+ *   quotas/dividas/planos/acordo = cêntimos em atraso (planos e acordo: só prestações vencidas);
+ *   acordo também traz { emFalta } quando existe.
+ */
+export async function resumoPorCondomino(anoCorrente = new Date().getFullYear()) {
+  const mesAtual = currentMonthRef();
+  const tenants = (await store.listDocs('tenants')).filter(t => !t.inativoEm);
+  const out = new Map(tenants.map(t => [t.id, { tenantId: t.id, fraction: t.fraction, tenantName: t.name, quotas: 0, dividas: 0, planos: 0, acordo: 0, acordoEmFalta: 0, temAcordo: false }]));
+  for (const a of await emAberto.quotasAtrasoAnoCorrente(anoCorrente)) { const e = out.get(a.tenantId); if (e) e.quotas += a.totalEmFalta || 0; }
+  for (const d of await emAberto.dividasArrastadas(anoCorrente)) {
+    const e = out.get(d.tenantId); if (!e) continue;
+    if (d.calculada) e.quotas += d.valor_centimos || 0; else e.dividas += d.valor_centimos || 0;
+  }
+  const planos = new Map((await store.listDocs('planos')).filter(p => p.estado === 'ativo').map(p => [p.id, p]));
+  for (const p of await store.listDocs('prestacoes')) {
+    const pl = planos.get(p.planoId);
+    const e = out.get(p.tenantId);
+    if (!pl || !e || p.estado === 'paga' || p.estado === 'cancelada' || p.acordoId) continue;
+    const falta = prestacoes.emFalta(p);
+    if (falta <= 0) continue;
+    const vencida = (p.mesReferencia || '') < mesAtual;
+    if (pl.tipo === 'acordo') { e.temAcordo = true; e.acordoEmFalta += falta; if (vencida) e.acordo += falta; }
+    else if (vencida) e.planos += falta;
+  }
+  return [...out.values()].map(e => ({ ...e, totalAtraso: e.quotas + e.dividas + e.planos + e.acordo }))
+    .sort((a, b) => b.totalAtraso - a.totalAtraso || String(a.fraction).localeCompare(String(b.fraction), 'pt'));
+}
