@@ -18,17 +18,25 @@ import * as quotasLedger from './quotas-ledger.js';
  */
 export async function dividasArrastadas(anoCorrente = new Date().getFullYear()) {
   const config = await store.getDoc('meta', 'config');
-  const dividas = config?.dividasAnoAnterior?.[String(anoCorrente)];
-  // v2.28.31 · dívidas incluídas num acordo de pagamento ou já liquidadas saem daqui
-  // (passam a aparecer como o próprio acordo, em prestações).
-  const out = dividas ? Object.values(dividas).filter(d => !d.acordoId && (d.valor_centimos || 0) > 0).map(d => ({
-    tenantId: d.tenantId,
-    tenantName: d.tenantName,
-    fraction: d.fraction,
-    valor_centimos: d.valor_centimos,
-    origem: d.origem || `Dívida ano anterior`,
-    detalhe: d.detalhe || '',
-  })) : [];
+  // v2.28.32 · as dívidas antigas registadas num ano (ex.: as de 2025, registadas em 2026)
+  // continuam a contar nos anos seguintes até serem pagas — antes só apareciam nesse ano.
+  // Dívidas incluídas num acordo de pagamento ou já liquidadas saem daqui.
+  const out = [];
+  for (const [chave, porT] of Object.entries(config?.dividasAnoAnterior || {})) {
+    if (chave > String(anoCorrente)) continue;
+    for (const d of Object.values(porT || {})) {
+      if (d.acordoId || !((d.valor_centimos || 0) > 0)) continue;
+      out.push({
+        anoChave: chave,
+        tenantId: d.tenantId,
+        tenantName: d.tenantName,
+        fraction: d.fraction,
+        valor_centimos: d.valor_centimos,
+        origem: d.origem || `Dívida ano anterior`,
+        detalhe: d.detalhe || '',
+      });
+    }
+  }
 
   const tenants = await store.listDocs('tenants');
   const hoje = new Date();

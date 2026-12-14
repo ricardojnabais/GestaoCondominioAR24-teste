@@ -39,7 +39,7 @@ export async function candidatos(anoCorrente = new Date().getFullYear()) {
     if (d.calculada) {
       e.itens.push({ tipo: 'quotas', id: `quotas:${d.ano}`, descricao: `Quotas de ${d.ano} em falta (${d.detalhe})`, meses: d.mesesFaltaRef || [], valor_centimos: d.valor_centimos, anterior: true });
     } else {
-      e.itens.push({ tipo: 'divida', id: `divida:${ano}`, anoChave: ano, descricao: d.origem + (d.detalhe ? ` (${d.detalhe})` : ''), valor_centimos: d.valor_centimos, anterior: true });
+      e.itens.push({ tipo: 'divida', id: `divida:${d.anoChave}`, anoChave: d.anoChave, descricao: d.origem + (d.detalhe ? ` (${d.detalhe})` : ''), valor_centimos: d.valor_centimos, anterior: true });
     }
     e.totalAnterior += d.valor_centimos;
   }

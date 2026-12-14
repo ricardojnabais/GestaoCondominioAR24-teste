@@ -48,7 +48,7 @@ export async function itensEmAberto(tenantId, anoCorrente = new Date().getFullYe
   }
   for (const d of await emAberto.dividasArrastadas(anoCorrente)) {
     if (d.tenantId !== tenantId || d.calculada) continue;
-    dividas.push({ id: `divida:${anoCorrente}`, tipo: 'divida', anoChave: String(anoCorrente), descricao: d.origem + (d.detalhe ? ` (${d.detalhe})` : ''), emFalta: d.valor_centimos || 0 });
+    dividas.push({ id: `divida:${d.anoChave}`, tipo: 'divida', anoChave: d.anoChave, descricao: d.origem + (d.detalhe ? ` (${d.detalhe})` : ''), emFalta: d.valor_centimos || 0 });
   }
 
   const planos = [];
