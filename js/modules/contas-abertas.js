@@ -74,6 +74,20 @@ export async function itensEmAberto(tenantId, anoCorrente = new Date().getFullYe
 
 // ───────────────────────── aplicar / reverter ─────────────────────────
 
+/** Quanto ainda está em dívida num componente (plano/acordo ou dívida antiga). */
+export async function emDividaComponente(c, tenantId) {
+  if (c.tipo === 'divida') {
+    const config = await store.getDoc('meta', 'config');
+    return config?.dividasAnoAnterior?.[c.anoChave]?.[tenantId]?.valor_centimos || 0;
+  }
+  if (c.tipo === 'plano') {
+    return (await store.listDocs('prestacoes'))
+      .filter(p => p.planoId === c.planoId && p.tenantId === tenantId && p.estado !== 'paga' && p.estado !== 'cancelada' && !p.acordoId)
+      .reduce((s, p) => s + prestacoes.emFalta(p), 0);
+  }
+  return 0;
+}
+
 /** Abate `valor` a uma dívida antiga registada. Devolve { aplicado }. */
 export async function aplicarDivida(anoChave, tenantId, valor, reciboId) {
   const config = await store.getDoc('meta', 'config');
