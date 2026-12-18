@@ -14,6 +14,8 @@ import * as resumoPublico from '../../modules/resumo-publico.js';
 import * as dg from '../dash-graficos.js';
 import { icon } from '../icons.js';
 import { formatMoney } from '../../utils/format.js';
+import * as seguros from '../../modules/seguros.js';
+import * as segUI from '../seguro-ui.js';
 
 let state = { ano: new Date().getFullYear().toString() };
 let containerRef = null;
@@ -50,10 +52,16 @@ export async function render(container) {
             </div>
           </div>
         </div>
+        <div id="seg-cond"></div>
         <div id="body"></div>
       </main>
     </div>
   `;
+  // v2.28.36 · seguro do condomínio (completo, com coberturas)
+  seguros.lerCondominio().then(sc => {
+    const el = container.querySelector('#seg-cond');
+    if (el && sc) el.innerHTML = `<div class="info-card" style="margin-bottom:14px">${segUI.cartaoCondominio(sc)}</div>`;
+  }).catch(() => {});
 
   await renderBody();
 

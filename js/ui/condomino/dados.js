@@ -10,6 +10,8 @@ import * as auth from '../../auth/local-auth.js';
 import * as store from '../../store/local-store.js';
 import * as router from '../router.js';
 import { icon } from '../icons.js';
+import * as seguros from '../../modules/seguros.js';
+import * as segUI from '../seguro-ui.js';
 
 let containerRef = null;
 
@@ -61,6 +63,18 @@ async function renderBody(tenantId) {
           <div class="info-row"><span class="info-lbl">Permilagem</span><span class="info-val">${tenant.permilage || 0}‰</span></div>
         </div>
 
+        <!-- v2.28.36 · Seguro da minha casa -->
+        <div class="settings-card" style="margin-bottom:14px" id="seg-card">
+          <div class="row-sb"><h3 style="font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--primary);margin:0">Seguro da minha casa</h3>
+            ${segUI.chip(seguros.situacaoFracao(tenant).estado)}</div>
+          <p class="orc-help" style="margin-top:8px">${segUI.TEXTO_LEGAL}</p>
+          <div id="seg-lista">${(tenant.seguros || []).map(a => segUI.linhaApolice(a, `<div class="seg-acoes"><button class="btn" data-seg-edit="${a.id}">Editar</button><button class="btn ghost" data-seg-del="${a.id}">Remover</button></div>`)).join('') || '<p class="orc-help"><b>Ainda não indicou nenhuma apólice.</b></p>'}</div>
+          <div id="seg-edit"></div>
+          <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button class="btn primary" id="seg-novo">+ Adicionar apólice</button></div>
+          <div id="msg-seg"></div>
+          <p class="orc-help" style="margin-top:8px">Só a administração vê estes dados. Não guardamos NIF, IBAN nem outros dados pessoais da apólice.</p>
+        </div>
+
         <!-- Telefone editável -->
         <div class="settings-card" style="margin-bottom:14px">
           <h3 style="font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--primary);margin:0 0 10px 0">Telefone de Contacto</h3>
@@ -107,6 +121,35 @@ async function renderBody(tenantId) {
 
   containerRef.querySelector('#btn-save-telefone').addEventListener('click', () => saveTelefone(tenantId));
   containerRef.querySelector('#btn-save-pwd').addEventListener('click', () => savePassword(tenantId));
+  ligarSeguros(tenantId, tenant);
+}
+
+function ligarSeguros(tenantId, tenant) {
+  const box = containerRef.querySelector('#seg-edit');
+  const abrir = (ap = {}) => {
+    box.innerHTML = `${segUI.formApolice(ap)}<div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn ghost" id="seg-cancel">Cancelar</button><button class="btn primary" id="seg-save">Guardar apólice</button></div>`;
+    box.querySelector('#seg-cancel').addEventListener('click', () => { box.innerHTML = ''; });
+    box.querySelector('#seg-save').addEventListener('click', async (e) => {
+      const b = e.currentTarget; b.disabled = true;
+      try {
+        await seguros.guardarApolice(tenantId, segUI.lerForm(box.querySelector('.seg-form')), 'condomino');
+        await renderBody(tenantId);
+        showMsg('#msg-seg', '✓ Apólice guardada. Obrigado!', 'ok');
+      } catch (err) {
+        b.disabled = false;
+        const semPermissao = /permission|insufficient/i.test(String(err?.code || err?.message || ''));
+        showMsg('#msg-seg', semPermissao ? 'Não foi possível guardar (sem permissão). Avise a administração.' : (err.message || 'Erro ao guardar.'), 'error');
+      }
+    });
+    box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+  containerRef.querySelector('#seg-novo').addEventListener('click', () => abrir({ objeto: 'edificio', incendio: true }));
+  containerRef.querySelectorAll('[data-seg-edit]').forEach(b => b.addEventListener('click', () => abrir((tenant.seguros || []).find(a => a.id === b.dataset.segEdit))));
+  containerRef.querySelectorAll('[data-seg-del]').forEach(b => b.addEventListener('click', async () => {
+    if (!confirm('Remover esta apólice?')) return;
+    try { await seguros.removerApolice(tenantId, b.dataset.segDel); await renderBody(tenantId); }
+    catch (err) { showMsg('#msg-seg', err.message || 'Erro ao remover.', 'error'); }
+  }));
 }
 
 async function saveTelefone(tenantId) {

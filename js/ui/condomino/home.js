@@ -12,6 +12,8 @@ import * as receipts from '../../modules/receipts.js';
 import * as quotasLedger from '../../modules/quotas-ledger.js';
 import * as emAberto from '../../modules/em-aberto.js';
 import * as reunioes from '../../modules/reunioes.js';
+import * as seguros from '../../modules/seguros.js';
+import * as segUI from '../seguro-ui.js';
 import * as comunicacoes from '../../modules/comunicacoes.js';
 import * as condominioInfo from '../../modules/condominio-info.js';
 
@@ -38,6 +40,10 @@ export async function render(container) {
   let asm = null;
   try { asm = await reunioes.lerPublico(); } catch (e) { /* sem assembleia */ }
   const asmVisivel = asm && (asm.convocatoria || asm.orcamento || asm.resultados || asm.ata);
+  // v2.28.36 · seguros (do condomínio e da própria fração)
+  let seguroCond = null;
+  try { seguroCond = await seguros.lerCondominio(); } catch (e) { /* sem seguro registado */ }
+  const meuSeguro = seguros.situacaoFracao(tenant);
 
   // KPIs pessoais
   const saldo = await receipts.saldoCondomino(tenantId);
@@ -142,6 +148,17 @@ export async function render(container) {
           <span class="pt-link">Ver ›</span>
         </a>` : ''}
 
+        ${meuSeguro.estado !== 'ok' ? `
+        <a class="pt-card pt-msg seg-aviso" data-route="condomino/dados" href="#">
+          <div class="pt-cap">O seguro da sua casa</div>
+          <div class="pt-strong">${meuSeguro.estado === 'em_falta' ? 'Indique a apólice do seguro da sua fração' : meuSeguro.estado === 'a_expirar' ? 'A sua apólice renova em breve' : meuSeguro.estado === 'expirado' ? 'A apólice que indicou já expirou' : 'Falta o seguro do edifício (incêndio)'}</div>
+          <div class="pt-txt">O seguro contra incêndio da fração é obrigatório por lei (art. 1429.º do Código Civil). Demora 1 minuto.</div>
+          <span class="pt-link">${meuSeguro.estado === 'em_falta' ? 'Indicar agora ›' : 'Atualizar ›'}</span>
+        </a>` : ''}
+
+        ${seguroCond ? `<section class="pt-card">${segUI.cartaoCondominio(seguroCond, { compacto: true })}
+          <div class="pt-txt pt-muted" style="margin-top:6px">${meuSeguro.estado === 'ok' ? `O seu seguro: ✓ ${meuSeguro.texto.toLowerCase()}.` : ''} <a href="#" data-route="condomino/contas">Coberturas ›</a></div></section>` : ''}
+
         <nav class="pt-tiles" aria-label="Menu">
           <a class="pt-tile pt-tile-primary" data-route="condomino/conta" href="#">
             <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 3h10v18l-5-3-5 3z"/></svg>
@@ -158,7 +175,7 @@ export async function render(container) {
           </a>
           <a class="pt-tile" data-route="condomino/dados" href="#">
             <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>
-            <span class="pt-tile-t">Os meus dados</span><span class="pt-tile-s">Contacto e palavra-passe</span>
+            <span class="pt-tile-t">Os meus dados</span><span class="pt-tile-s">Contacto, seguro e palavra-passe</span>
           </a>
         </nav>
 
