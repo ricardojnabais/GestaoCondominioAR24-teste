@@ -44,6 +44,8 @@ export async function render(container) {
   let seguroCond = null;
   try { seguroCond = await seguros.lerCondominio(); } catch (e) { /* sem seguro registado */ }
   const meuSeguro = seguros.situacaoFracao(tenant);
+  const meuApolices = [...(tenant?.seguros || [])].sort((a, b) => (a.objeto === 'recheio') - (b.objeto === 'recheio'));
+  const esc = (v) => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   // KPIs pessoais
   const saldo = await receipts.saldoCondomino(tenantId);
@@ -148,16 +150,27 @@ export async function render(container) {
           <span class="pt-link">Ver ›</span>
         </a>` : ''}
 
-        ${meuSeguro.estado !== 'ok' ? `
-        <a class="pt-card pt-msg seg-aviso" data-route="condomino/dados" href="#">
-          <div class="pt-cap">O seguro da sua casa</div>
-          <div class="pt-strong">${meuSeguro.estado === 'em_falta' ? 'Indique a apólice do seguro da sua fração' : meuSeguro.estado === 'a_expirar' ? 'A sua apólice renova em breve' : meuSeguro.estado === 'expirado' ? 'A apólice que indicou já expirou' : 'Falta o seguro do edifício (incêndio)'}</div>
-          <div class="pt-txt">O seguro contra incêndio da fração é obrigatório por lei (art. 1429.º do Código Civil). Demora 1 minuto.</div>
-          <span class="pt-link">${meuSeguro.estado === 'em_falta' ? 'Indicar agora ›' : 'Atualizar ›'}</span>
-        </a>` : ''}
-
-        ${seguroCond ? `<section class="pt-card">${segUI.cartaoCondominio(seguroCond, { compacto: true })}
-          <div class="pt-txt pt-muted" style="margin-top:6px">${meuSeguro.estado === 'ok' ? `O seu seguro: ✓ ${meuSeguro.texto.toLowerCase()}.` : ''} <a href="#" data-route="condomino/contas">Coberturas ›</a></div></section>` : ''}
+        <section class="pt-card ${meuSeguro.estado !== 'ok' ? 'seg-aviso' : ''}">
+          <div class="pt-cap">Seguros</div>
+          <div class="seg-home">
+            <a class="seg-home-l" data-route="condomino/contas" href="#">
+              <span class="seg-home-k">Condomínio · partes comuns</span>
+              ${seguroCond ? `<span class="seg-home-n">Apólice ${esc(seguroCond.apolice)}</span>
+                <span class="seg-home-s">${esc(seguroCond.seguradora)}${seguroCond.validade ? ` · até ${seguros.formatarData(seguroCond.validade)}` : ''}</span>`
+                : '<span class="seg-home-s">Ainda não registado pela administração</span>'}
+              ${seguroCond ? segUI.chip(({ em_vigor: 'ok', a_expirar: 'a_expirar', expirada: 'expirado' })[seguros.estadoApolice(seguroCond)] || 'ok') : ''}
+            </a>
+            <a class="seg-home-l" data-route="condomino/dados" href="#">
+              <span class="seg-home-k">A sua fração</span>
+              ${meuApolices.length ? meuApolices.map(a => `<span class="seg-home-n">Apólice ${esc(a.apolice)}</span>
+                <span class="seg-home-s">${esc(a.seguradora)} · ${esc(seguros.OBJETOS[a.objeto] || '')}${a.validade ? ` · até ${seguros.formatarData(a.validade)}` : ''}</span>`).join('')
+                : '<span class="seg-home-n">Por indicar</span><span class="seg-home-s">Obrigatório por lei (art. 1429.º do Código Civil)</span>'}
+              ${segUI.chip(meuSeguro.estado)}
+            </a>
+          </div>
+          ${seguroCond?.telefoneSinistros ? `<a class="seg-tel" href="tel:${esc(String(seguroCond.telefoneSinistros).replace(/\s/g, ''))}">📞 Participar sinistro (condomínio): <b>${esc(seguroCond.telefoneSinistros)}</b></a>` : ''}
+          <div class="pt-txt pt-muted" style="margin-top:8px"><a href="#" data-route="condomino/contas">Coberturas do condomínio ›</a> · <a href="#" data-route="condomino/dados">${meuApolices.length ? 'Gerir as minhas apólices ›' : 'Indicar a minha apólice ›'}</a></div>
+        </section>
 
         <nav class="pt-tiles" aria-label="Menu">
           <a class="pt-tile pt-tile-primary" data-route="condomino/conta" href="#">
