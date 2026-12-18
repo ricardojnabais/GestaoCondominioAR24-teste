@@ -83,6 +83,7 @@ export const ICON_SPRITE_HTML = `
     </symbol>
 
     <!-- 7. Definições -->
+    <symbol id="ic-shield" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M32 6 10 14v16c0 14 9.5 24 22 28 12.5-4 22-14 22-28V14z"/><path d="m22 32 7 7 13-14"/></symbol>
     <symbol id="ic-settings" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
       <circle cx="32" cy="32" r="6"/>
       <path d="M 32,6 L 36,12 L 42,10 L 44,16 L 50,16 L 50,22 L 56,26 L 54,32 L 56,38 L 50,42 L 50,48 L 44,48 L 42,54 L 36,52 L 32,58 L 28,52 L 22,54 L 20,48 L 14,48 L 14,42 L 8,38 L 10,32 L 8,26 L 14,22 L 14,16 L 20,16 L 22,10 L 28,12 Z"/>

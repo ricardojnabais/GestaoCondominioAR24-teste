@@ -19,6 +19,7 @@ import { GRUPOS_ADMIN } from '../drawer.js';
 import * as manut from '../../modules/manutencoes.js';
 import * as emAberto from '../../modules/em-aberto.js';
 import * as contasAbertas from '../../modules/contas-abertas.js';
+import * as seguros from '../../modules/seguros.js';
 import * as migracoes from '../../modules/migracoes.js';
 import * as resumoPublico from '../../modules/resumo-publico.js';
 
@@ -215,6 +216,22 @@ async function refreshSaldo(container, naoLidas = 0) {
     itens.push({ cor: m.estado === 'vencida' ? 'red' : 'amber', route: 'admin/manutencao', icone: 'agenda',
       titulo: escapeHtml(m.nome), sub: `Agenda · ${m.proxima ? formatDate(m.proxima) : '—'} · ${quando}` });
   }
+  // v2.28.36 · seguros (condomínio e frações)
+  try {
+    const [sc, fr] = await Promise.all([seguros.lerCondominio(), seguros.resumoFracoes()]);
+    const semSeg = fr.filter(f => f.estado !== 'ok');
+    const eCond = sc ? seguros.estadoApolice(sc) : 'sem';
+    if (!sc || eCond === 'expirada' || eCond === 'a_expirar') {
+      itens.push({ cor: !sc || eCond === 'expirada' ? 'red' : 'amber', route: 'admin/seguros', icone: 'alerta',
+        titulo: !sc ? 'Seguro do condomínio por registar' : eCond === 'expirada' ? 'Seguro do condomínio expirado' : 'Seguro do condomínio renova em breve',
+        sub: sc ? `${escapeHtml(sc.seguradora)} · apólice ${escapeHtml(sc.apolice)}` : 'Fica visível no portal dos condóminos' });
+    }
+    if (semSeg.length) {
+      itens.push({ cor: 'amber', route: 'admin/seguros', icone: 'plano',
+        titulo: `${semSeg.length} fraç${semSeg.length > 1 ? 'ões' : 'ão'} sem seguro de incêndio confirmado`,
+        sub: `${semSeg.slice(0, 4).map(f => escapeHtml(f.fraction)).join(' · ')}${semSeg.length > 4 ? '…' : ''} · art. 1429.º CC` });
+    }
+  } catch (e) { /* sem dados de seguros */ }
   if (naoLidas > 0) {
     itens.push({ cor: 'blue', route: 'admin/comunicacoes', icone: 'mail',
       titulo: `${naoLidas} comunicaç${naoLidas > 1 ? 'ões' : 'ão'} por ler`, sub: 'Comunicações' });
