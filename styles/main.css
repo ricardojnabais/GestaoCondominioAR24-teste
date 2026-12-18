@@ -4125,3 +4125,11 @@ a.reu-item { display: flex; align-items: center; justify-content: space-between;
 .seg-fr-l > span:first-child { grid-column: 1; } .seg-fr-t { grid-column: 1; font-size: 12.5px; color: #64748B; } .seg-fr-l .seg-chip { grid-column: 2; grid-row: 1 / span 2; }
 .seg-fr-d { padding: 0 12px 12px; }
 @media (min-width: 1100px) { .pc-seguros .seg-grid { grid-template-columns: 1.4fr 1fr; } }
+.seg-home { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.seg-home-l { display: grid; grid-template-columns: 1fr auto; gap: 1px 10px; padding: 10px 12px; border-radius: 12px; background: #F8FAFC; border: 1px solid #E2E8F0; text-decoration: none; color: inherit; }
+.seg-home-l > span:not(.seg-chip) { grid-column: 1; }
+.seg-home-l .seg-chip { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
+.seg-home-k { font-size: 11px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: #5B6B80; }
+.seg-home-n { font-size: 15px; font-weight: 800; color: #0F172A; }
+.seg-home-s { font-size: 12.5px; color: #64748B; }
+.seg-tel b { white-space: nowrap; }
