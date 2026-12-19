@@ -17,7 +17,10 @@ const ADMIN_EMAILS_FALLBACK = ['exemplo@example.com'];
 async function getAllowedEmails() {
   try {
     const store = await import('../store/local-store.js');
-    const config = await store.getDoc('meta', 'config');
+    // v2.28.41 · ler do servidor (já com sessão Google); o cache do ecrã de entrada está vazio
+    let config = null;
+    try { config = await store.lerDocDireto('meta', 'config'); } catch (e) { /* cai no cache */ }
+    if (!config) config = await store.getDoc('meta', 'config');
     const lista = config?.administracao?.emailsAutorizados;
     if (Array.isArray(lista) && lista.length > 0) return lista.map(e => e.toLowerCase());
   } catch (e) { /* fallback */ }
