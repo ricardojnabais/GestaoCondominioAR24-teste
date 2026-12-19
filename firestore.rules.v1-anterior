@@ -1,0 +1,116 @@
+rules_version = '2';
+
+// =====================================================================
+// AR24 · Regras Firestore · Bloco 4 da Via B
+// ---------------------------------------------------------------------
+// OBJETIVO: fechar a leitura/escrita pública (risco RGPD) e isolar cada
+// condómino aos seus dados. Só o admin escreve (salvo exceções controladas).
+//
+// PRÉ-REQUISITO: os utilizadores TÊM de ter custom claims já definidos
+// (role:'condomino'+tenantId nos condóminos; admin:true no admin). No
+// ar24-teste isto já foi feito pelo setup-auth.js. Em produção, aplicar
+// estas regras SÓ DEPOIS de correr o script lá.
+//
+// REVERTER (emergência): substituir tudo por:
+//   rules_version = '2';
+//   service cloud.firestore {
+//     match /databases/{database}/documents {
+//       match /{document=**} { allow read, write: if true; }
+//     }
+//   }
+// e Publicar. Volta tudo a aberto em segundos.
+// =====================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---- Funções auxiliares ----
+    function isAuth() {
+      return request.auth != null;
+    }
+    function isAdmin() {
+      return isAuth() && request.auth.token.admin == true;
+    }
+    function myTenant() {
+      return isAuth() ? request.auth.token.tenantId : null;
+    }
+    function isCondomino() {
+      return isAuth() && request.auth.token.role == 'condomino' && myTenant() != null;
+    }
+
+    // ---- Coleções "próprias" · condómino lê só as suas; só admin escreve ----
+    match /receipts/{id} {
+      allow read: if isAdmin() || (isCondomino() && resource.data.tenantId == myTenant());
+      allow write: if isAdmin();
+    }
+    match /prestacoes/{id} {
+      allow read: if isAdmin() || (isCondomino() && resource.data.tenantId == myTenant());
+      allow write: if isAdmin();
+    }
+
+    // ---- tenants · cada um lê o seu (e admin todos) ----
+    //   Escrita: admin tudo. Condómino pode atualizar SÓ o próprio documento
+    //   (a app deixa-o mudar o telefone). Para limitar o estrago de uma escrita
+    //   completa, exigimos que campos sensíveis NÃO mudem.
+    match /tenants/{id} {
+      allow read: if isAdmin() || (isCondomino() && id == myTenant());
+      allow write: if isAdmin();
+      allow update: if isCondomino() && id == myTenant()
+        && request.resource.data.nif == resource.data.nif
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.fraction == resource.data.fraction
+        && request.resource.data.permilage == resource.data.permilage
+        && request.resource.data.isAdmin == resource.data.isAdmin
+        && request.resource.data.rentByYear == resource.data.rentByYear;
+    }
+
+    // ---- comunicacoes · Opção B (isolamento real) ----
+    //   LER: institucionais ('todos'), individuais dirigidas a ele, ou
+    //        enviadas por ele. Admin lê tudo.
+    //   CRIAR: condómino só pode criar uma comunicação em que ele é o remetente.
+    //   ATUALIZAR: condómino só pode atualizar comunicações que pode ver
+    //        (responder / marcar lido). Admin tudo.
+    match /comunicacoes/{id} {
+      allow read: if isAdmin()
+        || (isCondomino() && (
+              myTenant() in resource.data.destinatarios
+              || 'todos' in resource.data.destinatarios
+              || resource.data.remetenteId == myTenant()
+           ));
+      allow create: if isAdmin()
+        || (isCondomino() && request.resource.data.remetenteId == myTenant());
+      allow update: if isAdmin()
+        || (isCondomino() && (
+              myTenant() in resource.data.destinatarios
+              || 'todos' in resource.data.destinatarios
+              || resource.data.remetenteId == myTenant()
+           ));
+      allow delete: if isAdmin();
+    }
+
+    // ---- Coleções COLETIVAS · qualquer autenticado lê; só admin escreve ----
+    match /rubricas/{id}            { allow read: if isAuth(); allow write: if isAdmin(); }
+    match /planos/{id}              { allow read: if isAuth(); allow write: if isAdmin(); }
+    match /pagamentosDespesa/{id}   { allow read: if isAuth(); allow write: if isAdmin(); }
+    match /outrosRecebimentos/{id}  { allow read: if isAuth(); allow write: if isAdmin(); }
+    match /movimentosBPI/{id}       { allow read: if isAuth(); allow write: if isAdmin(); }
+    match /orcamentos/{id}          { allow read: if isAuth(); allow write: if isAdmin(); }
+    match /manutencoes/{id}         { allow read: if isAuth(); allow write: if isAdmin(); }
+
+    // ---- meta · qualquer autenticado lê (a app precisa do config no arranque);
+    //      só admin escreve ----
+    match /meta/{id} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+
+    // ---- Coleções ADMIN-ONLY (nem leitura para condóminos) ----
+    match /users/{id}      { allow read, write: if isAdmin(); }
+    match /numeracao/{id}  { allow read, write: if isAdmin(); }
+
+    // ---- Tudo o resto · negado por omissão (sem leitura/escrita pública) ----
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
