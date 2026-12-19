@@ -223,12 +223,25 @@ export async function contagemNaoLidasAdmin() {
  */
 export async function contagemNaoLidasCondomino(tenantId) {
   const lista = await listarParaCondomino(tenantId);
-  return lista.filter(c => isNaoLidaPor(c, tenantId)).length;
+  return lista.filter(c => isNaoLidaPor(c, tenantId) && !ehHistorico(c, tenantId)).length;   // v2.28.40
 }
 
 /**
  * Helper: comunicação está não-lida por este leitor?
  */
+/**
+ * v2.28.40 · A mensagem já é "histórico" (não aparece no Início nem conta como por ler)?
+ *  - terminada (estado 'completo'); ou
+ *  - sem atividade há mais de 30 dias (ex.: comunicados antigos).
+ * Continua sempre visível na lista de histórico da página de mensagens.
+ */
+export const DIAS_HISTORICO = 30;
+export function ehHistorico(c, leitor, agora = Date.now()) {
+  if (c.estado === 'completo') return true;
+  const ultima = c.ultimaAtividadeEm || c.createdAt || 0;
+  return ultima > 0 && (agora - ultima) > DIAS_HISTORICO * 86400000;
+}
+
 export function isNaoLidaPor(c, leitor) {
   const ultima = c.ultimaAtividadeEm || c.createdAt || 0;
   const lido = c.lidoPor?.[leitor] || 0;

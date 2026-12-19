@@ -102,7 +102,8 @@ export async function render(container) {
 
   // Última mensagem
   let ultima = null;
-  try { ultima = (await comunicacoes.listarParaCondomino(tenantId))[0] || null; } catch (e) { /* sem mensagens */ }
+  // v2.28.40 · no Início só aparecem mensagens por ler; as outras ficam no histórico
+  try { ultima = (await comunicacoes.listarParaCondomino(tenantId)).find(c => comunicacoes.isNaoLidaPor(c, tenantId) && !comunicacoes.ehHistorico(c, tenantId)) || null; } catch (e) { /* sem mensagens */ }
   const primeiroNome = (tenantName || '').split(' ')[0];
   const refPag = proximo ? `${fraction} · ${nomeMes(parseInt(proximo.mes.slice(5, 7), 10))} ${proximo.mes.slice(0, 4)}` : '';
 
@@ -194,11 +195,16 @@ export async function render(container) {
 
         ${ultima ? `
         <a class="pt-card pt-msg" data-route="condomino/comunicacoes" href="#">
-          <div class="pt-cap">Última mensagem</div>
+          <div class="pt-cap">Mensagem nova</div>
           <div class="pt-strong">${escapeHtml(ultima.assunto || 'Mensagem')}</div>
           <div class="pt-txt">${escapeHtml(String(ultima.mensagem || '').slice(0, 140))}${String(ultima.mensagem || '').length > 140 ? '…' : ''}</div>
           <span class="pt-link">Ler mensagem ›</span>
-        </a>` : ''}
+        </a>` : `
+        <a class="pt-card pt-msg pt-msg-vazia" data-route="condomino/comunicacoes" href="#">
+          <div class="pt-cap">Mensagens</div>
+          <div class="pt-txt">Sem mensagens novas.</div>
+          <span class="pt-link">Ver histórico ›</span>
+        </a>`}
 
         <div class="pt-foot">Quota mensal ${formatMoney(quotaMensal)} · ${tenant?.permilage || 0}‰</div>
       </main>
