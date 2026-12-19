@@ -37,12 +37,14 @@ const FIRESTORE_COLLECTIONS = [
 // "coletivas" · dados do condomínio · qualquer autenticado pode ler inteiras
 // "comunicacoes" · caso especial (3 subscrições · Opção B) tratado à parte
 // "ocultas"   · o condómino NÃO subscreve de todo (admin-only)
-const COND_OWN_COLLECTIONS = ['receipts', 'prestacoes'];
-const COND_COLLECTIVE_COLLECTIONS = [
-  'meta', 'rubricas', 'planos', 'pagamentosDespesa',
-  'outrosRecebimentos', 'movimentosBPI', 'orcamentos', 'manutencoes'
-];
-const COND_HIDDEN_COLLECTIONS = ['users'];  // admin-only · condómino nem subscreve
+const COND_OWN_COLLECTIONS = ['receipts'];   // prestacoes: subscrita à parte (v2.28.38)
+// v2.28.38 · passo 2 de privacidade: o condómino já não subscreve coleções inteiras.
+//  - meta: só config, condominio, resumos publicados e a SUA cópia do ledger de quotas;
+//  - planos: os seus acordos (tenantId) e os planos das suas prestações;
+//  - movimentos, despesas, orçamentos, rúbricas, etc.: o portal usa o resumo publicado.
+const COND_COLLECTIVE_COLLECTIONS = [];
+const COND_HIDDEN_COLLECTIONS = ['users', 'rubricas', 'pagamentosDespesa', 'outrosRecebimentos',
+  'movimentosBPI', 'orcamentos', 'manutencoes', 'avisosAtraso', 'declaracoes'];
 // 'tenants' é tratado à parte para o condómino: subscreve SÓ o seu documento
 // (as regras só permitem ler o próprio tenant, não a coleção inteira).
 
@@ -73,6 +75,28 @@ function readSession() {
  * Com merge=true, vários onSnapshot escrevem na mesma coleção combinando por id
  * (necessário para as comunicações, que têm 3 subscrições).
  */
+/** v2.28.38 · subscreve UM documento (get) e junta-o ao cache da coleção. */
+function subscribeDoc(col, ref, onSnapshotFn, resolve) {
+  let primeiro = true;
+  const unsub = onSnapshotFn(ref,
+    (snap) => {
+      const items = (cache.get(col) || []).filter(d => d.id !== snap.id);
+      if (snap.exists()) items.push({ id: snap.id, ...snap.data() });
+      cache.set(col, items);
+      const lst = listeners.get(col);
+      if (lst) lst.forEach(cb => cb([...items]));
+      if (primeiro) { primeiro = false; resolve(); }
+    },
+    (err) => {
+      console.warn(`Firestore ${col}/${snap_id(ref)} sem acesso:`, err?.code || err);
+      if (!cache.has(col)) cache.set(col, []);
+      if (primeiro) { primeiro = false; resolve(); }
+    }
+  );
+  unsubs.set(`${col}/${snap_id(ref)}#${unsubs.size}`, unsub);
+}
+const snap_id = (ref) => ref?.id || '?';
+
 function subscribe(col, ref, onSnapshotFn, resolve, { merge = false } = {}) {
   const unsub = onSnapshotFn(ref,
     (snap) => {
@@ -144,6 +168,29 @@ export async function bootstrap() {
           subscribe(col, q, onSnapshot, resolve);
         }));
       }
+
+      // v2.28.38 · meta documento a documento
+      const { doc } = window.__firebase.firestoreFns;
+      cache.set('meta', []);
+      const anoAtual = new Date().getFullYear();
+      const idsMeta = ['config', 'condominio'];
+      for (let a = 2026; a <= anoAtual + 1; a++) idsMeta.push(`resumoPublico${a}`, `quotas${a}_${tid}`);
+      for (const id of idsMeta) {
+        promises.push(new Promise((resolve) => subscribeDoc('meta', doc(db, 'meta', id), onSnapshot, resolve)));
+      }
+
+      // v2.28.38 · planos: os seus acordos + os planos das suas prestações (depois de as ler)
+      cache.set('planos', []);
+      promises.push(new Promise((resolve) => {
+        subscribe('planos', query(collection(db, 'planos'), where('tenantId', '==', tid)), onSnapshot, resolve, { merge: true });
+      }));
+      const prestacoesProntas = new Promise((resolve) => {
+        subscribe('prestacoes', query(collection(db, 'prestacoes'), where('tenantId', '==', tid)), onSnapshot, resolve);
+      });
+      promises.push(prestacoesProntas.then(() => {
+        const ids = [...new Set((cache.get('prestacoes') || []).map(p => p.planoId).filter(Boolean))];
+        return Promise.all(ids.map(id => new Promise((resolve) => subscribeDoc('planos', doc(db, 'planos', id), onSnapshot, resolve))));
+      }));
 
       // tenants · o condómino só pode ler o SEU documento (não a coleção toda).
       // Subscrição filtrada pelo ID do documento (== tenantId do claim).
