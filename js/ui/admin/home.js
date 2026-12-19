@@ -61,6 +61,12 @@ export async function render(container) {
     const feitas = await migracoes.correrPendentes(operatorName);
     for (const f of feitas) avisarMigracao(f);
   } catch (e) { console.warn('[home] migrações:', e); }
+  // v2.28.38 · privacidade: dados privados fora de meta/config e cópias do ledger por condómino
+  try {
+    const { sincronizarPrivacidade } = await import('../../store/local-store.js');
+    const r = await sincronizarPrivacidade();
+    if (r.movidas || r.espelhos) console.log('[privacidade]', r);
+  } catch (e) { console.warn('[home] privacidade:', e); }
 
   await refreshSaldo(container, naoLidas);
   // v2.26/27 · atualizar o resumo agregado que o portal dos condóminos mostra, com estado visível
