@@ -15,7 +15,7 @@
  * mais lentos.
  */
 
-const CACHE_VERSION = 'ar24-v2.28.40';
+const CACHE_VERSION = 'ar24-v2.28.41';
 const ASSETS_TO_PRECACHE = [
   './',
   './index.html',
@@ -96,7 +96,7 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
-// ─── Notificações push (v1.0.17 · trazidas para a v2.28.40) ─────────────
+// ─── Notificações push (v1.0.17 · trazidas para a v2.28.41) ─────────────
 self.addEventListener('push', (event) => {
   if (!event.data) return;
   let payload;

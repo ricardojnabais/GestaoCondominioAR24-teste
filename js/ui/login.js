@@ -202,7 +202,37 @@ export async function render(container) {
 /**
  * Após Google Sign-In bem-sucedido · escolher quem está a usar.
  */
-function openOperatorPicker(container, firebaseUser, adminNames) {
+/**
+ * v2.28.41 · A lista de administradores tem de ser lida JÁ COM SESSÃO.
+ * O ecrã de entrada é desenhado antes do login: nessa altura as regras não deixam
+ * ler meta/config e a lista vinha vazia (aparecia só "Administração", que depois
+ * dava "Operador não autorizado"). Aqui lê-se do servidor, autenticado.
+ */
+async function nomesAdministradores(fallback) {
+  for (let tentativa = 0; tentativa < 3; tentativa++) {
+    try {
+      const c = await store.lerDocDireto('meta', 'config');
+      const nomes = c?.administracao?.nomes;
+      if (Array.isArray(nomes) && nomes.length) return nomes;
+    } catch (e) { console.warn('[login] ler administradores:', e?.code || e); }
+    await new Promise(r => setTimeout(r, 400 * (tentativa + 1)));   // token acabado de emitir
+  }
+  const c = await store.getDoc('meta', 'config').catch(() => null);
+  const nomes = c?.administracao?.nomes;
+  return Array.isArray(nomes) && nomes.length ? nomes : (fallback || []);
+}
+
+async function openOperatorPicker(container, firebaseUser, adminNamesCache) {
+  container.innerHTML = `<div class="login"><div class="login-card"><div class="login-desc" style="text-align:center">A confirmar administradores…</div></div></div>`;
+  const adminNames = await nomesAdministradores((adminNamesCache || []).filter(n => n !== 'Administração'));
+  if (!adminNames.length) {
+    container.innerHTML = `<div class="login"><div class="login-card">
+      <div class="login-title">Não foi possível confirmar os administradores</div>
+      <div class="login-desc" style="text-align:center">Verifique a ligação e tente outra vez.</div>
+      <button class="btn-google" id="op-retry" style="margin-top:14px">Tentar outra vez</button></div></div>`;
+    container.querySelector('#op-retry').addEventListener('click', () => openOperatorPicker(container, firebaseUser, adminNamesCache));
+    return;
+  }
   container.innerHTML = `
     <div class="login">
       <div class="login-card">
