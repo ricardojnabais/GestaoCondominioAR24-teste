@@ -73,8 +73,8 @@ export async function render(container) {
 
 async function renderList() {
   const list = await comunicacoes.listarParaCondomino(currentTenantId);
-  const naoLidas = list.filter(c => comunicacoes.isNaoLidaPor(c, currentTenantId)).length;
-  const abertas = list.filter(c => c.estado !== 'completo').length;
+  const naoLidas = list.filter(c => comunicacoes.isNaoLidaPor(c, currentTenantId) && !comunicacoes.ehHistorico(c, currentTenantId)).length;
+  const abertas = list.filter(c => !comunicacoes.ehHistorico(c, currentTenantId)).length;   // v2.28.40
 
   containerRef.querySelector('#resumo').innerHTML = `
     <div class="list-summary">
@@ -94,8 +94,17 @@ async function renderList() {
     return;
   }
 
+  // v2.28.40 · em curso em cima; terminadas e antigas no histórico (fechado por omissão)
+  const atuais = list.filter(c => !comunicacoes.ehHistorico(c, currentTenantId));
+  const historico = list.filter(c => comunicacoes.ehHistorico(c, currentTenantId));
   containerRef.querySelector('#lista').innerHTML = `
-    <div class="com-list">${list.map(buildRow).join('')}</div>
+    ${atuais.length ? `<div class="com-list">${atuais.map(buildRow).join('')}</div>`
+      : '<div class="placeholder"><h3>Sem mensagens novas</h3><p>As mensagens terminadas estão no histórico, aqui em baixo.</p></div>'}
+    ${historico.length ? `
+    <details class="com-hist">
+      <summary>Histórico <span class="com-hist-n">${historico.length}</span></summary>
+      <div class="com-list">${historico.map(buildRow).join('')}</div>
+    </details>` : ''}
   `;
 
   containerRef.querySelectorAll('.com-item').forEach(el => {
