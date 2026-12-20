@@ -8,7 +8,7 @@
  *
  * Acordos de pagamento (planos com `tipo: 'acordo'`, ver acordos.js) juntam
  * dívidas de um condómino; cada valor pago ao acordo é repartido
- * PROPORCIONALMENTE pelas dívidas que o acordo inclui (decisão do ***, 14/12/2026).
+ * PROPORCIONALMENTE pelas dívidas que o acordo inclui (decisão da administração, 14/12/2026).
  *
  * Todas as aplicações devolvem uma "alocação" que fica no recibo, para o
  * cancelamento reverter exatamente o que foi feito.

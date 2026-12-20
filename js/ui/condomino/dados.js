@@ -100,11 +100,11 @@ async function renderBody(tenantId) {
           <div class="field-row">
             <div class="field">
               <label>Nova Password</label>
-              <input type="password" id="d-pwd-new" autocomplete="new-password" minlength="6">
+              <input type="password" id="d-pwd-new" autocomplete="new-password" minlength="10">
             </div>
             <div class="field">
               <label>Confirmar Nova Password</label>
-              <input type="password" id="d-pwd-new2" autocomplete="new-password" minlength="6">
+              <input type="password" id="d-pwd-new2" autocomplete="new-password" minlength="10">
             </div>
           </div>
           <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px">
@@ -178,8 +178,8 @@ async function savePassword(tenantId) {
     showMsg('#msg-pwd', 'Indica a password atual.', 'error');
     return;
   }
-  if (newPwd.length < 6) {
-    showMsg('#msg-pwd', 'A nova password tem que ter pelo menos 6 caracteres.', 'error');
+  if (newPwd.length < 10) {
+    showMsg('#msg-pwd', 'A nova password tem que ter pelo menos 10 caracteres.', 'error');
     return;
   }
   if (newPwd !== newPwd2) {

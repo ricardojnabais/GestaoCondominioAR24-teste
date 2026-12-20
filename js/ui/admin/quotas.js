@@ -20,6 +20,7 @@ import * as router from '../router.js';
 import * as modalRP from '../modal-registar-pagamento.js';
 import { icon } from '../icons.js';
 import { formatMoney, monthsOfYear, currentMonthRef } from '../../utils/format.js';
+import { escHtml } from '../../utils/html.js';
 
 let state = {
   ano: new Date().getFullYear().toString()
@@ -180,7 +181,7 @@ async function renderTable() {
       <td class="sticky-col">
         <div class="q-row-tenant">
           <div class="q-frac">${r.tenant.fraction}</div>
-          <div class="q-name">${r.tenant.name}</div>
+          <div class="q-name">${escHtml(r.tenant.name)}</div>
           <div class="q-quota">${quotaLabel(r.tenant, ano)} · ${r.tenant.permilage}‰</div>
         </div>
       </td>
@@ -338,7 +339,7 @@ async function renderDividasArrastadas(ano) {
       <div class="dab-list">
         ${itens.map(d => `
           <div class="dab-item">
-            <span class="dab-tenant">${d.fraction} · ${d.tenantName}</span>
+            <span class="dab-tenant">${d.fraction} · ${escHtml(d.tenantName)}</span>
             <span class="dab-origem">${d.origem}${d.detalhe ? ' · ' + d.detalhe : ''}</span>
             <span class="dab-valor neg">${formatMoney(d.valor_centimos)}</span>
           </div>

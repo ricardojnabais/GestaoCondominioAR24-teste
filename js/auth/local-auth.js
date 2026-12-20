@@ -117,11 +117,13 @@ export async function loginCondominoFirebase(fb) {
     throw new Error('Fração não encontrada para esta conta. Contacta o administrador.');
   }
 
-  // mustChangePassword: lê do tenant se existir; assume true se nunca mudou.
-  // (No Bloco 2 podemos refinar onde esta flag é guardada.)
-  const mustChange = tenant.mustChangePassword !== undefined
-    ? !!tenant.mustChangePassword
-    : false;
+  // v2.28.42 · regra 2: a troca obrigatória vem da claim (servidor), não do tenant.
+  // Se o condómino já mudou depois de a password inicial ter sido definida, fica
+  // à espera que a administração ative o acesso (o script retira a claim).
+  const claimTroca = !!fb.mustChangePassword;
+  const jaMudou = claimTroca && Number(tenant.passwordAlteradaEm || 0) > Number(fb.pwdDefinidaEm || 0);
+  const mustChange = claimTroca && !jaMudou;
+  const aguardaAtivacao = claimTroca && jaMudou;
 
   setSession({
     role: 'condomino',
@@ -131,6 +133,7 @@ export async function loginCondominoFirebase(fb) {
     fraction: tenant.fraction,
     email: fb.email,
     mustChangePassword: mustChange,
+    aguardaAtivacao,
     loginAt: Date.now()
   });
 
@@ -156,15 +159,20 @@ export async function changeOwnPassword(currentPassword, newPassword) {
   if (currentSession?.role !== 'condomino') {
     throw new Error('Acessível apenas a condóminos autenticados.');
   }
-  if (!newPassword || newPassword.length < 6) {
-    throw new Error('A nova password tem de ter pelo menos 6 caracteres.');
+  if (!newPassword || newPassword.length < 10) {
+    throw new Error('A nova password tem de ter pelo menos 10 caracteres.');
   }
 
   // ── Via B · se a sessão é Firebase (login novo), muda a password no Firebase Auth ──
   if (currentSession?.firebaseUid) {
     const { changeCondominoPassword } = await import('./firebase-auth.js');
     await changeCondominoPassword(currentPassword, newPassword);
+    // v2.28.42 · registar a data da troca (campo permitido pelas regras) para o script ativar
+    try { await store.atualizarCampo('tenants', currentSession.tenantId, ['passwordAlteradaEm'], Date.now()); }
+    catch (e) { console.warn('[auth] registar troca de password:', e?.code || e); }
+    const { claimTrocaPendente } = await import('./firebase-auth.js');
     currentSession.mustChangePassword = false;
+    currentSession.aguardaAtivacao = await claimTrocaPendente();
     saveSession();
     return;
   }

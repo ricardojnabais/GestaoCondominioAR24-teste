@@ -13,6 +13,7 @@ import * as outros from '../modules/outros-recebimentos.js';
 import * as receipts from '../modules/receipts.js';
 import * as auth from '../auth/local-auth.js';
 import { todayISO, formatMoney, parseMoney } from '../utils/format.js';
+import { escHtml } from '../utils/html.js';
 
 let modalEl = null;
 let onSuccessCallback = null;
@@ -27,7 +28,7 @@ export async function open(opts = {}) {
   modalEl.className = 'modal-overlay';
 
   const tenantOpts = tenants.map(t =>
-    `<option value="${t.id}">${t.fraction} · ${t.name}</option>`
+    `<option value="${t.id}">${t.fraction} · ${escHtml(t.name)}</option>`
   ).join('');
 
   modalEl.innerHTML = `

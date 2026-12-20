@@ -11,6 +11,7 @@ import * as router from '../router.js';
 import * as auth from '../../auth/local-auth.js';
 import { icon } from '../icons.js';
 import { formatDate, todayISO } from '../../utils/format.js';
+import { escHtml } from '../../utils/html.js';
 
 let containerRef = null;
 let itensCache = [];
@@ -251,15 +252,15 @@ async function handleAction(act, id) {
 
 async function avisar(m) {
   const proximaFmt = m.proxima ? formatDate(m.proxima) : '(a definir)';
-  const assunto = `${m.modo === 'pontual' ? 'Evento' : 'Manutenção'}: ${m.nome}`;
+  const assunto = `${m.modo === 'pontual' ? 'Evento' : 'Manutenção'}: ${escHtml(m.nome)}`;
   const mensagem =
 `Caros condóminos,
 
 Informa-se que está prevista a seguinte ${m.modo === 'pontual' ? 'reunião/evento' : 'intervenção'}:
 
-• ${m.nome}${m.categoria ? ` (${m.categoria})` : ''}
+• ${escHtml(m.nome)}${m.categoria ? ` (${m.categoria})` : ''}
 • Data prevista: ${proximaFmt}
-${m.notas ? `\n${m.notas}\n` : ''}
+${m.notas ? `\n${escHtml(m.notas)}\n` : ''}
 Com os melhores cumprimentos,
 A Administração`;
 

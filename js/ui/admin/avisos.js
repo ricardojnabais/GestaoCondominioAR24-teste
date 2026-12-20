@@ -10,6 +10,7 @@ import * as auth from '../../auth/local-auth.js';
 import * as router from '../router.js';
 import { icon } from '../icons.js';
 import { formatMoney } from '../../utils/format.js';
+import { escHtml } from '../../utils/html.js';
 
 let containerRef = null;
 let selecionados = new Set();
@@ -153,7 +154,7 @@ async function renderEnviar() {
 async function enviar(escolhidos) {
   const prog = containerRef.querySelector('#envio-progresso');
   const btn = containerRef.querySelector('#btn-enviar');
-  const nomes = escolhidos.map(x => `• ${x.nome} (${x.valorFormatado})`).join('\n');
+  const nomes = escolhidos.map(x => `• ${escHtml(x.nome)} (${x.valorFormatado})`).join('\n');
   if (!confirm(`Enviar aviso de atraso a ${escolhidos.length} condómino(s)?\n\n${nomes}\n\nOs emails saem de imediato.`)) return;
   btn.disabled = true;
   const operatorName = auth.getSession()?.operatorName || null;
@@ -161,7 +162,7 @@ async function enviar(escolhidos) {
   for (const item of escolhidos) {
     prog.innerHTML = `A enviar… ${ok + falhou + 1}/${escolhidos.length} (${escapeHtml(item.nome)})`;
     try { await avisos.enviarAviso(item, operatorName); ok++; }
-    catch (e) { falhou++; erros.push(`${item.nome}: ${e?.message || e}`); }
+    catch (e) { falhou++; erros.push(`${escHtml(item.nome)}: ${e?.message || e}`); }
   }
   selecionados.clear();
   prog.innerHTML = `

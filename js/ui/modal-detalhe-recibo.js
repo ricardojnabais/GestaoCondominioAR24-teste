@@ -13,6 +13,7 @@ import * as exportPdf from '../modules/export-pdf.js';
 import * as auth from '../auth/local-auth.js';
 import { formatMoney, formatDate, formatDateLong, formatMonth, letraFracao } from '../utils/format.js';
 import { codigoVerificacao } from '../utils/verificacao.js';
+import { escHtml } from '../utils/html.js';
 
 let modalEl = null;
 let onUpdateCallback = null;
@@ -99,7 +100,7 @@ function buildHTML(r) {
           ${(r.componentes || []).length ? `
           <div class="dr-row">
             <div class="dr-lbl">Dos quais</div>
-            <div class="dr-val">${(r.mesReferencia || []).length ? `${formatMoney(Math.max(0, (r.valor_centimos || 0) + (r.saldoUsado_centimos || 0) - (r.excesso_centimos || 0) - (r.componentesTotal_centimos || 0)))} · quotas (${mesesStr})<br>` : ''}${r.componentes.map(c => `${formatMoney(c.aplicado_centimos ?? c.valor_centimos)} · ${c.descricao}`).join('<br>')}</div>
+            <div class="dr-val">${(r.mesReferencia || []).length ? `${formatMoney(Math.max(0, (r.valor_centimos || 0) + (r.saldoUsado_centimos || 0) - (r.excesso_centimos || 0) - (r.componentesTotal_centimos || 0)))} · quotas (${mesesStr})<br>` : ''}${r.componentes.map(c => `${formatMoney(c.aplicado_centimos ?? c.valor_centimos)} · ${escHtml(c.descricao)}`).join('<br>')}</div>
           </div>` : ''}
           ${r.estornoDe ? `
           <div class="dr-row dr-warn">

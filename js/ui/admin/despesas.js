@@ -12,6 +12,7 @@ import * as modalNC from '../modal-nota-credito.js';
 import * as auth from '../../auth/local-auth.js';
 import { icon } from '../icons.js';
 import { formatMoney, formatDate } from '../../utils/format.js';
+import { escHtml } from '../../utils/html.js';
 
 let state = {
   ano: new Date().getFullYear().toString(),
@@ -77,7 +78,7 @@ async function renderFilters() {
   const todas = await rubricas.listar();
   const rubricasOpts = todas.map(r => {
     const terminada = r.terminadaEm ? ' (terminada)' : '';
-    return `<option value="${r.id}" ${state.rubricaId === r.id ? 'selected' : ''}>${r.nome}${terminada}</option>`;
+    return `<option value="${r.id}" ${state.rubricaId === r.id ? 'selected' : ''}>${escHtml(r.nome)}${terminada}</option>`;
   }).join('');
 
   const yearOpts = await exercicio.opcoesAnoHTML(state.ano);  // v2.15
@@ -134,7 +135,7 @@ async function renderList() {
           const pct = totalAno > 0 ? Math.round(r.total / totalAno * 100) : 0;
           return `
             <div class="rub-row">
-              <div class="rub-name">${r.nome}</div>
+              <div class="rub-name">${escHtml(r.nome)}</div>
               <div class="rub-bar"><div class="rub-fill" style="width:${pct}%"></div></div>
               <div class="rub-val">${formatMoney(r.total)} <span class="rub-pct">${pct}%</span></div>
             </div>
@@ -157,7 +158,7 @@ async function renderList() {
         <div class="rub-summary-head">Crédito (notas de crédito)</div>
         ${comCredito.map(l => `
           <div class="rub-row">
-            <div class="rub-name">${l.nome}<div class="cred-sub">${state.ano}: emitido ${formatMoney(l.emitidoAno)} · usado ${formatMoney(l.usadoAno)}</div></div>
+            <div class="rub-name">${escHtml(l.nome)}<div class="cred-sub">${state.ano}: emitido ${formatMoney(l.emitidoAno)} · usado ${formatMoney(l.usadoAno)}</div></div>
             <div></div>
             <div class="rub-val cred-val">${formatMoney(l.disponivel)}<span class="rub-pct">disponível</span></div>
           </div>`).join('')}
@@ -191,7 +192,7 @@ async function onClickDespesa(id) {
 
   if (d.notaCredito) {
     const disp = await despesas.creditoDisponivel(d.rubricaId);
-    const info = `Nota de crédito: ${d.descricao}\nRúbrica: ${d.rubricaNome}\nFornecedor: ${d.fornecedor}${d.documento ? '\nDocumento: ' + d.documento : ''}\nCrédito: ${formatMoney(Math.abs(d.credito_centimos))}\nData: ${formatDate(d.data)}\nDisponível na rúbrica: ${formatMoney(disp)}`;
+    const info = `Nota de crédito: ${escHtml(d.descricao)}\nRúbrica: ${d.rubricaNome}\nFornecedor: ${escHtml(d.fornecedor)}${d.documento ? '\nDocumento: ' + d.documento : ''}\nCrédito: ${formatMoney(Math.abs(d.credito_centimos))}\nData: ${formatDate(d.data)}\nDisponível na rúbrica: ${formatMoney(disp)}`;
     if (d.cancelada || d.estornoDe) { alert(info + `\nEstado: ${d.cancelada ? 'CANCELADA' : 'ANULAÇÃO'}`); return; }
     if (!confirm(info + '\n\nCancelar esta nota de crédito? (só é possível se o crédito ainda não foi usado)')) return;
     const m = prompt('Motivo do cancelamento:', '');
@@ -206,7 +207,7 @@ async function onClickDespesa(id) {
   }
 
   const acao = confirm(
-    `Despesa: ${d.descricao}\nFornecedor: ${d.fornecedor}\nValor pago: ${formatMoney(d.valor_centimos)}${d.creditoUsado_centimos ? `\nPago com crédito: ${formatMoney(d.creditoUsado_centimos)} (volta a ficar disponível se cancelar)` : ''}\nData: ${formatDate(d.data)}\nMétodo: ${d.metodoPagamento}\n\nCancelar esta despesa? (cria estorno automaticamente)`
+    `Despesa: ${escHtml(d.descricao)}\nFornecedor: ${escHtml(d.fornecedor)}\nValor pago: ${formatMoney(d.valor_centimos)}${d.creditoUsado_centimos ? `\nPago com crédito: ${formatMoney(d.creditoUsado_centimos)} (volta a ficar disponível se cancelar)` : ''}\nData: ${formatDate(d.data)}\nMétodo: ${d.metodoPagamento}\n\nCancelar esta despesa? (cria estorno automaticamente)`
   );
   if (!acao) return;
 
@@ -233,7 +234,7 @@ function buildRow(d) {
       <div class="mov-txt">
         <div class="mov-title">
           ${d.cancelada ? '<span class="badge-cancelled">CANC</span> ' : ''}<span class="badge-credito">${anul ? 'ANULAÇÃO NC' : 'NOTA DE CRÉDITO'}</span>
-          ${d.descricao}
+          ${escHtml(d.descricao)}
         </div>
         <div class="mov-meta">${formatDate(d.data)} · ${d.rubricaNome}${d.documento ? ' · ' + d.documento : ''} · sem movimento bancário</div>
       </div>
@@ -244,7 +245,7 @@ function buildRow(d) {
     <div class="mov mov-credito-uso ${d.cancelada ? 'cancelled' : ''}">
       <div class="mov-ic"></div>
       <div class="mov-txt">
-        <div class="mov-title"><span class="badge-credito">CRÉDITO</span> Pago com crédito · ${d.descricao}</div>
+        <div class="mov-title"><span class="badge-credito">CRÉDITO</span> Pago com crédito · ${escHtml(d.descricao)}</div>
         <div class="mov-meta">${formatDate(d.data)} · ${d.rubricaNome} · sem saída de dinheiro · total da fatura ${formatMoney((d.valor_centimos || 0) + d.creditoUsado_centimos)}</div>
       </div>
       <div class="mov-val cred">−${formatMoney(d.creditoUsado_centimos)}<span class="mov-val-sub">crédito</span></div>
@@ -269,7 +270,7 @@ function buildRowDespesa(d) {
         <div class="mov-title">
           ${isCancelled ? '<span class="badge-cancelled">CANC</span> ' : ''}
           ${isEstorno ? '<span class="badge-cancelled" style="background:var(--amber-light);color:#92400E">ESTORNO</span> ' : ''}
-          ${d.descricao}
+          ${escHtml(d.descricao)}
         </div>
         <div class="mov-meta">${formatDate(d.data)} · ${d.rubricaNome} · ${d.fornecedor || ''}</div>
       </div>

@@ -19,6 +19,7 @@ import * as modalAprovar from '../modal-aprovar-orcamento.js';
 import { exportarReuniao } from '../../modules/export-reuniao.js';
 import { icon } from '../icons.js';
 import { formatMoney, formatDate, parseMoney } from '../../utils/format.js';
+import { escHtml } from '../../utils/html.js';
 
 const PASSOS = ['Convocatória', 'Presenças', 'Contas', 'Orçamento', 'Administração', 'Outros pontos', 'Ata'];
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -397,7 +398,7 @@ async function passoOrcamento(el) {
           <div class="dh-mut">Cada votação passa logo para o separador Orçamento. Uma secção rejeitada fica marcada como "Rejeitado em assembleia" e deixa de contar nos totais; quotas rejeitadas → mantêm-se as atuais. Para aplicar a aprovação (quotas novas), as secções Despesas e Quotas têm de estar aprovadas; se forem rejeitadas, corrija o orçamento e volte a votar.</div>
           ${podeAplicar ? '<button class="btn primary" id="orc-aplicar" style="margin-top:8px">Aplicar aprovação ao orçamento…</button>' : ''}</div>
       </div>
-      ${painelVoto(sec, `Votação · ${sec.titulo}`, trav)}
+      ${painelVoto(sec, `Votação · ${escHtml(sec.titulo)}`, trav)}
     </div>`;
   el.querySelectorAll('.reu-sec').forEach(c => c.addEventListener('click', () => { if (state.sec !== c.dataset.sec) { state.sec = c.dataset.sec; desenharDetalhe(); } }));
   el.querySelector('#orc-editar').addEventListener('click', () => router.navigate('admin/orcamento'));
@@ -561,7 +562,7 @@ async function passoAta(el) {
     r.ata ? `<span class="dg-chip ${assinada ? 'dg-chip-ok' : 'reu-chip-warn'}">${assinada ? `Assinada em ${formatDate(r.ata.assinadaEm)}` : `Provisória · gerada ${new Date(r.ata.geradaEm).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' })}`}</span>` : '')}
     <div class="reu-2col reu-ata-grid">
       <div class="dh-card reu-ata-doc ${assinada ? '' : 'prov'}">
-        ${r.ata ? `<div class="reu-ata-txt" id="ata-txt" ${assinada ? '' : 'contenteditable="true"'}>${r.ata.texto}</div>` : '<div class="dh-mut">A ata provisória é gerada a partir das presenças, dos pontos, dos votos, das descrições e dos comentários registados. Pode ser editada aqui antes de imprimir.</div>'}
+        ${r.ata ? `<div class="reu-ata-txt" id="ata-txt" ${assinada ? '' : 'contenteditable="true"'}>${escHtml(r.ata.texto)}</div>` : '<div class="dh-mut">A ata provisória é gerada a partir das presenças, dos pontos, dos votos, das descrições e dos comentários registados. Pode ser editada aqui antes de imprimir.</div>'}
       </div>
       <div class="col" style="gap:10px">
         <div class="dh-card col" style="gap:8px"><span class="dh-lbl">Ações</span>

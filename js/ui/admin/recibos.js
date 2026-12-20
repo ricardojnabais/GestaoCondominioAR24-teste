@@ -16,6 +16,7 @@ import * as exportRecibos from '../../modules/export-recibos-lista.js';
 import { icon } from '../icons.js';
 import { formatMoney, formatDate, formatMonth, compararFracao, letraFracao } from '../../utils/format.js';
 import { codigoVerificacao, codigoConfere } from '../../utils/verificacao.js';
+import { escHtml } from '../../utils/html.js';
 
 let state = {
   ano: 'todos',
@@ -122,7 +123,7 @@ async function renderFilters() {
   tenantsById = Object.fromEntries(tenants.map(t => [t.id, t]));
 
   const tenantOpts = tenants.map(t =>
-    `<option value="${t.id}" ${state.tenantId === t.id ? 'selected' : ''}>${t.fraction} · ${t.name}</option>`
+    `<option value="${t.id}" ${state.tenantId === t.id ? 'selected' : ''}>${t.fraction} · ${escHtml(t.name)}</option>`
   ).join('');
 
   const yearOpts = await exercicio.opcoesAnoHTML(state.ano, { todos: true });  // v2.15

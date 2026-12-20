@@ -1,0 +1,18 @@
+# Changelog · AR24
+
+Cada versão indica se mexeu em **regras** (Firestore), **autenticação** ou **dados pessoais**.
+
+## v2.28.42 · 20/12/2026
+- **Autenticação:** troca de password obrigatória imposta pelo servidor (claim `mustChangePassword`); página "Escolha a sua password" e estado "a aguardar ativação"; password inicial deixa de ser o NIF (aleatória, via `tools/contas-condominos.mjs`); mínimo de 10 caracteres; admin exige a claim `admin` (a lista de emails passa a conveniência).
+- **Regras:** v4 — com a troca pendente o condómino só lê/atualiza o próprio registo; novo campo `passwordAlteradaEm` (escrito pelo condómino, lido pelo script). **Publicar na consola.**
+- **Dados pessoais:** removidos do repositório e do histórico git os ficheiros com dados reais (`data/`, cópias antigas, scripts de importação); NIF, IBAN e email do condomínio só no Firestore; seeds com dados fictícios.
+- Escape de HTML unificado (`js/utils/html.js`) nas páginas; API de notificações desligada até haver autenticação por token.
+
+## v2.28.41 · 19/12/2026
+- **Autenticação:** lista de administradores lida do servidor depois do login Google.
+
+## v2.28.40 · 19/12/2026
+- Portal: mensagens terminadas/antigas passam para o Histórico.
+
+## v2.28.39 · 19/12/2026
+- **Regras:** v3 em produção (privacidade passo 2). **Dados pessoais:** dívidas antigas e chave push em `meta/privado`; cópia das quotas por condómino.

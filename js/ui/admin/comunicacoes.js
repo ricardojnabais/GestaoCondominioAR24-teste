@@ -9,6 +9,7 @@ import * as auth from '../../auth/local-auth.js';
 import * as modalNCA from '../modal-nova-comunicacao-admin.js';
 import * as modalDet from '../modal-detalhe-comunicacao.js';
 import { icon } from '../icons.js';
+import { escHtml } from '../../utils/html.js';
 
 let containerRef = null;
 let state = {
@@ -169,7 +170,7 @@ function buildRow(c) {
           ${respN > 0 ? `<span class="com-resp">+${respN}</span>` : ''}
         </div>
         <div class="com-line2">
-          ${c.remetenteNome}${c.remetenteFracao ? ' · ' + c.remetenteFracao : ''}
+          ${escHtml(c.remetenteNome)}${c.remetenteFracao ? ' · ' + c.remetenteFracao : ''}
           <span class="dot-sep">·</span>
           <span class="com-dest">${destLabel}</span>
           <span class="dot-sep">·</span>

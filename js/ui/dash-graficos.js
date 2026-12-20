@@ -1,3 +1,4 @@
+import { escHtml } from '../utils/html.js';
 /**
  * Gráficos dos painéis (Início e Análise) · v2.28.13
  *
@@ -69,7 +70,7 @@ export function barrasMensais(meses, series, opts = {}) {
     series.forEach((s, j) => {
       const v = (s.valores[i] || 0) / 100;
       const x = cx - larguraGrupo / 2 + j * (bw + 2);
-      out.push(barra(x, pt + ih, bw, ih * v / topo, s.cor, `${s.nome} · ${mesCurto(m)}: ${eur0(s.valores[i])}`));
+      out.push(barra(x, pt + ih, bw, ih * v / topo, s.cor, `${escHtml(s.nome)} · ${mesCurto(m)}: ${eur0(s.valores[i])}`));
       if (picos[j](v)) {
         // dois picos seguidos com pouco espaço: o segundo sobe para não se sobrepor
         const sobe = (gw < 48 && rotulados.has(`${j}:${i - 1}`)) ? 13 : 0;
@@ -84,7 +85,7 @@ export function barrasMensais(meses, series, opts = {}) {
 }
 
 export function legenda(series) {
-  return `<span class="dg-leg">${series.map(s => `<span><i style="background:${s.cor}"></i>${s.nome}</span>`).join('')}</span>`;
+  return `<span class="dg-leg">${series.map(s => `<span><i style="background:${s.cor}"></i>${escHtml(s.nome)}</span>`).join('')}</span>`;
 }
 
 /** Linha do saldo no fim de cada mês (pontos: [{ mes, valor_centimos }]). Eixo a começar em zero. */

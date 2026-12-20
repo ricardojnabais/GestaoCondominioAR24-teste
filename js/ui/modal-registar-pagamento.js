@@ -15,6 +15,7 @@ import * as planos from '../modules/planos.js';
 import * as prestacoes from '../modules/prestacoes.js';
 import * as contasAbertas from '../modules/contas-abertas.js';
 import { todayISO, formatMoney, parseMoney, formatMonth, monthsOfYear } from '../utils/format.js';
+import { escHtml } from '../utils/html.js';
 
 let modalEl = null;
 let tenants = [];
@@ -69,11 +70,11 @@ export function close() {
 function buildHTML(opts) {
   const today = todayISO();
   const tenantOptions = tenants.map(t =>
-    `<option value="${t.id}" ${t.id === opts.tenantId ? 'selected' : ''}>${t.fraction} · ${t.name}</option>`
+    `<option value="${t.id}" ${t.id === opts.tenantId ? 'selected' : ''}>${t.fraction} · ${escHtml(t.name)}</option>`
   ).join('');
 
   const planoOptions = planosAtivos.map(p =>
-    `<option value="${p.id}">${p.nome}</option>`
+    `<option value="${p.id}">${escHtml(p.nome)}</option>`
   ).join('');
 
   const temPlanos = planosAtivos.length > 0;
@@ -376,7 +377,6 @@ function desenharAbertos() {
   }));
 }
 
-function escHtml(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 
 /** Valor sugerido ao marcar uma dívida: o que sobra do valor recebido (limitado ao que falta), senão o vencido. */
 function valorSugerido(it) {
@@ -412,7 +412,7 @@ function sugerirAcordo() {
 function componentesEscolhidos() {
   return itensSelecionaveis().filter(it => compSel[it.id]?.on && compSel[it.id].valor > 0).map(it => ({
     tipo: it.tipo, planoId: it.planoId || null, anoChave: it.anoChave || null,
-    descricao: it.tipo === 'divida' ? `Amortização · ${it.descricao}` : it.acordo ? 'Acordo de pagamento' : `Amortização · ${it.descricao}`,
+    descricao: it.tipo === 'divida' ? `Amortização · ${escHtml(it.descricao)}` : it.acordo ? 'Acordo de pagamento' : `Amortização · ${escHtml(it.descricao)}`,
     valor_centimos: compSel[it.id].valor,
   }));
 }

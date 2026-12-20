@@ -22,6 +22,7 @@ import * as contasAbertas from '../../modules/contas-abertas.js';
 import * as seguros from '../../modules/seguros.js';
 import * as migracoes from '../../modules/migracoes.js';
 import * as resumoPublico from '../../modules/resumo-publico.js';
+import { escHtml } from '../../utils/html.js';
 
 export async function render(container) {
   const session = auth.getSession();
@@ -251,7 +252,7 @@ async function refreshSaldo(container, naoLidas = 0) {
   const atencao = itens.length ? itens.map(i => `
     <a class="ck-alert ck-alert-${i.cor === 'gray' ? 'blue' : i.cor}" data-route="${i.route}" href="#">
       <span class="ck-alert-ic" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">${ICONES[i.icone]}</svg></span>
-      <span class="ck-alert-txt"><strong>${i.titulo}</strong><span>${i.sub}</span></span>
+      <span class="ck-alert-txt"><strong>${escHtml(i.titulo)}</strong><span>${i.sub}</span></span>
       <span class="ck-alert-go" aria-hidden="true">›</span>
     </a>`).join('')
     : `<div class="ck-ok">✓ Tudo em dia. Nada pendente.</div>`;

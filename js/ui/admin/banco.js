@@ -15,6 +15,7 @@ import * as router from '../router.js';
 import * as modalDR from '../modal-detalhe-recibo.js';
 import { icon } from '../icons.js';
 import { formatMoney, formatDate } from '../../utils/format.js';
+import { escHtml } from '../../utils/html.js';
 
 let state = {
   ano: new Date().getFullYear().toString(),
@@ -201,7 +202,7 @@ function buildRow(m) {
           ${m.tipo === 'estorno-despesa' ? '<span class="badge-cancelled" style="background:var(--amber-light);color:#92400E">ESTORNO</span> ' : ''}
           ${m.descricao || m.detalhe}
         </div>
-        <div class="mov-meta">${formatDate(m.data)} · ${m.detalhe}</div>
+        <div class="mov-meta">${formatDate(m.data)} · ${escHtml(m.detalhe)}</div>
       </div>
       <div class="mov-right">
         <div class="mov-val ${isIn ? 'pos' : 'neg'}">${isIn ? '+' : ''}${formatMoney(m.valor)}</div>

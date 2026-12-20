@@ -14,6 +14,7 @@
 
 import * as comunicacoes from '../modules/comunicacoes.js';
 import * as store from '../store/local-store.js';
+import { escHtml } from '../utils/html.js';
 
 let modalEl = null;
 let currentOpts = null;
@@ -88,7 +89,7 @@ function buildHTML() {
         <div class="th-meta">
           <div class="th-meta-row">
             <span class="th-meta-lbl">De</span>
-            <span class="th-meta-val">${c.remetenteNome}${c.remetenteFracao ? ' · ' + c.remetenteFracao : ''}</span>
+            <span class="th-meta-val">${escHtml(c.remetenteNome)}${c.remetenteFracao ? ' · ' + c.remetenteFracao : ''}</span>
           </div>
           <div class="th-meta-row">
             <span class="th-meta-lbl">Para</span>

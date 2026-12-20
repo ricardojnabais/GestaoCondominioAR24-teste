@@ -86,7 +86,7 @@ export async function render(container) {
               <input type="password" id="cond-password" autocomplete="current-password">
               <button type="button" class="login-show" id="btn-show-pass">Mostrar</button>
             </div>
-            <div class="login-hint-big">Na primeira vez é o seu NIF.</div>
+            <div class="login-hint-big">Na primeira vez use a password que recebeu da administração.</div>
           </div>
           <button class="btn-google login-enter" id="btn-login-condomino">Entrar</button>
           <button class="login-link" id="link-forgot">Esqueci-me da palavra-passe</button>

@@ -18,9 +18,8 @@ import * as comunicacoes from '../../modules/comunicacoes.js';
 import * as condominioInfo from '../../modules/condominio-info.js';
 
 import { formatMoney, formatDate, currentMonthRef, monthsOfYear } from '../../utils/format.js';
+import { escHtml } from '../../utils/html.js';
 
-/** IBAN do condomínio (reserva, se ainda não estiver em Dados do condomínio). */
-const IBAN_RESERVA = 'PT50 0000 0000 0000 0000 0000 0';
 
 export async function render(container) {
   const session = auth.getSession();
@@ -71,7 +70,7 @@ export async function render(container) {
   } catch (e) { /* silencioso · não bloqueia o início */ }
   // ── v2.24 · Portal redesenhado (letra e botões grandes, menos escolhas) ──
   const cond = await condominioInfo.obter().catch(() => ({}));
-  const iban = (cond?.iban || IBAN_RESERVA).trim();
+  const iban = (cond?.iban || '').trim();
 
   // Último mês pago (para "Quotas pagas até …") e próximo pagamento
   let ultimoPago = null;
@@ -125,7 +124,7 @@ export async function render(container) {
         <section class="pt-card pt-status ${estado.cls}">
           <span class="pt-status-ic" aria-hidden="true">${estado.icone}</span>
           <div>
-            <div class="pt-status-t">${estado.titulo}</div>
+            <div class="pt-status-t">${escHtml(estado.titulo)}</div>
             <div class="pt-status-s">${estado.sub}</div>
             ${saldo > 0 ? `<div class="pt-status-s">Tem ${formatMoney(saldo)} de saldo a seu favor.</div>` : ''}
           </div>

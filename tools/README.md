@@ -1,0 +1,22 @@
+# Ferramentas locais da administração
+
+Estes scripts correm **no PC da administração**, nunca no browser nem no GitHub.
+Não contêm dados: leem tudo do Firebase com a chave de serviço.
+
+## Regras (obrigatórias)
+- A chave de serviço (`*.json` do Firebase) fica **fora** desta pasta e de qualquer repositório.
+- Os ficheiros que os scripts produzem (ex.: passwords) ficam **fora** do repositório e são apagados depois de usados.
+- Os scripts recusam caminhos dentro de um repositório git.
+
+## contas-condominos.mjs
+Instalar uma vez (nesta pasta): `npm install`
+
+| Comando | O que faz |
+|---|---|
+| `node contas-condominos.mjs estado --chave <chave.json>` | Lista as contas e o estado da troca de password |
+| `node contas-condominos.mjs iniciais --chave <chave.json> --saida <passwords.csv>` | Simula: mostra quem nunca mudou a password |
+| `… iniciais … --sim` | Aplica: password aleatória (16 caracteres) + troca obrigatória |
+| `node contas-condominos.mjs nova <email> --chave … --saida … --sim` | O mesmo para uma conta |
+| `node contas-condominos.mjs ativar --chave <chave.json>` | Ativa quem já escolheu a sua password |
+
+Fluxo: `iniciais --sim` → enviar cada password por canal privado → o condómino entra e escolhe a sua → `ativar`.

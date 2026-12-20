@@ -16,6 +16,7 @@ import * as planos from '../modules/planos.js';
 import * as store from '../store/local-store.js';
 import * as auth from '../auth/local-auth.js';
 import { formatMoney, parseMoney } from '../utils/format.js';
+import { escHtml } from '../utils/html.js';
 
 let modalEl = null;
 let tenants = [];
@@ -190,7 +191,7 @@ function refreshPreview() {
       <tr>
         <td>
           <div class="pp-tenant-frac">${t.fraction}</div>
-          <div class="pp-tenant-name">${t.name}${base === 'permilagem' ? ` · ${t.permilage}‰` : ''}</div>
+          <div class="pp-tenant-name">${escHtml(t.name)}${base === 'permilagem' ? ` · ${t.permilage}‰` : ''}</div>
         </td>
         <td>
           ${isManual

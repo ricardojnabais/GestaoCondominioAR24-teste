@@ -4,15 +4,13 @@
  * Workflow:
  *  1. signInAdmin() · abre popup Google · validação email contra whitelist
  *  2. Após login Google bem-sucedido, retorna user
- *  3. App pede ao utilizador para seleccionar operador (*** | ***)
+ *  3. App pede ao utilizador para seleccionar o operador (nomes em meta/config)
  *  4. selectOperator() · grava operador em sessionStorage
  *  5. signOutAdmin() · termina sessão Firebase
  *
  * Whitelist é definida em `meta.config.administracao.emailsAutorizados`.
  */
 
-// Conta partilhada que pode entrar como admin
-const ADMIN_EMAILS_FALLBACK = ['exemplo@example.com'];
 
 async function getAllowedEmails() {
   try {
@@ -24,7 +22,7 @@ async function getAllowedEmails() {
     const lista = config?.administracao?.emailsAutorizados;
     if (Array.isArray(lista) && lista.length > 0) return lista.map(e => e.toLowerCase());
   } catch (e) { /* fallback */ }
-  return ADMIN_EMAILS_FALLBACK;
+  return [];   // sem lista: decide só a claim admin (a segurança está nas regras)
 }
 
 export function isFirebaseAvailable() {
@@ -79,10 +77,14 @@ export async function checkRedirectResult() {
 
 async function validateAndSetup(user) {
   const email = (user.email || '').toLowerCase();
+  // v2.28.42 · regra de segurança 2: admin = Google + custom claim admin == true.
+  // A lista de emails em meta/config (se existir) é só conveniência.
+  let claimAdmin = false;
+  try { claimAdmin = (await user.getIdTokenResult(true)).claims?.admin === true; } catch (e) { /* sem token */ }
   const allowed = await getAllowedEmails();
-  if (!allowed.includes(email)) {
+  if (!claimAdmin || (allowed.length && !allowed.includes(email))) {
     await signOutAdmin();
-    throw new Error(`Email ${email} não está autorizado como administrador.\n\nAdministradores autorizados: ${allowed.join(', ')}`);
+    throw new Error(`A conta ${email} não está autorizada como administrador.`);
   }
   return {
     uid: user.uid,
@@ -157,7 +159,10 @@ export async function signInCondomino(email, password) {
     uid: user.uid,
     email: e,
     tenantId,
-    role
+    role,
+    // v2.28.42 · regra 2: troca obrigatória imposta pelo servidor (claim definida pelo script)
+    mustChangePassword: claims.mustChangePassword === true,
+    pwdDefinidaEm: Number(claims.pwdDefinidaEm || 0)
   };
 }
 
@@ -187,6 +192,15 @@ export async function changeCondominoPassword(currentPassword, newPassword) {
   }
 
   await authFns.updatePassword(user, newPassword);
+}
+
+/** v2.28.42 · A claim de troca obrigatória ainda está ativa? (força a renovação do token) */
+export async function claimTrocaPendente() {
+  if (!isFirebaseAvailable()) return false;
+  const user = window.__firebase.auth.currentUser;
+  if (!user) return false;
+  try { return (await user.getIdTokenResult(true)).claims?.mustChangePassword === true; }
+  catch (e) { return false; }
 }
 
 /**

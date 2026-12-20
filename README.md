@@ -45,4 +45,13 @@ python3 -m http.server 8000
 2. Validar no repositório de teste.
 3. Copiar para produção (sem `js/store/firebase-config.js`).
 
+## Segurança (obrigatório)
+
+- **Sem dados pessoais no repositório** (é público): nomes, NIF, emails, telefones, IBAN, pagamentos, dívidas e apólices vivem só no Firestore. Seeds e testes usam dados fictícios (`Condómino Teste`, NIF `999999990`, `@example.com`).
+- **Regras Firestore:** `firestore.rules` tem de ser igual ao publicado na consola (Firestore → Regras). Qualquer coleção ou campo novo atualiza as regras na mesma alteração.
+- **Contas:** admin = Google + claim `admin`. Condóminos = password inicial aleatória (script `tools/contas-condominos.mjs`) e troca obrigatória imposta pelas regras (claim `mustChangePassword`).
+- **Segredos** (chave de serviço, VAPID privada, `ADMIN_API_KEY`) só em variáveis de ambiente ou ficheiros fora do repositório.
+- Texto vindo de pessoas é inserido com `escHtml()` (`js/utils/html.js`) ou `textContent`.
+- Histórico de alterações em `CHANGELOG.md` (indica quando mexe em regras, autenticação ou dados pessoais).
+
 Uso interno do Condomínio Amália Rodrigues 24.

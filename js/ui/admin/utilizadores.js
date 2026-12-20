@@ -12,6 +12,7 @@ import * as utilizadores from '../../modules/utilizadores.js';
 import * as auth from '../../auth/local-auth.js';
 import * as router from '../router.js';
 import { icon } from '../icons.js';
+import { escHtml } from '../../utils/html.js';
 
 let containerRef = null;
 
@@ -159,7 +160,7 @@ function buildRow({ tenant, user }) {
       <div class="user-info">
         <div class="user-line1">
           <strong>${tenant.fraction}</strong>
-          <span class="user-name">${tenant.name}</span>
+          <span class="user-name">${escHtml(tenant.name)}</span>
           <span class="${statusCls}">${statusLabels[status]}</span>
         </div>
         <div class="user-line2">

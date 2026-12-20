@@ -9,6 +9,7 @@
 import * as comunicacoes from '../modules/comunicacoes.js';
 import * as store from '../store/local-store.js';
 import * as auth from '../auth/local-auth.js';
+import { escHtml } from '../utils/html.js';
 
 let modalEl = null;
 let onSuccessCallback = null;
@@ -20,7 +21,7 @@ export async function open(opts = {}) {
   tenants.sort((a, b) => (a.fraction || '').localeCompare(b.fraction || ''));
 
   const tenantOpts = tenants.map(t =>
-    `<option value="${t.id}">${t.fraction} · ${t.name}</option>`
+    `<option value="${t.id}">${t.fraction} · ${escHtml(t.name)}</option>`
   ).join('');
 
   if (modalEl) modalEl.remove();

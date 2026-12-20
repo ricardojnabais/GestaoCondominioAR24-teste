@@ -1,0 +1,15 @@
+# Regra de segurança 1 e 5 · nunca versionar dados reais nem segredos
+data/
+*.xlsx
+*.xls
+*.csv
+backup*.json
+*-backup*.json
+*dados*.json
+serviceAccount*.json
+*service-account*.json
+*-sa.json
+.env
+.env*
+node_modules/
+tools/node_modules/

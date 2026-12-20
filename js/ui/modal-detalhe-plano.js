@@ -7,6 +7,7 @@ import * as planos from '../modules/planos.js';
 import * as prestacoes from '../modules/prestacoes.js';
 import * as auth from '../auth/local-auth.js';
 import { formatMoney } from '../utils/format.js';
+import { escHtml } from '../utils/html.js';
 
 let modalEl = null;
 let currentPlanoId = null;
@@ -107,7 +108,7 @@ function buildHTML(plano, prog, porTenant) {
       <tr>
         <td class="ppt-tenant">
           <div class="ppt-frac">${t.fraction}</div>
-          <div class="ppt-name">${t.tenantName}</div>
+          <div class="ppt-name">${escHtml(t.tenantName)}</div>
         </td>
         ${cells}
         <td class="num ppt-total">
@@ -200,7 +201,7 @@ function bindEvents(plano, prog) {
     concluirBtn.addEventListener('click', async () => {
       const porLiquidar = (prog.pendentes || 0) + (prog.emAtraso || 0);
       const falta = (prog.valorTotalEsperado_centimos || 0) - (prog.valorPago_centimos || 0);
-      let msg = `Concluir o plano "${plano.nome}"?`;
+      let msg = `Concluir o plano "${escHtml(plano.nome)}"?`;
       if (porLiquidar > 0) {
         msg += `\n\n⚠ Ainda há ${porLiquidar} prestação(ões) por liquidar (falta ${formatMoney(falta)}).`
              + `\nAo concluir, o plano deixa de aparecer em "Em aberto" e essas prestações deixam de ser cobradas.`;

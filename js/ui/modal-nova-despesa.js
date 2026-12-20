@@ -9,6 +9,7 @@ import * as rubricas from '../modules/rubricas.js';
 import * as despesas from '../modules/despesas.js';
 import * as auth from '../auth/local-auth.js';
 import { todayISO, formatMoney, parseMoney } from '../utils/format.js';
+import { escHtml } from '../utils/html.js';
 
 let modalEl = null;
 let onSuccessCallback = null;
@@ -41,7 +42,7 @@ export function close() {
 async function buildHTML() {
   const ativas = await rubricas.ativas();
   const rubricasOpts = ativas.map(r =>
-    `<option value="${r.id}">${r.nome}</option>`
+    `<option value="${r.id}">${escHtml(r.nome)}</option>`
   ).join('');
 
   const metodosOpts = METODOS.map(m =>

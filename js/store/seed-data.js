@@ -10,7 +10,7 @@ import * as store from './local-store.js';
 // v2.28.12 · dados FICTÍCIOS. Este ficheiro é público (GitHub Pages): nunca colocar aqui
 // nomes, NIF ou emails reais. Os dados reais vivem só no Firestore.
 const ADMIN_EMAILS = [
-  'admin@exemplo.pt'
+  'admin@example.com'
 ];
 
 const TENANTS_SEED = [
@@ -37,7 +37,7 @@ const META_SEED = {
   administracao: {
     nomes: ['Administrador 1', 'Administrador 2'],
     emails: ADMIN_EMAILS,
-    emailContaCondominio: 'exemplo@example.com'
+    emailContaCondominio: 'condominio@example.com'
   },
   saldoInicial: {
     '2026': 321400  // 3.214,00 €

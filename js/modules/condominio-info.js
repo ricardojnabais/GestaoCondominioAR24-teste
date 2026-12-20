@@ -13,8 +13,8 @@ const DEFAULT_INFO = {
   morada: 'Av. Amália Rodrigues, 24',
   codigoPostal: '2650-437',
   localidade: 'AMADORA',
-  nif: '999999990',
-  email: 'exemplo@example.com',
+  nif: '',      // dados reais só no Firestore (meta/condominio) · regra de segurança 1
+  email: '',
   iban: '',
   telefone: ''
 };

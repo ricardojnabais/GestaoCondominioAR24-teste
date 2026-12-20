@@ -46,6 +46,12 @@ export async function navigate(path, params = {}) {
     return navigate('login');
   }
 
+  // v2.28.42 · regra 2: troca de password obrigatória antes de qualquer outra página
+  const sess = auth.getSession?.();
+  if (sess?.role === 'condomino' && (sess.mustChangePassword || sess.aguardaAtivacao) && path !== 'condomino/password') {
+    return navigate('condomino/password');
+  }
+
   // Cleanup da rota anterior
   if (currentCleanup) {
     try { currentCleanup(); } catch (e) { console.warn('[router] cleanup erro:', e); }

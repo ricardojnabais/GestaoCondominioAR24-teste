@@ -16,6 +16,7 @@ import * as orcamento from '../../modules/orcamento.js';
 import * as router from '../router.js';
 import { icon } from '../icons.js';
 import { formatMoney } from '../../utils/format.js';
+import { escHtml } from '../../utils/html.js';
 
 let containerRef = null;
 let state = { incluirInativos: false };
@@ -443,7 +444,7 @@ async function toggleAtivo(tenantId) {
   const utilizadoresLista = await utilizadores.listarUtilizadores();
   const user = utilizadoresLista.find(u => u.tenant?.id === tenantId)?.user;
 
-  let msg = `Desativar ${t.name} (${t.fraction})?\n\n` +
+  let msg = `Desativar ${escHtml(t.name)} (${t.fraction})?\n\n` +
             `O condómino fica marcado como inativo:\n` +
             `• Deixa de aparecer nas listas e cobranças\n` +
             `• Recibos e histórico mantêm-se\n` +
