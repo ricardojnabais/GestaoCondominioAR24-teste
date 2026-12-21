@@ -20,6 +20,8 @@ import * as condominioInfo from '../../modules/condominio-info.js';
 import { formatMoney, formatDate, currentMonthRef, monthsOfYear } from '../../utils/format.js';
 import { escHtml } from '../../utils/html.js';
 import * as motion from '../motion.js';
+import * as gaugeOrc from '../gauge-orc.js';
+import * as resumoPublico from '../../modules/resumo-publico.js';
 
 
 export async function render(container) {
@@ -45,6 +47,9 @@ export async function render(container) {
   let seguroCond = null;
   try { seguroCond = await seguros.lerCondominio(); } catch (e) { /* sem seguro registado */ }
   const meuSeguro = seguros.situacaoFracao(tenant);
+  // v2.28.45 · orçamento cumprido (números agregados publicados pela administração)
+  let resumoAno = null;
+  try { resumoAno = await resumoPublico.ler(ano); } catch (e) { /* sem resumo publicado */ }
   const meuApolices = [...(tenant?.seguros || [])].sort((a, b) => (a.objeto === 'recheio') - (b.objeto === 'recheio'));
   const esc = (v) => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -144,6 +149,8 @@ export async function render(container) {
           <div class="pt-txt pt-muted">Na descrição da transferência escreva: <strong>${escapeHtml(refPag)}</strong></div>
         </section>` : ''}
 
+        ${resumoAno?.orcamento ? gaugeOrc.cartao(resumoAno.orcamento, resumoAno.execucao, ano, { classe: 'pt-card' }) : ''}
+
         ${asmVisivel ? `
         <a class="pt-card pt-msg" data-route="condomino/assembleia" href="#" style="border-color:#C7D2FE">
           <div class="pt-cap" style="color:#1E54C7">${asm.resultados ? 'Assembleia realizada' : 'Assembleia de condóminos'}</div>
@@ -214,6 +221,7 @@ export async function render(container) {
 
   const doLogout = () => { auth.logout(); router.navigate('login'); };
   motion.animarPainel(container.querySelector('.pt-main'));
+  gaugeOrc.ativar(container);
   container.querySelector('#logout-btn').addEventListener('click', doLogout);
 
   container.querySelector('#copy-iban')?.addEventListener('click', (e) => {

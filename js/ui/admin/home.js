@@ -24,6 +24,7 @@ import * as migracoes from '../../modules/migracoes.js';
 import * as resumoPublico from '../../modules/resumo-publico.js';
 import { escHtml } from '../../utils/html.js';
 import * as motion from '../motion.js';
+import * as gaugeOrc from '../gauge-orc.js';
 
 export async function render(container) {
   const session = auth.getSession();
@@ -138,9 +139,9 @@ async function refreshSaldo(container, naoLidas = 0) {
   const year = new Date().getFullYear().toString();
   const portalAntes = el.querySelector('#ck-portal')?.innerHTML;
 
-  let kpis, evol, meses, atrasos, prest, agenda, tenants, orcSum, abertos;
+  let kpis, evol, meses, atrasos, prest, agenda, tenants, orcSum, abertos, orcExec;
   try {
-    [kpis, evol, meses, atrasos, prest, agenda, tenants, orcSum, abertos] = await Promise.all([
+    [kpis, evol, meses, atrasos, prest, agenda, tenants, orcSum, abertos, orcExec] = await Promise.all([
       analise.kpisYTD(year),
       saldoBanco.evolucaoMensal(12),
       ultimos6Meses(),
@@ -150,6 +151,7 @@ async function refreshSaldo(container, naoLidas = 0) {
       store.listDocs('tenants'),
       orcamento.execucaoSumario(year).catch(() => null),
       contasAbertas.resumoPorCondomino().catch(() => []),   // v2.28.34
+      orcamento.execucaoPorRubrica(year).catch(() => []),     // v2.28.45
     ]);
   } catch (e) {
     el.innerHTML = `<div class="dh-card">Erro a carregar o painel: ${escapeHtml(e?.message || String(e))}</div>`;
@@ -288,6 +290,7 @@ async function refreshSaldo(container, naoLidas = 0) {
         <div class="dh-num">${pctDesp !== null ? pctDesp + '%' : '—'}</div>
         <div class="dh-mut">${pctDesp !== null ? `${dg.eur0(orcSum.despesas.realizado)} de ${dg.eur0(orcSum.despesas.orcado)} · esperado ${marca}%` : 'sem orçamento aprovado'}</div></a>
     </div>
+    ${gaugeOrc.cartao(orcSum, orcExec, year, { extra: 'dh-orc' })}
     ${blocoAbertos(abertos)}
     <a class="dh-card dh-graf" data-route="admin/analise" href="#">
       <div class="dh-row"><span class="dh-lbl">Entradas e saídas · últimos 6 meses</span>${dg.legenda(series)}</div>
@@ -317,6 +320,7 @@ async function refreshSaldo(container, naoLidas = 0) {
 
   el.removeAttribute('aria-busy');
   motion.animarPainel(el);
+  gaugeOrc.ativar(el);
 
   el.querySelectorAll('[data-route]').forEach(node => {
     node.addEventListener('click', (e) => {

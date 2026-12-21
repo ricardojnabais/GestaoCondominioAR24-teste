@@ -2,6 +2,10 @@
 
 Cada versão indica se mexeu em **regras** (Firestore), **autenticação** ou **dados pessoais**.
 
+## v2.28.45 · 21/12/2026
+- Novo cartão "Orçamento AAAA cumprido" no Início do admin e no Início do portal: medidor circular em segmentos com a percentagem, o orçamentado, o gasto (ou recebido) e o que falta; passar o rato (ou tocar) numa linha — despesas, receitas ou cada rúbrica — mostra-a no medidor. Ponto preto = esperado até hoje. Cores: azul dentro do ritmo, âmbar a gastar mais depressa do que o ano avança, vermelho acima do orçado / não orçado.
+- O portal usa só o resumo público já existente (números agregados, sem nomes). Não mexe em regras, autenticação nem dados pessoais.
+
 ## v2.28.44 · 21/12/2026
 - Início do admin: volta o gráfico "Evolução do saldo bancário" (fim de cada mês), que tinha saído na v2.28.13; a linha desenha-se, a área aparece e o último saldo salta; dica com o saldo de cada mês.
 - O mesmo movimento nos gráficos da Análise e das Contas do prédio (portal). Valores dos picos aparecem depois das barras.
