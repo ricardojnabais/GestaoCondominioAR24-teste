@@ -2,8 +2,8 @@
 
 Cada versão indica se mexeu em **regras** (Firestore), **autenticação** ou **dados pessoais**.
 
-## v2.29.0 · 21/12/2026
-- Nova numeração: junta as versões v2.28.0 a v2.28.45 (pagamentos combinados e acordos, seguros, assembleia, regras Firestore v4 e segurança, painéis com movimento, gráfico do saldo e Orçamento cumprido). Sem alterações de código além do número.
+## v02.29 · 21/12/2026
+- Nova numeração: junta as versões v2.28.0 a v2.28.45 (pagamentos combinados e acordos, seguros, assembleia, regras Firestore v4 e segurança, painéis com movimento, gráfico do saldo e Orçamento cumprido). Sem alterações de código além do número. Numeração nova: vXX.YY (próxima v02.30; a V3 começa em v03.01).
 
 ## v2.28.45 · 21/12/2026
 - Novo cartão "Orçamento AAAA cumprido" no Início do admin e no Início do portal: medidor circular em segmentos com a percentagem, o orçamentado, o gasto (ou recebido) e o que falta; passar o rato (ou tocar) numa linha — despesas, receitas ou cada rúbrica — mostra-a no medidor. Ponto preto = esperado até hoje. Cores: azul dentro do ritmo, âmbar a gastar mais depressa do que o ano avança, vermelho acima do orçado / não orçado.
