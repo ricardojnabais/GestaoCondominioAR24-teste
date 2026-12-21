@@ -39,7 +39,26 @@ export function animarPainel(root) {
   // 2 · números a contar
   root.querySelectorAll(NUMEROS).forEach((el, i) => contar(el, 120 + Math.min(i, 8) * 50));
 
-  // 3 · barras do SVG: atraso por ordem
+  // 3 · gráficos (barras e linha do saldo)
+  animarGraficos(root);
+
+  // 4 · medidores: encher a partir de zero (barra pequena; width é aceitável aqui)
+  root.querySelectorAll('.dg-meter-fill').forEach(f => {
+    const alvo = f.style.width;
+    f.style.width = '0%';
+    requestAnimationFrame(() => requestAnimationFrame(() => { f.style.width = alvo; }));
+  });
+}
+
+/**
+ * Gráficos SVG de dash-graficos: barras crescem e a linha do saldo desenha-se
+ * quando o gráfico aparece no ecrã. Pode ser usado fora dos painéis (Análise, Contas do prédio).
+ */
+export function animarGraficos(root) {
+  if (!root) return;
+  ativarDicas(root);
+  if (reduzido()) return;
+  root.classList.add('mv-on');
   root.querySelectorAll('.dg-svg').forEach(svg => {
     svg.querySelectorAll('.dg-bar').forEach((b, i) => b.style.setProperty('--mv-d', i));
     // as barras crescem quando o gráfico aparece no ecrã (no telemóvel fica mais abaixo)
@@ -48,13 +67,6 @@ export function animarPainel(root) {
       if (ents.some(e => e.isIntersecting)) { svg.classList.add('mv-vis'); io.disconnect(); }
     }, { threshold: 0.25 });
     io.observe(svg);
-  });
-
-  // 4 · medidores: encher a partir de zero (barra pequena; width é aceitável aqui)
-  root.querySelectorAll('.dg-meter-fill').forEach(f => {
-    const alvo = f.style.width;
-    f.style.width = '0%';
-    requestAnimationFrame(() => requestAnimationFrame(() => { f.style.width = alvo; }));
   });
 }
 
@@ -106,7 +118,7 @@ function contar(el, atraso = 0) {
 /* ── Dica escura das barras (substitui o <title> nativo, lento e cinzento) ── */
 let dica = null;
 function ativarDicas(root) {
-  const barras = root.querySelectorAll('.dg-bar');
+  const barras = root.querySelectorAll('.dg-bar, .dg-pt');
   if (!barras.length) return;
   if (!dica) {
     dica = document.createElement('div');
@@ -119,11 +131,13 @@ function ativarDicas(root) {
     dica.style.left = `${Math.min(x + 14, window.innerWidth - dica.offsetWidth - 8)}px`;
     dica.style.top = `${Math.max(8, y - 44)}px`;
     dica.classList.add('on');
-    root.querySelectorAll('.dg-bar.on').forEach(o => o !== b && o.classList.remove('on'));
+    root.querySelectorAll('.dg-bar.on, .dg-pt.on').forEach(o => o !== b && o.classList.remove('on'));
     b.classList.add('on');
   };
   const esconder = (b) => { dica.classList.remove('on'); b?.classList.remove('on'); };
   barras.forEach(b => {
+    if (b.dataset.mvDica) return;   // já ativado (gráfico redesenhado no mesmo sítio)
+    b.dataset.mvDica = '1';
     const t = b.querySelector('title');
     if (t) { b.dataset.dica = t.textContent; t.remove(); b.setAttribute('aria-label', b.dataset.dica); }
     b.addEventListener('mousemove', e => mostrar(b, e.clientX, e.clientY));
@@ -134,7 +148,7 @@ function ativarDicas(root) {
     });
   });
   // esconder ao sair da página ou ao fazer scroll
-  const fora = () => esconder(root.querySelector('.dg-bar.on'));
+  const fora = () => esconder(root.querySelector('.dg-bar.on, .dg-pt.on'));
   window.addEventListener('scroll', fora, { passive: true, once: true });
 }
 

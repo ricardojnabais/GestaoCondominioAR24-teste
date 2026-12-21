@@ -11,6 +11,7 @@ import * as exportExcel from '../../modules/export-excel.js';
 import * as router from '../router.js';
 import * as despesasMod from '../../modules/despesas.js';
 import * as dg from '../dash-graficos.js';
+import * as motion from '../motion.js';
 import { icon } from '../icons.js';
 import { formatMoney } from '../../utils/format.js';
 
@@ -143,6 +144,7 @@ async function renderDashboard() {
       <div class="da-col">${mesesHtml}${saldoHtml}${atrasosHtml}${planosHtml}</div>
     </div>
   `;
+  motion.animarGraficos(dashEl);   // v2.28.44
 }
 
 export function renderExecucaoOrcamento(sumario, execucao) {

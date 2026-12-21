@@ -4084,7 +4084,8 @@ a.reu-item { display: flex; align-items: center; justify-content: space-between;
 .rp-ab-linha > span, .dp-row strong { white-space: nowrap; }
 /* v2.28.34 · Início: valores em aberto por condómino */
 .dh-abertos { grid-area: abertos; display: flex; flex-direction: column; gap: 8px; }
-.dh { grid-template-areas: "saldo" "cob" "strip" "aten" "abertos" "graf"; }
+.dh { grid-template-areas: "saldo" "cob" "strip" "aten" "abertos" "graf" "evol"; }
+.dh-evol { grid-area: evol; }   /* v2.28.44 */
 .dh-ab-lista { display: grid; grid-template-columns: 1fr; gap: 6px; }
 .dh-ab { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "f v" "d v"; gap: 2px 10px; padding: 8px 10px; border-radius: 10px; border: 1px solid #E2E8F0; color: inherit; text-decoration: none; }
 .dh-ab.dev { border-color: #FBD5DD; background: #FFF5F7; }
@@ -4093,7 +4094,7 @@ a.reu-item { display: flex; align-items: center; justify-content: space-between;
 .dh-ab.dev .dh-ab-v { color: #BE123C; } .dh-ab.ok .dh-ab-v { color: #1B7A3E; }
 .dh-ab-tag { font-size: 10.5px; font-weight: 700; background: #EEF3FF; color: #1E54C7; border-radius: 999px; padding: 1px 7px; }
 @media (min-width: 1100px) {
-  .dh { grid-template-areas: "saldo cob aten" "strip strip aten" "abertos abertos aten" "graf graf aten"; }
+  .dh { grid-template-areas: "saldo cob aten" "strip strip aten" "abertos abertos aten" "graf graf aten" "evol evol aten"; }
   .dh-ab-lista { grid-template-columns: 1fr 1fr; }
 }
 /* v2.28.36 · seguros */
@@ -4156,6 +4157,19 @@ a.reu-item { display: flex; align-items: center; justify-content: space-between;
 .dg-bar { transition: opacity .15s; cursor: pointer; }
 .dg-svg:has(.dg-bar:hover) .dg-bar:not(:hover), .dg-svg:has(.dg-bar.on) .dg-bar:not(.on) { opacity: .45; }
 .mv-on .dg-meter-fill { transition: width .8s var(--mv-ease) .25s; }
+/* linha do saldo: desenha-se, a área aparece por baixo, o último ponto "salta" */
+@keyframes mv-linha { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes mv-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes mv-pop { 0% { opacity: 0; transform: scale(.3); } 70% { opacity: 1; transform: scale(1.25); } 100% { opacity: 1; transform: none; } }
+.mv-on .dg-linha { stroke-dasharray: 1; }
+.mv-on .dg-svg:not(.mv-vis) .dg-linha { stroke-dashoffset: 1; }
+.mv-on .dg-svg:not(.mv-vis) .dg-area, .mv-on .dg-svg:not(.mv-vis) .dg-fim { opacity: 0; }
+.mv-on .dg-svg.mv-vis .dg-linha { animation: mv-linha 1.1s var(--mv-ease) .1s both; }
+.mv-on .dg-svg.mv-vis .dg-area { animation: mv-fade .7s ease-out .5s both; }
+.mv-on .dg-svg.mv-vis .dg-fim { transform-box: fill-box; transform-origin: center; animation: mv-pop .45s var(--mv-ease) 1.1s both; }
+.dg-pt { cursor: pointer; }
+.dg-pt .dg-dot { opacity: 0; transition: opacity .15s; }
+.dg-pt:hover .dg-dot, .dg-pt.on .dg-dot { opacity: 1; }
 .dh-big, .dh-num, .pt-big { font-variant-numeric: tabular-nums; }
 /* cartões que respondem ao rato (só em aparelhos com rato) */
 @media (hover: hover) {
@@ -4173,7 +4187,9 @@ a.dh-card:active, a.pt-card:active, .pt-tile:active { transform: scale(.985); tr
 .sk::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, rgba(255,255,255,.65), transparent); animation: mv-sk 1.2s ease-in-out infinite; }
 @keyframes mv-sk { to { transform: translateX(100%); } }
 @media (prefers-reduced-motion: reduce) {
-  .mv-in, .mv-on .dg-bar { animation: none !important; transform: none !important; }
+  .mv-in, .mv-on .dg-bar, .mv-on .dg-linha, .mv-on .dg-area, .mv-on .dg-fim { animation: none !important; transform: none !important; }
+  .mv-on .dg-svg .dg-linha { stroke-dashoffset: 0 !important; }
+  .mv-on .dg-svg .dg-area, .mv-on .dg-svg .dg-fim { opacity: 1 !important; }
   .mv-on .dg-meter-fill, a.dh-card, a.pt-card, .pt-tile { transition: none !important; }
   a.dh-card:hover, a.pt-card:hover, .pt-tile:hover { transform: none; }
   .sk::after { transform: none; background: rgba(255,255,255,.5); animation: mv-sk-fade 1.6s ease-in-out infinite alternate; }

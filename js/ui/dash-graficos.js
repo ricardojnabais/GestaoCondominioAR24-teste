@@ -75,7 +75,7 @@ export function barrasMensais(meses, series, opts = {}) {
         // dois picos seguidos com pouco espaço: o segundo sobe para não se sobrepor
         const sobe = (gw < 48 && rotulados.has(`${j}:${i - 1}`)) ? 13 : 0;
         rotulados.add(`${j}:${i}`);
-        out.push(`<text x="${(x + bw / 2).toFixed(1)}" y="${(y(v) - 6 - sobe).toFixed(1)}" font-size="10.5" font-weight="700" fill="#0F172A" text-anchor="middle" font-family="${FONTE}">${eur0(s.valores[i])}</text>`);
+        out.push(`<text class="dg-fim" x="${(x + bw / 2).toFixed(1)}" y="${(y(v) - 6 - sobe).toFixed(1)}" font-size="10.5" font-weight="700" fill="#0F172A" text-anchor="middle" font-family="${FONTE}">${eur0(s.valores[i])}</text>`);
       }
     });
     out.push(`<text x="${cx.toFixed(1)}" y="${altura - 8}" font-size="11" fill="#5B6B80" text-anchor="middle" font-family="${FONTE}">${mesCurto(m)}</text>`);
@@ -104,12 +104,13 @@ export function linhaSaldo(pontos, opts = {}) {
     out.push(`<line x1="${pl}" x2="${largura - pr}" y1="${y(k).toFixed(1)}" y2="${y(k).toFixed(1)}" stroke="#EEF2F7"/><text x="${pl - 6}" y="${(y(k) + 4).toFixed(1)}" font-size="10" fill="#5B6B80" text-anchor="end" font-family="${FONTE}">${rotuloEixo(k)}</text>`);
   }
   const d = vals.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
-  out.push(`<path d="${d} L${x(vals.length - 1).toFixed(1)},${pt + ih} L${x(0).toFixed(1)},${pt + ih} Z" fill="#E8EEFA"/>`);
-  out.push(`<path d="${d}" fill="none" stroke="${COR_ENTRADAS}" stroke-width="2" stroke-linejoin="round"/>`);
-  vals.forEach((v, i) => out.push(`<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="9" fill="transparent"><title>${mesCurto(pontos[i].mes)}: ${eur0(pontos[i].valor_centimos)}</title></circle>`));
+  out.push(`<path class="dg-area" d="${d} L${x(vals.length - 1).toFixed(1)},${pt + ih} L${x(0).toFixed(1)},${pt + ih} Z" fill="#E8EEFA"/>`);
+  out.push(`<path class="dg-linha" pathLength="1" d="${d}" fill="none" stroke="${COR_ENTRADAS}" stroke-width="2" stroke-linejoin="round"/>`);
   const ul = vals.length - 1;
-  out.push(`<circle cx="${x(ul).toFixed(1)}" cy="${y(vals[ul]).toFixed(1)}" r="4.5" fill="${COR_ENTRADAS}" stroke="#fff" stroke-width="2"/>`);
-  out.push(`<text x="${(x(ul) + 8).toFixed(1)}" y="${(y(vals[ul]) + 4).toFixed(1)}" font-size="11" font-weight="800" fill="#0F172A" font-family="${FONTE}">${eur0(pontos[ul].valor_centimos)}</text>`);
+  // v2.28.44 · ponto de cada mês (aparece ao passar o rato / tocar) com área de toque maior
+  vals.forEach((v, i) => out.push(`<g class="dg-pt"><circle class="dg-dot" cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="4.5" fill="#fff" stroke="${COR_ENTRADAS}" stroke-width="2.5"/><circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="13" fill="transparent"/><title>${mesCurto(pontos[i].mes)}: ${eur0(pontos[i].valor_centimos)}</title></g>`));
+  out.push(`<circle class="dg-fim" cx="${x(ul).toFixed(1)}" cy="${y(vals[ul]).toFixed(1)}" r="4.5" fill="${COR_ENTRADAS}" stroke="#fff" stroke-width="2"/>`);
+  out.push(`<text class="dg-fim" x="${(x(ul) + 8).toFixed(1)}" y="${(y(vals[ul]) + 4).toFixed(1)}" font-size="11" font-weight="800" fill="#0F172A" font-family="${FONTE}">${eur0(pontos[ul].valor_centimos)}</text>`);
   pontos.forEach((p, i) => out.push(`<text x="${x(i).toFixed(1)}" y="${altura - 8}" font-size="11" fill="#5B6B80" text-anchor="middle" font-family="${FONTE}">${mesCurto(p.mes)}</text>`));
   out.push(`<line x1="${pl}" x2="${largura - pr}" y1="${pt + ih}" y2="${pt + ih}" stroke="#CBD5E1"/></svg>`);
   return out.join('');

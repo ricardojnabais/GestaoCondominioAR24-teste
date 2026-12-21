@@ -12,6 +12,7 @@ import * as exercicio from '../../modules/exercicio.js';
 import * as router from '../router.js';
 import * as resumoPublico from '../../modules/resumo-publico.js';
 import * as dg from '../dash-graficos.js';
+import * as motion from '../motion.js';
 import { icon } from '../icons.js';
 import { formatMoney } from '../../utils/format.js';
 import * as seguros from '../../modules/seguros.js';
@@ -150,5 +151,6 @@ async function renderBody() {
       </div>
     </div>
   `;
+  motion.animarGraficos(bodyEl);   // v2.28.44
 }
 

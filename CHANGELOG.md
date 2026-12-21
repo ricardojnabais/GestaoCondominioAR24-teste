@@ -2,6 +2,11 @@
 
 Cada versão indica se mexeu em **regras** (Firestore), **autenticação** ou **dados pessoais**.
 
+## v2.28.44 · 21/12/2026
+- Início do admin: volta o gráfico "Evolução do saldo bancário" (fim de cada mês), que tinha saído na v2.28.13; a linha desenha-se, a área aparece e o último saldo salta; dica com o saldo de cada mês.
+- O mesmo movimento nos gráficos da Análise e das Contas do prédio (portal). Valores dos picos aparecem depois das barras.
+- Não mexe em regras, autenticação nem dados pessoais.
+
 ## v2.28.43 · 21/12/2026
 - Painéis (Início do admin e do portal) com movimento: cartões entram em sequência, números contam até ao valor, barras crescem quando o gráfico aparece, medidores enchem, dica escura nas barras, cartões sobem ao passar o rato; esqueletos com a forma dos cartões enquanto carrega. Tudo desligado com "Reduzir movimento".
 - Não mexe em regras, autenticação nem dados pessoais.
