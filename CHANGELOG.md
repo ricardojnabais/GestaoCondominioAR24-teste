@@ -2,6 +2,10 @@
 
 Cada versão indica se mexeu em **regras** (Firestore), **autenticação** ou **dados pessoais**.
 
+## v2.28.43 · 21/12/2026
+- Painéis (Início do admin e do portal) com movimento: cartões entram em sequência, números contam até ao valor, barras crescem quando o gráfico aparece, medidores enchem, dica escura nas barras, cartões sobem ao passar o rato; esqueletos com a forma dos cartões enquanto carrega. Tudo desligado com "Reduzir movimento".
+- Não mexe em regras, autenticação nem dados pessoais.
+
 ## v2.28.42 · 20/12/2026
 - **Autenticação:** troca de password obrigatória imposta pelo servidor (claim `mustChangePassword`); página "Escolha a sua password" e estado "a aguardar ativação"; password inicial deixa de ser o NIF (aleatória, via `tools/contas-condominos.mjs`); mínimo de 10 caracteres; admin exige a claim `admin` (a lista de emails passa a conveniência).
 - **Regras:** v4 — com a troca pendente o condómino só lê/atualiza o próprio registo; novo campo `passwordAlteradaEm` (escrito pelo condómino, lido pelo script). **Publicar na consola.**

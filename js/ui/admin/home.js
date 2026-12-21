@@ -23,6 +23,7 @@ import * as seguros from '../../modules/seguros.js';
 import * as migracoes from '../../modules/migracoes.js';
 import * as resumoPublico from '../../modules/resumo-publico.js';
 import { escHtml } from '../../utils/html.js';
+import * as motion from '../motion.js';
 
 export async function render(container) {
   const session = auth.getSession();
@@ -52,7 +53,7 @@ export async function render(container) {
           <div class="ck-date">${dataHoje()} · Exercício ${new Date().getFullYear()}</div>
         </section>
         <!-- v2.28.13 · painel novo (aprovado no canvas): números coerentes, atenção à direita no PC -->
-        <div class="dh" id="home-kpis"><div class="dh-card">A carregar…</div></div>
+        <div class="dh" id="home-kpis" aria-busy="true">${motion.esqueletoAdmin()}</div>
       </main>
     </div>
   `;
@@ -308,6 +309,9 @@ async function refreshSaldo(container, naoLidas = 0) {
       <div id="ck-portal" class="ck-portal" style="text-align:left">${portalAntes || 'A atualizar o portal dos condóminos…'}</div>
     </section>
   `;
+
+  el.removeAttribute('aria-busy');
+  motion.animarPainel(el);
 
   el.querySelectorAll('[data-route]').forEach(node => {
     node.addEventListener('click', (e) => {

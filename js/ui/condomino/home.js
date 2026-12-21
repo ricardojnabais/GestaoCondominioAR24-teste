@@ -19,6 +19,7 @@ import * as condominioInfo from '../../modules/condominio-info.js';
 
 import { formatMoney, formatDate, currentMonthRef, monthsOfYear } from '../../utils/format.js';
 import { escHtml } from '../../utils/html.js';
+import * as motion from '../motion.js';
 
 
 export async function render(container) {
@@ -31,6 +32,7 @@ export async function render(container) {
     return;
   }
 
+  container.innerHTML = motion.esqueletoPortal();   // v2.28.43 · esqueleto enquanto os dados chegam
   const tenant = await store.getDoc('tenants', tenantId);
   const ano = new Date().getFullYear().toString();
   const quotaMensal = tenant?.rentByYear?.[ano] || 0;
@@ -211,6 +213,7 @@ export async function render(container) {
   `;
 
   const doLogout = () => { auth.logout(); router.navigate('login'); };
+  motion.animarPainel(container.querySelector('.pt-main'));
   container.querySelector('#logout-btn').addEventListener('click', doLogout);
 
   container.querySelector('#copy-iban')?.addEventListener('click', (e) => {

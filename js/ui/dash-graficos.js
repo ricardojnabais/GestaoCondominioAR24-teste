@@ -35,7 +35,7 @@ function rotuloEixo(v) {
 function barra(x, yBase, w, h, cor, titulo) {
   if (h <= 0) return '';
   const r = Math.min(4, w / 2, h);
-  return `<path d="M${x.toFixed(1)},${yBase.toFixed(1)} v${(-(h - r)).toFixed(1)} q0,${-r} ${r},${-r} h${(w - 2 * r).toFixed(1)} q${r},0 ${r},${r} v${(h - r).toFixed(1)} z" fill="${cor}"><title>${titulo}</title></path>`;
+  return `<path d="M${x.toFixed(1)},${yBase.toFixed(1)} v${(-(h - r)).toFixed(1)} q0,${-r} ${r},${-r} h${(w - 2 * r).toFixed(1)} q${r},0 ${r},${r} v${(h - r).toFixed(1)} z" fill="${cor}" class="dg-bar"><title>${titulo}</title></path>`;
 }
 
 /**
