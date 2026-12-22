@@ -146,7 +146,8 @@ if (cmd === 'estado') {
       : c.mustChangePassword
       ? (Number(t.passwordAlteradaEm || 0) > Number(c.pwdDefinidaEm || 0) ? 'já trocou · falta ativar' : 'à espera da troca')
       : (nuncaMudou(u) ? 'NUNCA MUDOU A PASSWORD (inicial antiga)' : 'ok');
-    console.log(`${(t.fraction || c.tenantId).padEnd(14)} ${u.email.padEnd(34)} ${estado}`);
+    const ult = u.metadata.lastSignInTime ? new Date(u.metadata.lastSignInTime).toISOString().slice(0, 10) : 'nunca entrou';
+    console.log(`${(t.fraction || c.tenantId).padEnd(14)} ${u.email.padEnd(34)} ${ult.padEnd(13)} ${estado}`);
   }
 } else if (cmd === 'bloquear') {
   const alvo = contas.filter(u => u.customClaims.admin !== true && !u.customClaims.pwdBloqueadaEm
