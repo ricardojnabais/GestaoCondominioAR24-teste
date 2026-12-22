@@ -14,9 +14,13 @@ Instalar uma vez (nesta pasta): `npm install`
 | Comando | O que faz |
 |---|---|
 | `node contas-condominos.mjs estado --chave <chave.json>` | Lista as contas e o estado da troca de password |
+| `node contas-condominos.mjs criar <email> --tenant <id> --chave <chave.json> [--sim]` | Condómino novo: cria a conta sem password conhecida; depois "Enviar reposição de password" |
 | `node contas-condominos.mjs iniciais --chave <chave.json> --saida <passwords.csv>` | Simula: mostra quem nunca mudou a password |
 | `… iniciais … --sim` | Aplica: password aleatória (16 caracteres) + troca obrigatória |
 | `node contas-condominos.mjs nova <email> --chave … --saida … --sim` | O mesmo para uma conta |
 | `node contas-condominos.mjs ativar --chave <chave.json>` | Ativa quem já escolheu a sua password |
+| `node contas-condominos.mjs bloquear --chave <chave.json> [--sim]` | **(recomendado)** Quem nunca mudou fica com password aleatória que ninguém conhece; escolhe a sua por "Esqueci-me da palavra-passe" ou pelo botão "Enviar reposição de password" |
 
-Fluxo: `iniciais --sim` → enviar cada password por canal privado → o condómino entra e escolhe a sua → `ativar`.
+Fluxo recomendado: `estado` → `bloquear --sim` → cada condómino usa "Esqueci-me da palavra-passe" (ou a administração envia a reposição) → `estado` até todos "ok".
+
+Fluxo alternativo (sem email): `iniciais --sim` → enviar cada password por canal privado → o condómino entra e escolhe a sua → `ativar`.

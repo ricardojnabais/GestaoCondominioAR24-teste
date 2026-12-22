@@ -2,6 +2,12 @@
 
 Cada versão indica se mexeu em **regras** (Firestore), **autenticação** ou **dados pessoais**.
 
+## v02.30 · 22/12/2026
+- **Autenticação (regra 2):** removidos os caminhos antigos que punham a password igual ao NIF — página escondida `admin/utilizadores` ("Repor password = NIF"), criação de acesso com NIF ao gravar um condómino novo e funções `criarConta`/`reporPassword`/`definirPassword`/migrações da coleção `users` antiga.
+- Contas do portal passam a gerir-se só no Firebase Auth com `tools/contas-condominos.mjs`: novo comando `bloquear` (quem nunca mudou fica com password aleatória que ninguém conhece) e `criar` (condómino novo, sem password conhecida). O condómino escolhe a password com "Esqueci-me da palavra-passe" ou com o botão "Enviar reposição de password" da ficha (mantém-se).
+- Ecrã de entrada: quando a password falha, indica "Esqueci-me da palavra-passe".
+- Não mexe em regras Firestore nem em dados pessoais.
+
 ## v02.29 · 21/12/2026
 - Nova numeração: junta as versões v2.28.0 a v2.28.45 (pagamentos combinados e acordos, seguros, assembleia, regras Firestore v4 e segurança, painéis com movimento, gráfico do saldo e Orçamento cumprido). Sem alterações de código além do número. Numeração nova: vXX.YY (próxima v02.30; a V3 começa em v03.01).
 

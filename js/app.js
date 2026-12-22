@@ -28,7 +28,6 @@ import * as adminOrcamento from './ui/admin/orcamento.js';
 import * as adminDefinicoesMenu from './ui/admin/definicoes-menu.js';
 import * as adminDefinicoesDados from './ui/admin/definicoes-condominio.js';
 import * as adminComunicacoes from './ui/admin/comunicacoes.js';
-import * as adminUtilizadores from './ui/admin/utilizadores.js';
 import * as adminCondominos from './ui/admin/condominos.js';
 import * as adminImportarDados from './ui/admin/importar-dados.js';
 import * as adminDespesasMensal from './ui/admin/despesas-mensal.js';
@@ -56,7 +55,7 @@ import * as adminFecho from './ui/admin/fecho.js';
 // ─── Bootstrap ────────────────────────────────────────────
 
 async function main() {
-  console.log('[app] Gestão do Condomínio AR24 · v02.29 · produção');
+  console.log('[app] Gestão do Condomínio AR24 · v02.30 · produção');
   console.log('[app] Backend: Firestore (Via B · login seguro + RGPD)');
 
   // 1. Montar SVG sprite (ícones disponíveis para toda a app)
@@ -121,7 +120,6 @@ async function main() {
   router.register('admin/definicoes-dados', adminDefinicoesDados, { requiresAuth: 'admin' });
   router.register('admin/comunicacoes',    adminComunicacoes,    { requiresAuth: 'admin' });
   router.register('admin/manutencao',       adminManutencao,      { requiresAuth: 'admin' });
-  router.register('admin/utilizadores',    adminUtilizadores,    { requiresAuth: 'admin' });
   router.register('admin/condominos',      adminCondominos,      { requiresAuth: 'admin' });
   router.register('admin/importar-dados',  adminImportarDados,   { requiresAuth: 'admin' });
   router.register('admin/despesas-mensal', adminDespesasMensal,  { requiresAuth: 'admin' });

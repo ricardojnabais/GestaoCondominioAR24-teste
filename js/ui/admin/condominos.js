@@ -315,13 +315,7 @@ async function abrirModal(t) {
 
         ${t._novo ? `
           <hr style="margin:14px 0;border:none;border-top:1px solid var(--border)">
-          <div class="field">
-            <label style="display:flex;align-items:center;gap:8px;font-weight:600">
-              <input type="checkbox" id="f-criarUser" checked>
-              Criar acesso ao portal (utilizador com password temporária)
-            </label>
-            <small style="display:block;font-size:11px;color:var(--text-muted);margin-top:4px">A password temporária será apresentada após gravar. Email obrigatório.</small>
-          </div>
+          <small style="display:block;font-size:12px;color:var(--text-muted)">Acesso ao portal (v02.30): depois de gravar, a conta cria-se no PC da administração com <code>node contas-condominos.mjs criar &lt;email&gt; --tenant &lt;id&gt;</code> e o condómino escolhe a password com o botão "Enviar reposição de password". Nenhuma password é mostrada nem enviada.</small>
         ` : ''}
 
         <div id="cm-msg"></div>
@@ -348,7 +342,6 @@ async function abrirModal(t) {
     const emailConjuge = modal.querySelector('#f-email-conjuge').value.trim().toLowerCase();
     const telefone = modal.querySelector('#f-telefone').value.trim();
     const isAdmin = modal.querySelector('#f-isAdmin').checked;
-    const criarUser = t._novo ? modal.querySelector('#f-criarUser').checked : false;
 
     if (!name || !fraction) {
       showModalMsg(modal, 'Nome e Fração são obrigatórios.', 'error');
@@ -372,10 +365,6 @@ async function abrirModal(t) {
     }
     if (emailConjuge && emailConjuge === email) {
       showModalMsg(modal, 'O email do cônjuge tem de ser diferente do email do titular.', 'error');
-      return;
-    }
-    if (criarUser && !email) {
-      showModalMsg(modal, 'Email é obrigatório para criar acesso ao portal.', 'error');
       return;
     }
 
@@ -407,16 +396,8 @@ async function abrirModal(t) {
     try {
       await store.setDoc('tenants', novoTenant);
 
-      // Criar utilizador se pedido
-      let pwdTemp = null;
-      if (criarUser) {
-        pwdTemp = await utilizadores.criarConta(novoTenant.id, auth.getSession()?.operatorName);
-      }
-
       close();
-      if (pwdTemp) {
-        alert(`Condómino criado.\n\nAcesso ao portal:\nEmail: ${email}\nPassword temporária: ${pwdTemp}\n\nComunica esta password ao condómino. Ele pode alterá-la em "Os Meus Dados" no portal.`);
-      }
+      if (t._novo) alert(`Condómino criado (id ${novoTenant.id}).\n\nPara lhe dar acesso ao portal, a conta cria-se no PC da administração (script contas-condominos.mjs, comando "criar") e depois carregue em "Enviar reposição de password" na ficha.`);
       await renderLista();
     } catch (err) {
       showModalMsg(modal, 'Erro: ' + err.message, 'error');

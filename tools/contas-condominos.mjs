@@ -15,6 +15,12 @@
  *   node contas-condominos.mjs iniciais --chave … --saida C:\Seguro\passwords.csv [--todos] [--sim]
  *   node contas-condominos.mjs nova <email> --chave … --saida C:\Seguro\passwords.csv [--sim]
  *   node contas-condominos.mjs ativar   --chave …
+ *   node contas-condominos.mjs bloquear --chave … [--sim]
+ *   node contas-condominos.mjs criar <email> --tenant <id> --chave … [--sim]
+ *     (v02.30) cria a conta de um condómino novo sem password conhecida; depois "Enviar reposição".
+ *     (v02.30) quem nunca mudou a password fica com uma password aleatória que NINGUÉM conhece
+ *     (não é gravada nem mostrada). O condómino escolhe a sua com "Esqueci-me da palavra-passe"
+ *     no ecrã de entrada, ou a administração carrega em "Enviar reposição de password".
  *
  *  estado   · lista as contas de condómino e o estado da troca de password
  *  iniciais · define password aleatória + claim às contas que nunca mudaram a password
@@ -47,8 +53,8 @@ function dentroDeRepositorio(p) {
 function sair(msg) { console.error('✖ ' + msg); process.exit(1); }
 
 const chave = opt('--chave') || process.env.GOOGLE_APPLICATION_CREDENTIALS;
-if (!['estado', 'iniciais', 'nova', 'ativar'].includes(cmd)) {
-  sair('Comando: estado | iniciais | nova <email> | ativar   (ver o topo do ficheiro)');
+if (!['estado', 'bloquear', 'criar', 'iniciais', 'nova', 'ativar'].includes(cmd)) {
+  sair('Comando: estado | bloquear | criar <email> --tenant <id> | iniciais | nova <email> | ativar   (ver o topo do ficheiro)');
 }
 if (!chave || !fs.existsSync(chave)) sair('Indique a chave de serviço com --chave <ficheiro.json> (fora do repositório).');
 if (dentroDeRepositorio(chave)) sair('A chave de serviço está dentro de um repositório git. Mova-a para fora (regra 5).');
@@ -90,6 +96,21 @@ function nuncaMudou(u) {
   return !validos || Math.abs(validos - criada) < 5 * 60 * 1000;
 }
 
+/** v02.30 · Estado de uma conta bloqueada: já escolheu password nova (entrou ou repôs depois do bloqueio)? */
+function repostaDepoisDoBloqueio(u) {
+  const b = Number(u.customClaims?.pwdBloqueadaEm || 0);
+  const entrou = Date.parse(u.metadata.lastSignInTime || 0);
+  const validos = Date.parse(u.tokensValidAfterTime || 0);
+  return entrou > b || validos > b + 60 * 1000;
+}
+
+async function bloquear(u) {
+  await auth.updateUser(u.uid, { password: passwordAleatoria(32) });   // não é gravada nem mostrada
+  await auth.revokeRefreshTokens(u.uid);                               // termina sessões abertas
+  const { mustChangePassword, pwdDefinidaEm, ...resto } = u.customClaims || {};
+  await auth.setCustomUserClaims(u.uid, { ...resto, pwdBloqueadaEm: Date.now() });
+}
+
 async function lerTenant(id) {
   const d = await db.collection('tenants').doc(id).get();
   return d.exists ? d.data() : {};
@@ -120,11 +141,36 @@ if (cmd === 'estado') {
   for (const u of contas) {
     const c = u.customClaims;
     const t = await lerTenant(c.tenantId);
-    const estado = c.mustChangePassword
+    const estado = c.pwdBloqueadaEm
+      ? (repostaDepoisDoBloqueio(u) ? 'ok (escolheu password nova)' : 'BLOQUEADA · a aguardar que peça reposição')
+      : c.mustChangePassword
       ? (Number(t.passwordAlteradaEm || 0) > Number(c.pwdDefinidaEm || 0) ? 'já trocou · falta ativar' : 'à espera da troca')
       : (nuncaMudou(u) ? 'NUNCA MUDOU A PASSWORD (inicial antiga)' : 'ok');
     console.log(`${(t.fraction || c.tenantId).padEnd(14)} ${u.email.padEnd(34)} ${estado}`);
   }
+} else if (cmd === 'bloquear') {
+  const alvo = contas.filter(u => u.customClaims.admin !== true && !u.customClaims.pwdBloqueadaEm
+    && !u.customClaims.mustChangePassword && nuncaMudou(u));
+  console.log(`${alvo.length} conta(s) a bloquear (password antiga deixa de funcionar):`);
+  alvo.forEach(u => console.log('  · ' + u.email));
+  if (!flag('--sim')) { console.log('\n(simulação) Repita com --sim para aplicar.'); process.exit(0); }
+  for (const u of alvo) { await bloquear(u); console.log(`✔ bloqueada: ${u.email}`); }
+  console.log(`\n${alvo.length} conta(s) bloqueada(s). Cada condómino escolhe a password com "Esqueci-me da palavra-passe",\nou carregue em "Enviar reposição de password" na ficha (Condóminos).`);
+} else if (cmd === 'criar') {
+  const email = (args[1] || '').trim().toLowerCase();
+  const tenantId = opt('--tenant');
+  if (!email || !email.includes('@')) sair('Indique o email: criar <email> --tenant <id>');
+  if (!tenantId) sair('Indique o condómino: --tenant <id> (aparece ao gravar o condómino novo)');
+  const t = await db.collection('tenants').doc(tenantId).get();
+  if (!t.exists) sair(`Não existe o condómino ${tenantId}.`);
+  if (String(t.data().email || '').trim().toLowerCase() !== email) sair('O email não é o que está na ficha desse condómino. Corrija a ficha primeiro.');
+  if (contas.some(u => u.customClaims.tenantId === tenantId)) sair('Esse condómino já tem conta. Use "Enviar reposição de password" na ficha.');
+  try { await auth.getUserByEmail(email); sair('Já existe uma conta com esse email.'); } catch (e) { if (e?.code !== 'auth/user-not-found') throw e; }
+  console.log(`Criar conta para ${t.data().fraction || tenantId} · ${email}`);
+  if (!flag('--sim')) { console.log('(simulação) Repita com --sim para aplicar.'); process.exit(0); }
+  const u = await auth.createUser({ email, password: passwordAleatoria(32) });   // ninguém conhece esta password
+  await auth.setCustomUserClaims(u.uid, { role: 'condomino', tenantId, pwdBloqueadaEm: Date.now() });
+  console.log(`✔ conta criada. Agora: ficha do condómino → "Enviar reposição de password".`);
 } else if (cmd === 'iniciais') {
   const alvo = flag('--todos') ? contas : contas.filter(u => nuncaMudou(u) && !u.customClaims.mustChangePassword);
   console.log(`${alvo.length} conta(s) a receber password nova:`);
