@@ -133,7 +133,7 @@ export async function signInCondomino(email, password) {
     const code = err?.code || '';
     if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
       // v02.30 · contas com a password inicial antiga foram bloqueadas: indicar a reposição
-      throw new Error('Email ou password incorretos. Se nunca alterou a password ou não se lembra dela, use "Esqueci-me da palavra-passe" aqui em baixo: recebe um email para escolher uma nova.');
+      throw new Error('Email ou password incorretos. Se nunca alterou a password ou não se lembra dela, carregue em "Esqueci-me da palavra-passe": recebe um email para escolher uma nova.');
     }
     if (code === 'auth/invalid-email') throw new Error('Email inválido.');
     if (code === 'auth/user-disabled') throw new Error('Conta desativada. Contacta o administrador.');

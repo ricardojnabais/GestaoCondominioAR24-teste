@@ -2,6 +2,10 @@
 
 Cada versão indica se mexeu em **regras** (Firestore), **autenticação** ou **dados pessoais**.
 
+## v02.31 · 22/12/2026
+- Ecrã de entrada: texto de ajuda passa a indicar "Esqueci-me da palavra-passe" (já não há password enviada pela administração); mensagem de erro sem "aqui em baixo".
+- Não mexe em regras, autenticação nem dados pessoais (só textos).
+
 ## v02.30 · 22/12/2026
 - **Autenticação (regra 2):** removidos os caminhos antigos que punham a password igual ao NIF — página escondida `admin/utilizadores` ("Repor password = NIF"), criação de acesso com NIF ao gravar um condómino novo e funções `criarConta`/`reporPassword`/`definirPassword`/migrações da coleção `users` antiga.
 - Contas do portal passam a gerir-se só no Firebase Auth com `tools/contas-condominos.mjs`: novo comando `bloquear` (quem nunca mudou fica com password aleatória que ninguém conhece) e `criar` (condómino novo, sem password conhecida). O condómino escolhe a password com "Esqueci-me da palavra-passe" ou com o botão "Enviar reposição de password" da ficha (mantém-se).
