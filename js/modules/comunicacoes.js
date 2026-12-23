@@ -105,6 +105,19 @@ export async function criarPorAdmin(data, operatorName) {
     ultimaAtividadeEm: now,
     createdAt: now
   };
+  // v02.32 · origem (ex.: 'aviso-atraso') e email para onde também foi enviado
+  if (data.origem) doc.origem = String(data.origem);
+  if (data.enviadoPorEmail) doc.enviadoPorEmail = String(data.enviadoPorEmail);
+  // registo de um envio antigo: data e hora originais (ex.: avisos enviados antes da v02.32)
+  if (Number.isFinite(data.criadoEm)) {
+    doc.createdAt = doc.ultimaAtividadeEm = data.criadoEm;
+    doc.lidoPor = { admin: data.criadoEm };
+    doc.data = new Date(data.criadoEm).toISOString().slice(0, 10);
+    // aviso antigo: fica concluído (informativo), vai direto para o histórico do condómino
+    doc.estado = 'completo';
+    doc.fechadoEm = data.criadoEm;
+    doc.fechadoPor = operatorName || 'Administração';
+  }
   return await store.setDoc('comunicacoes', doc);
 }
 

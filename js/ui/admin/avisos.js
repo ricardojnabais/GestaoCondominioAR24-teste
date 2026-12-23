@@ -204,7 +204,8 @@ async function renderHistorico() {
         <div style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #f0f0f0">
           <div style="flex:1;min-width:0">
             <div style="font-weight:600">${escapeHtml(r.tenantNome || r.tenantId)} <span style="color:#888;font-weight:400">· ${escapeHtml(r.fracao || '')}</span></div>
-            <div style="font-size:12px;color:#666">${escapeHtml(r.email || '')} · ${dt}${r.enviadoPor ? ' · por ' + escapeHtml(r.enviadoPor) : ''}</div>
+            <div style="font-size:12px;color:#666">${escapeHtml(r.email || '')} · ${dt}${r.enviadoPor ? ' · por ' + escapeHtml(r.enviadoPor) : ''} · ${r.comunicacaoId ? '<span style="color:#2f7d4f">✓ no portal do condómino</span>' : '<span style="color:#b26b00">só email</span>'}</div>
+            ${r.mensagem ? `<details style="margin-top:4px"><summary style="font-size:12px;color:#1E54C7;cursor:pointer">Ver texto</summary><div style="white-space:pre-wrap;font-size:12.5px;color:#334;background:#F6F8FC;border-radius:8px;padding:8px 10px;margin-top:4px">${escapeHtml(r.mensagem)}</div></details>` : ''}
           </div>
           <div style="font-weight:700;color:#b3402f;white-space:nowrap">${formatMoney(r.valorEmFalta_centimos || 0)}</div>
         </div>`;
@@ -219,7 +220,24 @@ async function renderHistorico() {
       </div>`;
   }).join('');
 
-  el.innerHTML = blocos;
+  const semPortal = registos.filter(r => !r.comunicacaoId).length;
+  el.innerHTML = (semPortal ? `
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#FFF7E6;border:1px solid #F3D9A4;border-radius:12px;padding:12px 14px;margin-bottom:16px">
+      <div style="flex:1;min-width:220px;font-size:13px">${semPortal} aviso(s) antigo(s) foram só por email. Pode guardá-los também no histórico de mensagens de cada condómino, com a data original.</div>
+      <button class="btn primary" id="av-antigos">Guardar no portal</button>
+    </div>` : '') + blocos;
+  el.querySelector('#av-antigos')?.addEventListener('click', async (e) => {
+    const b = e.currentTarget;
+    b.disabled = true; b.setAttribute('aria-busy', 'true'); b.textContent = 'A guardar…';
+    try {
+      const n = await avisos.registarAntigosNoPortal(auth.getSession()?.operatorName);
+      b.textContent = `✓ ${n} guardado(s)`;
+      setTimeout(() => renderHistorico(), 1200);
+    } catch (err) {
+      b.disabled = false; b.removeAttribute('aria-busy'); b.textContent = 'Guardar no portal';
+      alert('Não foi possível guardar: ' + (err?.message || err));
+    }
+  });
 }
 
 function escapeHtml(s) {

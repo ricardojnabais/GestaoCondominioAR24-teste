@@ -2,6 +2,11 @@
 
 Cada versão indica se mexeu em **regras** (Firestore), **autenticação** ou **dados pessoais**.
 
+## v02.32 · 23/12/2026
+- **Notificações push removidas** (decisão do Ricardo a 23/12): página e menu "Notificações push", `js/modules/push.js`, recetor no `sw.js`; em produção, a API da Vercel (`api/`, `vercel.json`), que estava desligada desde a v2.28.42.
+- **Avisos de atraso ficam no histórico do condómino:** cada aviso enviado por email passa a criar também uma mensagem na conta do condómino (Fale com a Administração), com o texto; o registo da administração guarda o texto ("Ver texto") e envios repetidos no mesmo mês já não se sobrepõem. Botão "Guardar no portal" para os avisos antigos (ficam concluídos, com a data original).
+- Regras/dados: comunicações ganham `origem` e `enviadoPorEmail` (escritos só pelo admin; o condómino continua só a poder alterar respostas/lidoPor/estado). Sem alteração a firestore.rules. Sem dados pessoais no código.
+
 ## v02.31 · 22/12/2026
 - Ecrã de entrada: texto de ajuda passa a indicar "Esqueci-me da palavra-passe" (já não há password enviada pela administração); mensagem de erro sem "aqui em baixo".
 - Não mexe em regras, autenticação nem dados pessoais (só textos).

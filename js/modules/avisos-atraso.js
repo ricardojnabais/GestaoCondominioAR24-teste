@@ -4,6 +4,8 @@
  * Semi-automático: o admin abre a página, seleciona os condóminos em atraso
  * (com email) e envia. Os avisos saem via EmailJS. Cada envio é registado no
  * Firestore (coleção 'avisosAtraso') como prova de que foi avisado.
+ * v02.32 · cada aviso fica também como mensagem na conta do condómino (comunicações),
+ *          com o texto, e o registo guarda o texto; envios repetidos no mesmo mês já não se sobrepõem.
  *
  * Só envia para condóminos:
  *   - com quotas em atraso (via em-aberto.quotasAtrasoTotal · v2.15 inclui anos anteriores)
@@ -17,6 +19,7 @@ const EMAILJS_TEMPLATE_ID = 'template_dd9tudp';
 
 import * as store from '../store/local-store.js';
 import * as emAberto from './em-aberto.js';
+import * as comunicacoes from './comunicacoes.js';
 import { formatMoney, currentMonthRef } from '../utils/format.js';
 
 let emailjsPronto = false;
@@ -87,20 +90,69 @@ export async function enviarAviso(item, operatorName) {
   };
   await window.emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, params);
 
+  const agora = Date.now();
   const mes = currentMonthRef();
+  const { assunto, mensagem } = textoAviso(item, agora);
+  // guardar na conta do condómino (falhar aqui não desfaz o email já enviado)
+  let comunicacaoId = null;
+  try {
+    const com = await comunicacoes.criarPorAdmin({
+      tipo: 'individual', tenantId: item.tenantId, assunto, mensagem,
+      origem: 'aviso-atraso', enviadoPorEmail: item.email,
+    }, operatorName);
+    comunicacaoId = com?.id || null;
+  } catch (e) { console.warn('[avisos] mensagem no portal falhou:', e?.message || e); }
+
   const registo = {
-    id: `aviso_${item.tenantId}_${mes}`,
+    id: `aviso_${item.tenantId}_${agora}`,
     tenantId: item.tenantId,
     tenantNome: item.nome,
     fracao: item.fracao || '',
     email: item.email,
     valorEmFalta_centimos: item.totalEmFalta,
     mes,
-    enviadoEm: Date.now(),
+    assunto,
+    mensagem,
+    comunicacaoId,
+    enviadoEm: agora,
     enviadoPor: operatorName || null,
   };
   await store.setDoc('avisosAtraso', registo);
   return registo;
+}
+
+/** Texto do aviso como fica guardado (o email usa o modelo do EmailJS com os mesmos dados). */
+export function textoAviso(item, quando = Date.now()) {
+  const dia = new Date(quando).toLocaleDateString('pt-PT');
+  const valor = item.valorFormatado || formatMoney(item.totalEmFalta || item.valorEmFalta_centimos || 0);
+  return {
+    assunto: `Aviso de quotas em atraso${item.fracao ? ' · ' + item.fracao : ''}`,
+    mensagem: `Olá ${item.nome || ''},\n\n`
+      + `A ${dia}, a fração ${item.fracao || ''} tinha ${valor} de quotas em atraso.\n\n`
+      + `Pode ver o detalhe em Conta, no portal. Se já fez o pagamento, responda a esta mensagem para o confirmarmos.\n\n`
+      + `Este aviso foi enviado também por email${item.email ? ' para ' + item.email : ''}.\n\nAdministração do Condomínio AR24`,
+  };
+}
+
+/**
+ * v02.32 · Avisos enviados antes desta versão (sem mensagem no portal): cria a mensagem
+ * na conta de cada condómino com a data original. Idempotente.
+ */
+export async function registarAntigosNoPortal(operatorName) {
+  const registos = (await store.listDocs('avisosAtraso')).filter(r => !r.comunicacaoId && r.tenantId);
+  let feitos = 0;
+  for (const r of registos.sort((a, b) => (a.enviadoEm || 0) - (b.enviadoEm || 0))) {
+    const item = { nome: r.tenantNome, fracao: r.fracao, email: r.email, valorEmFalta_centimos: r.valorEmFalta_centimos };
+    const { assunto, mensagem } = r.mensagem ? r : textoAviso(item, r.enviadoEm || Date.now());
+    const com = await comunicacoes.criarPorAdmin({
+      tipo: 'individual', tenantId: r.tenantId, assunto, mensagem,
+      origem: 'aviso-atraso', enviadoPorEmail: r.email,
+      criadoEm: Number.isFinite(r.enviadoEm) ? r.enviadoEm : undefined,
+    }, r.enviadoPor || operatorName);
+    await store.setDoc('avisosAtraso', { ...r, assunto, mensagem, comunicacaoId: com?.id || null });
+    feitos++;
+  }
+  return feitos;
 }
 
 /**

@@ -50,7 +50,7 @@ if (backend === 'firestore') {
 // 2) O ledger de quotas (meta/quotas{ANO}) tem os pagamentos de TODOS. Cada gravação do admin
 //    escreve também uma cópia por condómino (meta/quotas{ANO}_{tenantId}); o condómino lê só a
 //    sua, e getDoc('meta','quotas{ANO}') devolve-lha no formato do ledger.
-export const CHAVES_PRIVADAS = ['dividasAnoAnterior', 'push.adminApiKey'];   // caminhos (a.b = campo b dentro de a)
+export const CHAVES_PRIVADAS = ['dividasAnoAnterior', 'push.adminApiKey'];   // caminhos (a.b = campo b dentro de a) · push removido na v02.32; a chave fica privada caso exista um resto antigo
 const RE_LEDGER = /^quotas(\d{4})$/;
 function sessaoAtual() {
   try { return JSON.parse(sessionStorage.getItem('ar24:session') || 'null'); } catch (e) { return null; }
