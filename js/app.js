@@ -15,46 +15,43 @@ import { seedIfEmpty } from './store/seed-data.js';
 import { mountIconSprite } from './ui/icons.js';
 
 import * as loginPage from './ui/login.js';
-import * as adminHome from './ui/admin/home.js';
-import * as adminRecibos from './ui/admin/recibos.js';
-import * as adminQuotas from './ui/admin/quotas.js';
-import * as adminBanco from './ui/admin/banco.js';
-import * as adminDespesas from './ui/admin/despesas.js';
-import * as adminRubricas from './ui/admin/rubricas.js';
-import * as adminAvisos from './ui/admin/avisos.js';
-import * as adminPlanos from './ui/admin/planos.js';
-import * as adminAnalise from './ui/admin/analise.js';
-import * as adminOrcamento from './ui/admin/orcamento.js';
-import * as adminDefinicoesMenu from './ui/admin/definicoes-menu.js';
-import * as adminDefinicoesDados from './ui/admin/definicoes-condominio.js';
-import * as adminComunicacoes from './ui/admin/comunicacoes.js';
-import * as adminCondominos from './ui/admin/condominos.js';
-import * as adminImportarDados from './ui/admin/importar-dados.js';
-import * as adminDespesasMensal from './ui/admin/despesas-mensal.js';
-import * as adminEmAberto from './ui/admin/em-aberto.js';
-import * as adminManutencao from './ui/admin/manutencao.js';
-import * as condominoHome from './ui/condomino/home.js';
-import * as condominoRecibos from './ui/condomino/recibos.js';
-import * as condominoConta from './ui/condomino/conta.js';
-import * as condominoContas from './ui/condomino/contas-condominio.js';
-import * as condominoComunicacoes from './ui/condomino/comunicacoes.js';
-import * as condominoDados from './ui/condomino/dados.js';
+const adminHome = () => import('./ui/admin/home.js');   // v03.01 · carregada só quando a página abre
+const adminRecibos = () => import('./ui/admin/recibos.js');   // v03.01 · carregada só quando a página abre
+const adminQuotas = () => import('./ui/admin/quotas.js');   // v03.01 · carregada só quando a página abre
+const adminBanco = () => import('./ui/admin/banco.js');   // v03.01 · carregada só quando a página abre
+const adminDespesas = () => import('./ui/admin/despesas.js');   // v03.01 · carregada só quando a página abre
+const adminRubricas = () => import('./ui/admin/rubricas.js');   // v03.01 · carregada só quando a página abre
+const adminAvisos = () => import('./ui/admin/avisos.js');   // v03.01 · carregada só quando a página abre
+const adminPlanos = () => import('./ui/admin/planos.js');   // v03.01 · carregada só quando a página abre
+const adminAnalise = () => import('./ui/admin/analise.js');   // v03.01 · carregada só quando a página abre
+const adminOrcamento = () => import('./ui/admin/orcamento.js');   // v03.01 · carregada só quando a página abre
+const adminDefinicoesDados = () => import('./ui/admin/definicoes-condominio.js');   // v03.01 · carregada só quando a página abre
+const adminComunicacoes = () => import('./ui/admin/comunicacoes.js');   // v03.01 · carregada só quando a página abre
+const adminCondominos = () => import('./ui/admin/condominos.js');   // v03.01 · carregada só quando a página abre
+const adminImportarDados = () => import('./ui/admin/importar-dados.js');   // v03.01 · carregada só quando a página abre
+const adminDespesasMensal = () => import('./ui/admin/despesas-mensal.js');   // v03.01 · carregada só quando a página abre
+const adminManutencao = () => import('./ui/admin/manutencao.js');   // v03.01 · carregada só quando a página abre
+const condominoHome = () => import('./ui/condomino/home.js');   // v03.01 · carregada só quando a página abre
+const condominoConta = () => import('./ui/condomino/conta.js');   // v03.01 · carregada só quando a página abre
+const condominoContas = () => import('./ui/condomino/contas-condominio.js');   // v03.01 · carregada só quando a página abre
+const condominoComunicacoes = () => import('./ui/condomino/comunicacoes.js');   // v03.01 · carregada só quando a página abre
+const condominoDados = () => import('./ui/condomino/dados.js');   // v03.01 · carregada só quando a página abre
 import * as drawer from './ui/drawer.js';
 import * as authMod from './auth/local-auth.js';
-import * as adminDeclaracoes from './ui/admin/declaracoes.js';
-import * as adminSimulador from './ui/admin/simulador.js';
-import * as adminReunioes from './ui/admin/reunioes.js';
-import * as adminAcordos from './ui/admin/acordos.js';
-import * as condominoPassword from './ui/condomino/password.js';
-import * as adminSeguros from './ui/admin/seguros.js';
-import * as condominoAssembleia from './ui/condomino/assembleia.js';
-import * as adminReuniao from './ui/admin/reuniao.js';
-import * as adminFecho from './ui/admin/fecho.js';
+const adminDeclaracoes = () => import('./ui/admin/declaracoes.js');   // v03.01 · carregada só quando a página abre
+const adminSimulador = () => import('./ui/admin/simulador.js');   // v03.01 · carregada só quando a página abre
+const adminReunioes = () => import('./ui/admin/reunioes.js');   // v03.01 · carregada só quando a página abre
+const adminAcordos = () => import('./ui/admin/acordos.js');   // v03.01 · carregada só quando a página abre
+const condominoPassword = () => import('./ui/condomino/password.js');   // v03.01 · carregada só quando a página abre
+const adminSeguros = () => import('./ui/admin/seguros.js');   // v03.01 · carregada só quando a página abre
+const condominoAssembleia = () => import('./ui/condomino/assembleia.js');   // v03.01 · carregada só quando a página abre
+const adminReuniao = () => import('./ui/admin/reuniao.js');   // v03.01 · carregada só quando a página abre
+const adminFecho = () => import('./ui/admin/fecho.js');   // v03.01 · carregada só quando a página abre
 
 // ─── Bootstrap ────────────────────────────────────────────
 
 async function main() {
-  console.log('[app] Gestão do Condomínio AR24 · v02.33 · produção');
+  console.log('[app] Gestão do Condomínio AR24 · v03.01 · produção');
   console.log('[app] Backend: Firestore (Via B · login seguro + RGPD)');
 
   // 1. Montar SVG sprite (ícones disponíveis para toda a app)
@@ -92,7 +89,6 @@ async function main() {
   router.register('login', loginPage);
   router.register('admin/home', adminHome, { requiresAuth: 'admin' });
   router.register('condomino/home',         condominoHome,         { requiresAuth: 'condomino' });
-  router.register('condomino/recibos',      condominoRecibos,      { requiresAuth: 'condomino' });
   router.register('condomino/conta',        condominoConta,        { requiresAuth: 'condomino' });
   router.register('condomino/contas',       condominoContas,       { requiresAuth: 'condomino' });
   router.register('condomino/password',     condominoPassword,     { requiresAuth: 'condomino' });   // v2.28.42 · troca obrigatória
@@ -114,17 +110,14 @@ async function main() {
   router.register('admin/planos',          adminPlanos,          { requiresAuth: 'admin' });
   router.register('admin/analise',         adminAnalise,         { requiresAuth: 'admin' });
   router.register('admin/orcamento',       adminOrcamento,       { requiresAuth: 'admin' });
-  router.register('admin/definicoes',      adminDefinicoesMenu,  { requiresAuth: 'admin' });
   router.register('admin/definicoes-dados', adminDefinicoesDados, { requiresAuth: 'admin' });
   router.register('admin/comunicacoes',    adminComunicacoes,    { requiresAuth: 'admin' });
   router.register('admin/manutencao',       adminManutencao,      { requiresAuth: 'admin' });
   router.register('admin/condominos',      adminCondominos,      { requiresAuth: 'admin' });
   router.register('admin/importar-dados',  adminImportarDados,   { requiresAuth: 'admin' });
   router.register('admin/despesas-mensal', adminDespesasMensal,  { requiresAuth: 'admin' });
-  router.register('admin/em-aberto',       adminEmAberto,        { requiresAuth: 'admin' });
   router.register('admin/reuniao',         adminReuniao,         { requiresAuth: 'admin' });  // v2.12
   router.register('admin/fecho',           adminFecho,           { requiresAuth: 'admin' });  // v2.15
-  router.register('admin/consultar',       adminRecibos,         { requiresAuth: 'admin' });  // alias
 
   router.register('condomino/comunicacoes', condominoComunicacoes, { requiresAuth: 'condomino' });
 

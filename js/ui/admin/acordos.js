@@ -13,6 +13,7 @@ import * as acordos from '../../modules/acordos.js';
 import { quotaDoMes } from '../../modules/contas-abertas.js';
 import { icon } from '../icons.js';
 import { formatMoney, currentMonthRef } from '../../utils/format.js';
+import * as separadores from '../separadores.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -57,6 +58,7 @@ export async function render(container) {
         <div id="ac-lista"></div>
       </main>
     </div>`;
+  separadores.montar(container, 'planos', 'admin/acordos');   // v03.01
   container.querySelector('#brand').addEventListener('click', () => router.navigate('admin/home'));
   container.querySelector('#back-home').addEventListener('click', () => router.navigate('admin/home'));
   container.querySelector('#btn-novo').addEventListener('click', abrirNovo);

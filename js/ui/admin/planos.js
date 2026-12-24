@@ -10,6 +10,7 @@ import * as modalNovoPlano from '../modal-novo-plano.js';
 import * as modalDetalhe from '../modal-detalhe-plano.js';
 import { icon } from '../icons.js';
 import { formatMoney } from '../../utils/format.js';
+import * as separadores from '../separadores.js';
 
 let containerRef = null;
 let state = { estado: '' };
@@ -68,6 +69,7 @@ export async function render(container) {
       </main>
     </div>
   `;
+  separadores.montar(container, 'planos', 'admin/planos');   // v03.01
 
   await renderList();
 

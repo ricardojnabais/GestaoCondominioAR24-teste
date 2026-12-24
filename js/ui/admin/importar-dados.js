@@ -83,7 +83,7 @@ export async function render(container) {
     </div>
   `;
 
-  containerRef.querySelector('#brand').addEventListener('click', () => router.navigate('admin/definicoes'));
+  containerRef.querySelector('#brand').addEventListener('click', () => router.navigate('admin/home'));
   containerRef.querySelector('#back-home').addEventListener('click', () => router.navigate('admin/home'));
 
   containerRef.querySelector('#btn-export-backup').addEventListener('click', exportBackup);

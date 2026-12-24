@@ -13,6 +13,7 @@ import * as auth from '../../auth/local-auth.js';
 import { icon } from '../icons.js';
 import { formatMoney, formatDate } from '../../utils/format.js';
 import { escHtml } from '../../utils/html.js';
+import * as separadores from '../separadores.js';
 
 let state = {
   ano: new Date().getFullYear().toString(),
@@ -59,6 +60,7 @@ export async function render(container) {
       </main>
     </div>
   `;
+  separadores.montar(container, 'despesas', 'admin/despesas');   // v03.01
 
   await renderFilters();
   await renderList();

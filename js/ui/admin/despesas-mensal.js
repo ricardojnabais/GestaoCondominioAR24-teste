@@ -14,6 +14,7 @@ import * as router from '../router.js';
 import { icon } from '../icons.js';
 import { formatMoney } from '../../utils/format.js';
 import { garantirExcelJS } from '../../utils/vendor.js';
+import * as separadores from '../separadores.js';
 
 let containerRef = null;
 let anoSelecionado = new Date().getFullYear();
@@ -57,6 +58,7 @@ export async function render(container) {
       </main>
     </div>
   `;
+  separadores.montar(container, 'despesas', 'admin/despesas-mensal');   // v03.01
 
   containerRef.querySelector('#brand').addEventListener('click', () => router.navigate('admin/home'));
   containerRef.querySelector('#back-home').addEventListener('click', () => router.navigate('admin/home'));

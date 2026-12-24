@@ -13,7 +13,7 @@ import { icon } from './icons.js';
 /**
  * Abre o drawer com os items adequados ao role.
  */
-export async function open(role) {
+export async function open(role, opts = {}) {
   const session = auth.getSession();
   if (!session) return;
 
@@ -30,7 +30,7 @@ export async function open(role) {
 
   // Overlay + drawer
   const overlay = document.createElement('div');
-  overlay.className = 'drawer-overlay';
+  overlay.className = 'drawer-overlay' + (opts.folha ? ' drawer-folha' : '');   // v03.01 · folha de baixo (telemóvel)
   overlay.innerHTML = `
     <aside class="drawer">
       <header class="drawer-head">
@@ -90,15 +90,12 @@ export const GRUPOS_ADMIN = [
   { label: 'Recebimentos', itens: [
     { route: 'admin/quotas',          icon: 'ic-quota-in',    label: 'Quotas' },
     { route: 'admin/recibos',         icon: 'ic-receipt',     label: 'Recibos' },
-    { route: 'admin/planos',          icon: 'ic-quota-in',    label: 'Planos de pagamento' },
-    { route: 'admin/acordos',         icon: 'ic-receipt',     label: 'Acordos de pagamento' },
-    { route: 'admin/em-aberto',       icon: 'ic-payment-out', label: 'Em aberto' },
+    { route: 'admin/planos',          icon: 'ic-quota-in',    label: 'Planos e acordos' },
     { route: 'admin/avisos',          icon: 'ic-receipt',     label: 'Avisos de atraso' },
     { route: 'admin/declaracoes',     icon: 'ic-receipt',     label: 'Declarações' },
   ] },
   { label: 'Pagamentos', itens: [
-    { route: 'admin/despesas',        icon: 'ic-payment-out', label: 'Despesas e notas de crédito' },
-    { route: 'admin/despesas-mensal', icon: 'ic-dashboard',   label: 'Mapa mensal de despesas' },
+    { route: 'admin/despesas',        icon: 'ic-payment-out', label: 'Despesas' },
     { route: 'admin/banco',           icon: 'ic-bank',        label: 'Situação bancária' },
   ] },
   { label: 'Assembleia', itens: [

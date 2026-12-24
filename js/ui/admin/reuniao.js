@@ -147,7 +147,7 @@ function renderChecklist(d) {
         seg ? `Orçamento ${d.anoSeguinte}: ${seg.estado === 'aprovado' ? 'aprovado' : 'proposta em rascunho'} (v${seg.versao})` : `Orçamento ${d.anoSeguinte}: EM FALTA — criar antes da reunião`, 'admin/orcamento')}
       ${item(at.totalAtraso_centimos === 0,
         at.totalAtraso_centimos === 0 ? 'Sem pagamentos em atraso'
-          : `${at.nFracoesAtraso} fração(ões) com pagamentos em atraso · ${formatMoney(at.totalAtraso_centimos)}`, 'admin/em-aberto')}
+          : `${at.nFracoesAtraso} fração(ões) com pagamentos em atraso · ${formatMoney(at.totalAtraso_centimos)}`, 'admin/quotas')}
     </div>`;
 }
 

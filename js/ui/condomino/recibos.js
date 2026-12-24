@@ -6,7 +6,6 @@
  */
 
 import * as auth from '../../auth/local-auth.js';
-import * as router from '../router.js';
 import * as receipts from '../../modules/receipts.js';
 import * as exportPdf from '../../modules/export-pdf.js';
 
@@ -15,12 +14,6 @@ import { codigoVerificacao } from '../../utils/verificacao.js';
 
 let state = { ano: 'todos' };
 let containerRef = null;
-
-export async function render(container) {
-  // v2.24 · "Os Meus Recibos" passou a ser o separador Recibos de "A minha conta".
-  try { sessionStorage.setItem('ar24:contaTab', 'recibos'); } catch (e) { /* ignora */ }
-  return router.navigate('condomino/conta');
-}
 
 /** v2.24 · Lista de recibos dentro de outro ecrã (A minha conta › Recibos). */
 export async function renderListaEm(el, tenantId, ano) {

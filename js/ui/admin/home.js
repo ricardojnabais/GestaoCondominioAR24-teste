@@ -15,7 +15,6 @@ import { formatMoney, formatDate } from '../../utils/format.js';
 import * as orcamento from '../../modules/orcamento.js';
 import * as quotasLedger from '../../modules/quotas-ledger.js';
 import * as dg from '../dash-graficos.js';
-import { GRUPOS_ADMIN } from '../drawer.js';
 import * as manut from '../../modules/manutencoes.js';
 import * as emAberto from '../../modules/em-aberto.js';
 import * as contasAbertas from '../../modules/contas-abertas.js';
@@ -264,8 +263,7 @@ async function refreshSaldo(container, naoLidas = 0) {
     { nome: 'Entradas', cor: dg.COR_ENTRADAS, valores: meses.map(m => m.receitas_centimos) },
     { nome: 'Saídas', cor: dg.COR_SAIDAS, valores: meses.map(m => m.despesas_centimos) },
   ];
-  // v2.28.26 · "Ir para" com os mesmos grupos do menu
-  const grupos = GRUPOS_ADMIN;
+  // v03.01 · "Ir para" removido: repetia o menu (agora lateral no PC e "Mais" no telemóvel)
 
   el.innerHTML = `
     <a class="dh-card dh-saldo" data-route="admin/banco" href="#">
@@ -280,7 +278,7 @@ async function refreshSaldo(container, naoLidas = 0) {
       ${dg.medidor(recVenc, espVenc || 1, 0, { inverso: true })}
     </a>
     <div class="dh-card dh-strip">
-      <a href="#" data-route="admin/em-aberto"><span class="dh-lbl">Em atraso</span>
+      <a href="#" data-route="admin/quotas"><span class="dh-lbl">Em atraso</span>
         <div class="dh-num ${nAtraso ? 'red' : ''}">${nAtraso ? `${nAtraso} fraç${nAtraso > 1 ? 'ões' : 'ão'}` : 'Ninguém'}</div>
         <div class="dh-mut">${nAtraso ? formatMoney(totalAtrasoGeral) + ' em falta' : 'tudo em dia'}</div></a>
       <a href="#" data-route="admin/quotas"><span class="dh-lbl">${MESES_LONGO[hoje.getMonth()]}</span>
@@ -311,9 +309,6 @@ async function refreshSaldo(container, naoLidas = 0) {
         <button class="btn" data-action="nova-despesa">+ Despesa</button>
         <button class="btn" data-route="admin/recibos">Recibos</button>
       </div>
-      <span class="dh-lbl" style="margin-top:6px">Ir para</span>
-      ${grupos.map(g => `<div class="dh-ir-g">${g.label}</div>
-      <div class="dh-ir">${g.itens.map(it => { const b = it.route === 'admin/comunicacoes' ? naoLidas : 0; return `<a href="#" data-route="${it.route}"><span>${it.label}</span>${b ? `<span class="b">${b}</span>` : '<span aria-hidden="true">›</span>'}</a>`; }).join('')}</div>`).join('')}
       <div id="ck-portal" class="ck-portal" style="text-align:left">${portalAntes || 'A atualizar o portal dos condóminos…'}</div>
     </section>
   `;
@@ -358,7 +353,7 @@ function blocoAbertos(abertos) {
         <span class="dh-ab-d">${a.totalAtraso ? partes(a) : 'Sem valores em atraso'}${a.temAcordo ? ` · acordo por pagar ${formatMoney(a.acordoEmFalta)}` : ''}</span>
         <span class="dh-ab-v">${a.totalAtraso ? formatMoney(a.totalAtraso) : '✓'}</span>
       </a>`).join('')}</div>
-    <div class="dh-mut">Toque num condómino para registar um pagamento · <a href="#" data-route="admin/em-aberto">Em aberto ›</a> · <a href="#" data-route="admin/acordos">Acordos ›</a></div>
+    <div class="dh-mut">Toque num condómino para registar um pagamento · <a href="#" data-route="admin/acordos">Acordos ›</a></div>
   </section>`;
 }
 

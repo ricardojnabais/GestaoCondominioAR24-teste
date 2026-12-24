@@ -8,6 +8,7 @@
 
 import * as auth from '../auth/local-auth.js';
 import { APP_VERSION } from '../version.js';
+import * as shell from './shell.js';
 
 const routes = new Map();
 let currentRoute = null;
@@ -16,7 +17,7 @@ let currentCleanup = null;
 /**
  * Regista uma rota.
  * @param {string} path - identificador (ex: 'admin/home', 'condomino/recibos')
- * @param {Object} module - módulo com `render(container, params?)` e opcional `cleanup()`
+ * @param {Object|Function} module - módulo com `render(container, params?)` (ou função que o importa · v03.01)
  * @param {Object} opts - { requiresAuth: 'admin' | 'condomino' | null }
  */
 export function register(path, module, opts = {}) {
@@ -33,6 +34,16 @@ export async function navigate(path, params = {}) {
   if (!route) {
     console.error(`[router] Rota desconhecida: ${path}`);
     return;
+  }
+
+  // v03.01 · páginas carregadas só quando são abertas (a rota guarda uma função de import)
+  if (typeof route.module === 'function') {
+    try { route.module = await route.module(); }
+    catch (e) {
+      console.error(`[router] não foi possível carregar ${path}:`, e);
+      document.getElementById('app-root').innerHTML = `<div style="padding:40px;text-align:center"><h2>Sem ligação</h2><p>Não foi possível abrir esta página. Verifique a ligação à internet.</p><button onclick="location.reload()">Tentar outra vez</button></div>`;
+      return;
+    }
   }
 
   // Auth check
@@ -79,6 +90,7 @@ export async function navigate(path, params = {}) {
         header.appendChild(v);
       }
     } catch (_) {}
+    try { shell.aplicar(path, container); } catch (e) { console.warn('[router] moldura V3:', e); }   // v03.01
     // Atualizar URL hash para deep linking (sem reload)
     if (window.history && window.history.replaceState) {
       window.history.replaceState(null, '', '#' + path);

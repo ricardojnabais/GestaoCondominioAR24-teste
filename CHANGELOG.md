@@ -2,6 +2,16 @@
 
 Cada versão indica se mexeu em **regras** (Firestore), **autenticação** ou **dados pessoais**.
 
+## v03.01 · V3 (em teste desde 24/12/2026; produção logo após o fecho de 2026)
+- **Visual "vidro claro"** em toda a app (`js/ui/shell.js` + secção V3 de `styles/main.css`): fundo claro com manchas suaves, cabeçalho e barras em vidro (cartões opacos com "Reduzir transparência").
+  - **Admin no PC:** menu lateral fixo com pesquisa (⌘K/Ctrl+K), grupos, sessão e versão; cabeçalho azul antigo deixa de aparecer.
+  - **Admin no telemóvel:** barra inferior Início · Quotas · Despesas · Recibos · Mais (menu completo em folha de baixo) e botão + (Registar pagamento).
+  - **Portal:** barra inferior Início · Conta · Prédio · Assembleia · Eu e atalho de Mensagens com contador.
+  - O ☰ passa a abrir o menu em todas as páginas (antes, nalgumas, voltava ao Início).
+- **Menu sem duplicações:** "Planos e acordos" (separadores Planos de obras / Acordos) e "Despesas" (separadores Despesas / Mapa mensal); removidos "Em aberto" (já no Início, Avisos e Quotas), "Ir para" do Início (repetia o menu) e as rotas escondidas `admin/consultar`, `admin/definicoes` e `condomino/recibos`.
+- **Desempenho (fase B):** cada página carrega só quando é aberta (o portal deixa de carregar o código do admin). 1.ª abertura medida: 7,7 s → ~2,6 s (telemóvel lento simulado).
+- Não mexe em regras, autenticação nem dados pessoais; estrutura dos dados igual à v02.33.
+
 ## v02.33 · 24/12/2026
 - **Desempenho (fase A):** ExcelJS e jsPDF (1,4 MB) deixam de carregar ao abrir a app; carregam só ao exportar Excel/PDF (`js/utils/vendor.js`). Service worker passa a *cache-first* por versão (abre sem ir ao GitHub; versão nova continua a substituir tudo). Letra Plus Jakarta Sans guardada na app (sem Google Fonts; Allura, que não era usada, removida). Imagens PNG otimizadas sem perda.
 - Não mexe em regras, autenticação nem dados pessoais.
