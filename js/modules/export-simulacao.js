@@ -3,6 +3,7 @@
  * A simulação não é gravada na app: o Excel é o registo.
  */
 import { finalizarLivro } from './excel-estilo.js';
+import { garantirExcelJS } from '../utils/vendor.js';
 
 const eur = (c) => Math.round(c || 0) / 100;
 const EUR_FMT = '#,##0.00 €;-#,##0.00 €';
@@ -13,6 +14,7 @@ const EUR_FMT = '#,##0.00 €;-#,##0.00 €';
  * @returns {Promise<string>} nome do ficheiro
  */
 export async function exportarSimulacao(sim) {
+  await garantirExcelJS();
   if (!window.ExcelJS) throw new Error('Biblioteca ExcelJS não carregada.');
   if (!sim.total_centimos) throw new Error('Escreva o valor da despesa antes de exportar.');
   const wb = new window.ExcelJS.Workbook();

@@ -16,6 +16,7 @@
 import { finalizarLivro } from './excel-estilo.js';
 import { codigoVerificacao } from '../utils/verificacao.js';
 import { letraFracao } from '../utils/format.js';
+import { garantirExcelJS } from '../utils/vendor.js';
 
 const TIPO_TXT = { quota: 'Pagamento de quota', prestacao: 'Pagamento de prestação', recebimento: 'Recebimento', outro: 'Outro recebimento', estorno: 'Estorno' };
 
@@ -49,6 +50,7 @@ function mesesTxt(r) {
  * @param {Object} info · { ano, tenantNome, tipo } para o nome do ficheiro
  */
 export async function exportarRecibos(recibos, info = {}) {
+  await garantirExcelJS();
   if (!window.ExcelJS) {
     throw new Error('Biblioteca ExcelJS não carregada.');
   }

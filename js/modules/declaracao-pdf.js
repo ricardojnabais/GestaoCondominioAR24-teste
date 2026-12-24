@@ -13,6 +13,7 @@
 
 import { letraFracao, fracaoPorExtenso } from '../utils/format.js';
 import * as condominioInfo from './condominio-info.js';
+import { garantirJsPDF } from '../utils/vendor.js';
 
 const COR_AZUL = [30, 84, 199];
 const COR_PRETA = [20, 26, 46];
@@ -26,6 +27,7 @@ const COR_PRETA = [20, 26, 46];
  * @returns {string} nome do ficheiro
  */
 export async function gerarDeclaracaoPDF(dados) {
+  await garantirJsPDF();
   if (!window.jspdf) {
     throw new Error('jsPDF não disponível. Verifica vendor/jspdf.umd.min.js.');
   }

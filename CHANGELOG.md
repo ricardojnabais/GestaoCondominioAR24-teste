@@ -2,6 +2,10 @@
 
 Cada versão indica se mexeu em **regras** (Firestore), **autenticação** ou **dados pessoais**.
 
+## v02.33 · 24/12/2026
+- **Desempenho (fase A):** ExcelJS e jsPDF (1,4 MB) deixam de carregar ao abrir a app; carregam só ao exportar Excel/PDF (`js/utils/vendor.js`). Service worker passa a *cache-first* por versão (abre sem ir ao GitHub; versão nova continua a substituir tudo). Letra Plus Jakarta Sans guardada na app (sem Google Fonts; Allura, que não era usada, removida). Imagens PNG otimizadas sem perda.
+- Não mexe em regras, autenticação nem dados pessoais.
+
 ## v02.32 · 23/12/2026
 - **Notificações push removidas** (decisão do Ricardo a 23/12): página e menu "Notificações push", `js/modules/push.js`, recetor no `sw.js`; em produção, a API da Vercel (`api/`, `vercel.json`), que estava desligada desde a v2.28.42.
 - **Avisos de atraso ficam no histórico do condómino:** cada aviso enviado por email passa a criar também uma mensagem na conta do condómino (Fale com a Administração), com o texto; o registo da administração guarda o texto ("Ver texto") e envios repetidos no mesmo mês já não se sobrepõem. Botão "Guardar no portal" para os avisos antigos (ficam concluídos, com a data original).

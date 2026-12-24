@@ -21,6 +21,7 @@
  */
 
 import { finalizarLivro } from './excel-estilo.js';
+import { garantirExcelJS } from '../utils/vendor.js';
 
 const MESES_LONG = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
   'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
@@ -46,6 +47,7 @@ const txtEur = (c) => (Math.round(c || 0) / 100).toLocaleString('pt-PT', { minim
  * @param {{incluirNomes?: boolean, ExcelJS?: any, onBuffer?: (buf, filename) => any}} [opts]
  */
 export async function exportarReuniao(d, opts = {}) {
+  if (!opts.ExcelJS) await garantirExcelJS();
   const ExcelJS = opts.ExcelJS || (typeof window !== 'undefined' ? window.ExcelJS : globalThis.ExcelJS);
   if (!ExcelJS) throw new Error('ExcelJS não está disponível.');
   const nomes = !!opts.incluirNomes;

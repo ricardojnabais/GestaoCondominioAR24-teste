@@ -1,28 +1,24 @@
 /**
  * Service Worker · Gestão do Condomínio AR24
  *
- * Função principal: tornar a app "instalável" como PWA no Chrome desktop
- * e mobile (Android), permitindo gravar com ícone próprio.
- *
- * Estratégia de cache: NETWORK-FIRST com fallback para cache.
- *   → online: vai sempre buscar a versão mais recente à rede
- *   → offline: usa o que tiver em cache (a app continua a funcionar
- *     porque os dados estão em localStorage)
- *
- * Esta estratégia é deliberadamente "fraca" porque a app está em
- * desenvolvimento ativo: queremos que as atualizações sejam sempre
- * vistas imediatamente, mesmo à custa de carregamentos um pouco
- * mais lentos.
+ * v02.33 · Estratégia: CACHE-FIRST por versão.
+ *   → cada versão tem a sua cache (CACHE_VERSION). Os ficheiros da app são servidos da cache,
+ *     sem ir à rede em cada abertura (antes: ~100 pedidos ao GitHub por abertura).
+ *   → o que não está em cache vai à rede (revalidado) e fica guardado nessa versão.
+ *   → versão nova = sw.js novo: instala, assume o controlo e a app recarrega uma vez (app.js);
+ *     a cache antiga é apagada. Por isso CACHE_VERSION TEM de mudar em cada versão.
+ *   → os dados (Firestore) não passam por aqui: continuam sempre em tempo real.
  */
 
-const CACHE_VERSION = 'ar24-v02.32';
+const CACHE_VERSION = 'ar24-v02.33';
 const ASSETS_TO_PRECACHE = [
   './',
   './index.html',
   './manifest.json',
   './styles/main.css',
-  './vendor/exceljs.min.js',
-  './vendor/jspdf.umd.min.js',
+  './js/app.js',
+  './assets/fonts/pjs-400.woff2',
+  './assets/fonts/pjs-700.woff2',
   './assets/icon-192.png',
   './assets/icon-512.png',
   './assets/apple-touch-icon.png',
@@ -37,7 +33,8 @@ self.addEventListener('install', (event) => {
   console.log('[SW] install', CACHE_VERSION);
   event.waitUntil(
     caches.open(CACHE_VERSION).then((cache) => {
-      return cache.addAll(ASSETS_TO_PRECACHE).catch((err) => {
+      // 'reload': vai sempre ao servidor, para não guardar ficheiros de uma versão anterior
+      return cache.addAll(ASSETS_TO_PRECACHE.map((u) => new Request(u, { cache: 'reload' }))).catch((err) => {
         // Não bloquear o install se algum asset falhar
         console.warn('[SW] precache parcial:', err);
       });
@@ -58,40 +55,31 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// ─── Fetch · network-first ──────────────────────────────────
+// ─── Fetch · cache-first por versão ─────────────────────────
 self.addEventListener('fetch', (event) => {
-  // Ignorar requests cross-origin (fonts.googleapis, etc.)
-  if (!event.request.url.startsWith(self.location.origin)) return;
-  // Ignorar requests não-GET
-  if (event.request.method !== 'GET') return;
+  const req = event.request;
+  // Só GET do próprio site (Firebase, EmailJS, etc. ficam de fora)
+  if (req.method !== 'GET' || !req.url.startsWith(self.location.origin)) return;
+  if (new URL(req.url).pathname.endsWith('/sw.js')) return;
 
-  // v2.23 · ficheiros da app (js/css/…) revalidados SEMPRE no servidor (cache: 'no-cache'),
-  // para nunca servir um módulo antigo guardado na cache HTTP do browser.
-  const pedido = event.request.mode === 'navigate'
-    ? event.request
-    : new Request(event.request, { cache: 'no-cache' });
+  const navegacao = req.mode === 'navigate';
+  const chave = navegacao ? './index.html' : req;   // ?hoje=… e afins usam o mesmo index.html
 
-  event.respondWith(
-    fetch(pedido)
-      .then((response) => {
-        // Sucesso: atualiza cache em background
-        const responseClone = response.clone();
-        caches.open(CACHE_VERSION).then((cache) => {
-          cache.put(event.request, responseClone);
-        }).catch(() => {});
-        return response;
-      })
-      .catch(() => {
-        // Falha (offline): tenta a cache
-        return caches.match(event.request).then((cached) => {
-          if (cached) return cached;
-          // Se for navegação e nada em cache, devolve o index.html
-          if (event.request.mode === 'navigate') {
-            return caches.match('./index.html');
-          }
-          // Caso contrário, falha
-          return new Response('Offline', { status: 503 });
-        });
-      })
-  );
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_VERSION);
+    const guardado = await cache.match(chave, { ignoreSearch: navegacao });
+    if (guardado) return guardado;
+    try {
+      // 'no-cache': o browser confirma com o servidor; nunca mistura ficheiros de versões antigas
+      const resp = await fetch(navegacao ? req : new Request(req, { cache: 'no-cache' }));
+      if (resp.ok && resp.type === 'basic') cache.put(chave, resp.clone()).catch(() => {});
+      return resp;
+    } catch (err) {
+      // Sem rede: qualquer cópia guardada serve
+      const qualquer = await caches.match(chave, { ignoreSearch: true });
+      if (qualquer) return qualquer;
+      if (navegacao) return new Response('Sem ligação à internet.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+      throw err;
+    }
+  })());
 });

@@ -19,6 +19,7 @@ import { letraFracao, fracaoPorExtenso } from '../utils/format.js';
 import { codigoVerificacao } from '../utils/verificacao.js';
 import * as quotasLedger from './quotas-ledger.js';
 import * as receiptsMod from './receipts.js';
+import { garantirJsPDF } from '../utils/vendor.js';
 
 const COR_ACENTO = [79, 70, 229];   // índigo V3.1
 const COR_AZUL = [30, 84, 199];
@@ -40,6 +41,7 @@ const TIPO_LABEL = {
  * @returns {Promise<string>} - nome do ficheiro
  */
 export async function gerarReciboPDF(reciboId, operatorName) {
+  await garantirJsPDF();
   if (!window.jspdf) {
     throw new Error('jsPDF não disponível. Verifica que vendor/jspdf.umd.min.js foi carregado.');
   }

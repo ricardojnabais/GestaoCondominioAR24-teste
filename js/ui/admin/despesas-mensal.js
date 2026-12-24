@@ -13,6 +13,7 @@ import * as rubricas from '../../modules/rubricas.js';
 import * as router from '../router.js';
 import { icon } from '../icons.js';
 import { formatMoney } from '../../utils/format.js';
+import { garantirExcelJS } from '../../utils/vendor.js';
 
 let containerRef = null;
 let anoSelecionado = new Date().getFullYear();
@@ -175,6 +176,7 @@ async function exportarExcel() {
   }
   const { rubricasVisiveis, matriz, totaisMes, totaisRubrica, totalGeral, mesesComValor } = containerRef._mapaCache;
 
+  await garantirExcelJS();
   if (typeof ExcelJS === 'undefined') {
     alert('Biblioteca ExcelJS não carregada.');
     return;

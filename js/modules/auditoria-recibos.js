@@ -14,6 +14,7 @@ import { compararFracao } from '../utils/format.js';
 import { finalizarLivro } from './excel-estilo.js';
 import { codigoVerificacao } from '../utils/verificacao.js';
 import { valorPorExtenso } from '../utils/extenso.js';
+import { garantirExcelJS } from '../utils/vendor.js';
 
 const ANO_AUDITORIA = 2026;
 
@@ -95,6 +96,7 @@ async function downloadWorkbook(wb, filename) {
  * @param {number} ano - ano a exportar (default: 2026)
  */
 export async function exportarAuditoria(ano = ANO_AUDITORIA) {
+  await garantirExcelJS();
   if (typeof ExcelJS === 'undefined') {
     throw new Error('ExcelJS não carregado. Recarrega a página.');
   }

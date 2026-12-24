@@ -23,6 +23,7 @@ import * as saldoBanco from './saldo-banco.js';
 import { monthsOfYear, currentMonthRef, compararFracao, letraFracao } from '../utils/format.js';
 import { codigoVerificacao } from '../utils/verificacao.js';
 import { finalizarLivro } from './excel-estilo.js';
+import { garantirExcelJS } from '../utils/vendor.js';
 
 const MESES_LBL = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
 
@@ -61,6 +62,7 @@ export async function exportarAno(ano) {
   if (ano < ANO_AUDITORIA_MIN) {
     throw new Error(`Exportação não disponível para ${ano}. A aplicação só audita dados a partir de ${ANO_AUDITORIA_MIN}. Para histórico de ${ano}, usa o ficheiro de arquivo externo.`);
   }
+  await garantirExcelJS();
   if (!window.ExcelJS) throw new Error('ExcelJS não está disponível.');
   const wb = new window.ExcelJS.Workbook();
   wb.creator = 'Gestão do Condomínio AR24';
@@ -84,6 +86,7 @@ export async function exportarOrcamentoAno(ano) {
   if (ano < ANO_AUDITORIA_MIN) {
     throw new Error(`Exportação não disponível para ${ano}. A aplicação só audita dados a partir de ${ANO_AUDITORIA_MIN}.`);
   }
+  await garantirExcelJS();
   if (!window.ExcelJS) throw new Error('ExcelJS não está disponível.');
   const wb = new window.ExcelJS.Workbook();
   wb.creator = 'Gestão do Condomínio AR24';
