@@ -10,6 +10,7 @@ import * as despesas from '../modules/despesas.js';
 import * as auth from '../auth/local-auth.js';
 import { todayISO, formatMoney, parseMoney } from '../utils/format.js';
 import { escHtml } from '../utils/html.js';
+import * as dialogo from './dialogo.js';
 
 let modalEl = null;
 let onSuccessCallback = null;
@@ -190,7 +191,7 @@ function bindEvents() {
 
   modalEl.querySelector('#nd-new-rubrica').addEventListener('click', async (e) => {
     e.preventDefault();
-    const nome = prompt('Nome da nova rúbrica:');
+    const nome = await dialogo.pedir('Nome da nova rúbrica:');
     if (!nome) return;
     try {
       const session = auth.getSession();
@@ -210,7 +211,7 @@ function bindEvents() {
       select.value = nova.id;
       carregarCredito();
     } catch (err) {
-      alert('Erro: ' + err.message);
+      await dialogo.avisar('Erro: ' + err.message);
     }
   });
 
@@ -235,9 +236,9 @@ async function submit() {
     const session = auth.getSession();
     const d = await despesas.registar(data, session?.operatorName);
     close();
-    alert(`Despesa registada · ${formatMoney(d.valorTotal_centimos ?? d.valor_centimos)}${d.creditoUsado_centimos ? `\n(${formatMoney(d.valor_centimos)} em dinheiro + ${formatMoney(d.creditoUsado_centimos)} de crédito)` : ''}\nFornecedor: ${d.fornecedor}`);
+    await dialogo.avisar(`Despesa registada · ${formatMoney(d.valorTotal_centimos ?? d.valor_centimos)}${d.creditoUsado_centimos ? `\n(${formatMoney(d.valor_centimos)} em dinheiro + ${formatMoney(d.creditoUsado_centimos)} de crédito)` : ''}\nFornecedor: ${d.fornecedor}`);
     if (onSuccessCallback) onSuccessCallback(d);
   } catch (e) {
-    alert('Erro: ' + e.message);
+    await dialogo.avisar('Erro: ' + e.message);
   }
 }

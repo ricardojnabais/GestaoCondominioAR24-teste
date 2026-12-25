@@ -15,6 +15,7 @@ import { icon } from '../icons.js';
 import { formatMoney } from '../../utils/format.js';
 import { garantirExcelJS } from '../../utils/vendor.js';
 import * as separadores from '../separadores.js';
+import * as dialogo from '../dialogo.js';
 
 let containerRef = null;
 let anoSelecionado = new Date().getFullYear();
@@ -173,14 +174,14 @@ async function renderMapa() {
 
 async function exportarExcel() {
   if (!containerRef._mapaCache) {
-    alert('Sem dados para exportar.');
+    await dialogo.avisar('Sem dados para exportar.');
     return;
   }
   const { rubricasVisiveis, matriz, totaisMes, totaisRubrica, totalGeral, mesesComValor } = containerRef._mapaCache;
 
   await garantirExcelJS();
   if (typeof ExcelJS === 'undefined') {
-    alert('Biblioteca ExcelJS não carregada.');
+    await dialogo.avisar('Biblioteca ExcelJS não carregada.');
     return;
   }
   const wb = new ExcelJS.Workbook();

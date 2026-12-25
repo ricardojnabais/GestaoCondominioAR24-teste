@@ -11,6 +11,7 @@ import * as exportPdf from '../../modules/export-pdf.js';
 
 import { formatMoney, formatDate, formatMonth, letraFracao } from '../../utils/format.js';
 import { codigoVerificacao } from '../../utils/verificacao.js';
+import * as dialogo from '../dialogo.js';
 
 let state = { ano: 'todos' };
 let containerRef = null;
@@ -93,7 +94,7 @@ async function abrirDetalhe(reciboId) {
 
   const session = auth.getSession();
   if (r.tenantId !== session?.tenantId) {
-    alert('Sem acesso a este recibo.');
+    await dialogo.avisar('Sem acesso a este recibo.');
     return;
   }
 
@@ -142,7 +143,7 @@ async function abrirDetalhe(reciboId) {
       btn.textContent = '✓ Descarregado';
       setTimeout(close, 1200);
     } catch (err) {
-      alert('Erro: ' + err.message);
+      await dialogo.avisar('Erro: ' + err.message);
       btn.disabled = false;
       btn.textContent = '📄 Descarregar PDF';
     }

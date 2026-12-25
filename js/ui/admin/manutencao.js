@@ -12,6 +12,7 @@ import * as auth from '../../auth/local-auth.js';
 import { icon } from '../icons.js';
 import { formatDate, todayISO } from '../../utils/format.js';
 import { escHtml } from '../../utils/html.js';
+import * as dialogo from '../dialogo.js';
 
 let containerRef = null;
 let itensCache = [];
@@ -238,13 +239,13 @@ async function handleAction(act, id) {
   const m = itensCache.find(x => x.id === id);
   if (!m) return;
   if (act === 'feita') {
-    const dt = prompt('Data da realização (AAAA-MM-DD):', todayISO());
+    const dt = await dialogo.pedir('Data da realização (AAAA-MM-DD):', todayISO());
     if (!dt) return;
     await manut.registarRealizacao(id, dt); await reload(); return;
   }
   if (act === 'editar') { abrirForm(m); return; }
   if (act === 'apagar') {
-    if (!confirm(`Apagar "${m.nome}"?`)) return;
+    if (!await dialogo.confirmar(`Apagar "${m.nome}"?`)) return;
     await manut.remover(id); await reload(); return;
   }
   if (act === 'avisar') { await avisar(m); return; }
@@ -264,19 +265,19 @@ ${m.notas ? `\n${escHtml(m.notas)}\n` : ''}
 Com os melhores cumprimentos,
 A Administração`;
 
-  if (!confirm(`Vais avisar os condóminos sobre "${m.nome}".\n\n1) Publica uma comunicação na app\n2) Abre o teu email (condóminos em Bcc) para enviares\n\nContinuar?`)) return;
+  if (!await dialogo.confirmar(`Vais avisar os condóminos sobre "${m.nome}".\n\n1) Publica uma comunicação na app\n2) Abre o teu email (condóminos em Bcc) para enviares\n\nContinuar?`)) return;
   try {
     const session = auth.getSession();
     await comunicacoes.criarPorAdmin({ tipo: 'institucional', assunto, mensagem }, session?.operatorName);
-  } catch (e) { alert('Não foi possível publicar a comunicação: ' + e.message); return; }
+  } catch (e) { await dialogo.avisar('Não foi possível publicar a comunicação: ' + e.message); return; }
 
   const tenants = await store.listDocs('tenants');
   const emails = [...new Set(tenants.map(t => (t.email || '').trim()).filter(Boolean))];
   if (emails.length) {
     window.location.href = `mailto:?bcc=${encodeURIComponent(emails.join(','))}&subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(mensagem)}`;
-    alert(`Comunicação publicada ✓\nAbri o teu email com ${emails.length} condómino(s) em Bcc.`);
+    await dialogo.avisar(`Comunicação publicada ✓\nAbri o teu email com ${emails.length} condómino(s) em Bcc.`);
   } else {
-    alert('Comunicação publicada ✓\nNão há emails de condóminos registados.');
+    await dialogo.avisar('Comunicação publicada ✓\nNão há emails de condóminos registados.');
   }
 }
 
@@ -408,7 +409,7 @@ function abrirForm(m) {
       if (isEdit) await manut.atualizar(m.id, data);
       else await manut.criar(data);
       close(); await reload();
-    } catch (e) { alert('Erro: ' + e.message); }
+    } catch (e) { await dialogo.avisar('Erro: ' + e.message); }
   });
 }
 

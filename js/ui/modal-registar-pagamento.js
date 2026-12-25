@@ -16,6 +16,7 @@ import * as prestacoes from '../modules/prestacoes.js';
 import * as contasAbertas from '../modules/contas-abertas.js';
 import { todayISO, formatMoney, parseMoney, formatMonth, monthsOfYear } from '../utils/format.js';
 import { escHtml } from '../utils/html.js';
+import * as dialogo from './dialogo.js';
 
 let modalEl = null;
 let tenants = [];
@@ -573,12 +574,12 @@ async function submit() {
   const chips = getSelectedChips();
 
   // Validação com mensagem clara (em vez de botão inativo silencioso)
-  if (!tenantId) return alert('Falta escolher o condómino.');
+  if (!tenantId) return await dialogo.avisar('Falta escolher o condómino.');
   const comps = tipo === 'quota' ? componentesEscolhidos() : [];
   if (chips.length === 0 && comps.length === 0) {
-    return alert('Toca na prestação (ou mês) que queres pagar para a selecionar — fica azul quando selecionada — ou marca um valor em aberto. Só depois "Emitir Recibo".');
+    return await dialogo.avisar('Toca na prestação (ou mês) que queres pagar para a selecionar — fica azul quando selecionada — ou marca um valor em aberto. Só depois "Emitir Recibo".');
   }
-  if (!valor || valor <= 0) return alert('Indica o valor recebido.');
+  if (!valor || valor <= 0) return await dialogo.avisar('Indica o valor recebido.');
 
   let payload;
 
@@ -595,7 +596,7 @@ async function submit() {
     };
   } else if (tipo === 'prestacao') {
     const planoId = modalEl.querySelector('#rp-plano').value;
-    if (!planoId) return alert('Falta escolher o plano.');
+    if (!planoId) return await dialogo.avisar('Falta escolher o plano.');
     const prestacoesIds = chips.map(c => c.dataset.prestId);
     const meses = chips.map(c => c.dataset.month).sort();
     payload = {
@@ -621,7 +622,7 @@ async function submit() {
     await mostrarPosEmissao(recibo, tenant, { saldoUsado, excesso });
     if (onSuccessCallback) onSuccessCallback(recibo);
   } catch (e) {
-    alert('Erro: ' + e.message);
+    await dialogo.avisar('Erro: ' + e.message);
     if (modalEl) { const b = modalEl.querySelector('#rp-submit'); delete b.dataset.aEmitir; b.disabled = false; b.textContent = 'Emitir Recibo'; }
   }
 }

@@ -14,6 +14,7 @@ import * as receipts from '../modules/receipts.js';
 import * as auth from '../auth/local-auth.js';
 import { todayISO, formatMoney, parseMoney } from '../utils/format.js';
 import { escHtml } from '../utils/html.js';
+import * as dialogo from './dialogo.js';
 
 let modalEl = null;
 let onSuccessCallback = null;
@@ -148,13 +149,13 @@ function bindEvents() {
       }
 
       close();
-      alert(recibo
+      await dialogo.avisar(recibo
         ? `Recebimento registado · ${formatMoney(r.valor_centimos)}\nRecibo ${recibo.recibo_numero} emitido.`
         : `Recebimento registado · ${formatMoney(r.valor_centimos)}`);
       if (onSuccessCallback) onSuccessCallback(recibo || r);
     } catch (e) {
       btn.disabled = false;
-      alert('Erro: ' + e.message);
+      await dialogo.avisar('Erro: ' + e.message);
     }
   });
 }

@@ -10,6 +10,7 @@ import * as rubricas from '../modules/rubricas.js';
 import * as despesas from '../modules/despesas.js';
 import * as auth from '../auth/local-auth.js';
 import { todayISO, formatMoney, parseMoney } from '../utils/format.js';
+import * as dialogo from './dialogo.js';
 
 let modalEl = null;
 
@@ -102,10 +103,10 @@ export async function open(opts = {}) {
       }, session?.operatorName);
       const disp = await despesas.creditoDisponivel(nc.rubricaId);
       close();
-      alert(`Nota de crédito registada · ${formatMoney(nc.credito_centimos)}\nCrédito disponível em ${nc.rubricaNome}: ${formatMoney(disp)}`);
+      await dialogo.avisar(`Nota de crédito registada · ${formatMoney(nc.credito_centimos)}\nCrédito disponível em ${nc.rubricaNome}: ${formatMoney(disp)}`);
       if (onSuccess) onSuccess(nc);
     } catch (e) {
-      alert('Erro: ' + e.message);
+      await dialogo.avisar('Erro: ' + e.message);
     }
   });
   check();

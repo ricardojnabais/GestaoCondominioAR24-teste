@@ -10,7 +10,11 @@ Cada versão indica se mexeu em **regras** (Firestore), **autenticação** ou **
   - O ☰ passa a abrir o menu em todas as páginas (antes, nalgumas, voltava ao Início).
 - **Menu sem duplicações:** "Planos e acordos" (separadores Planos de obras / Acordos) e "Despesas" (separadores Despesas / Mapa mensal); removidos "Em aberto" (já no Início, Avisos e Quotas), "Ir para" do Início (repetia o menu) e as rotas escondidas `admin/consultar`, `admin/definicoes` e `condomino/recibos`.
 - **Desempenho (fase B):** cada página carrega só quando é aberta (o portal deixa de carregar o código do admin). 1.ª abertura medida: 7,7 s → ~2,6 s (telemóvel lento simulado).
-- Não mexe em regras, autenticação nem dados pessoais; estrutura dos dados igual à v02.33.
+- **Avisos e confirmações da app** (`js/ui/dialogo.js`) em vez das janelas do browser (alert/confirm/prompt, 156 sítios): mesmo visual, teclado (Enter/Esc), botão vermelho em ações destrutivas, texto sempre como texto (nunca HTML).
+- **Início do admin** sem a faixa azul antiga; **ecrã de entrada** em vidro claro; **Início do portal** com "A sua situação" (anel x/12 quotas do ano pagas) e "Último recibo".
+- Títulos iguais nos separadores ("Planos e acordos", "Despesas"); valores da lista de despesas sem vermelho em todos; nomes de rúbrica/fornecedor/documento escapados na lista de despesas (regra 6).
+- **RGPD:** a coleção `users` do login antigo é apagada ao abrir o Início do admin (`sincronizarPrivacidade`); `js/modules/utilizadores.js` removido; a ficha do condómino mostra o último acesso ao portal. Script: comandos `desativar`/`reativar` do acesso ao portal.
+- Não mexe em regras Firestore nem na estrutura dos dados (igual à v02.33); dados pessoais: só remoção da coleção antiga.
 
 ## v02.33 · 24/12/2026
 - **Desempenho (fase A):** ExcelJS e jsPDF (1,4 MB) deixam de carregar ao abrir a app; carregam só ao exportar Excel/PDF (`js/utils/vendor.js`). Service worker passa a *cache-first* por versão (abre sem ir ao GitHub; versão nova continua a substituir tudo). Letra Plus Jakarta Sans guardada na app (sem Google Fonts; Allura, que não era usada, removida). Imagens PNG otimizadas sem perda.

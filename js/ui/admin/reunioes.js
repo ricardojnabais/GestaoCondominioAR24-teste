@@ -20,6 +20,7 @@ import { exportarReuniao } from '../../modules/export-reuniao.js';
 import { icon } from '../icons.js';
 import { formatMoney, formatDate, parseMoney } from '../../utils/format.js';
 import { escHtml } from '../../utils/html.js';
+import * as dialogo from '../dialogo.js';
 
 const PASSOS = ['Convocatória', 'Presenças', 'Contas', 'Orçamento', 'Administração', 'Outros pontos', 'Ata'];
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -94,7 +95,7 @@ async function desenharLista() {
       try {
         const r = await R.criar({ data: val('#n-data'), hora: val('#n-hora'), hora2: val('#n-hora2'), local: val('#n-local'), tipo: val('#n-tipo') }, auth.getSession()?.operatorName);
         state.passo = 0; await abrir(r.id);
-      } catch (e) { alert('Erro: ' + e.message); }
+      } catch (e) { await dialogo.avisar('Erro: ' + e.message); }
     });
   });
 }
@@ -116,8 +117,8 @@ async function sincronizarOrc() {
   try {
     const res = await R.sincronizarOrcamento(state.r, orcamento);
     state.dados = null;
-    if (!res.ok && res.motivo === 'aprovado') alert(`O orçamento de ${state.r.anoOrcamento} já está aprovado, por isso não foi alterado. Para refletir esta votação, abra Assembleia › Orçamento e use "Editar como nova versão".`);
-  } catch (e) { console.warn('[reunioes] sincronizar orçamento:', e); alert('Não foi possível atualizar o orçamento: ' + (e.message || e)); }
+    if (!res.ok && res.motivo === 'aprovado') await dialogo.avisar(`O orçamento de ${state.r.anoOrcamento} já está aprovado, por isso não foi alterado. Para refletir esta votação, abra Assembleia › Orçamento e use "Editar como nova versão".`);
+  } catch (e) { console.warn('[reunioes] sincronizar orçamento:', e); await dialogo.avisar('Não foi possível atualizar o orçamento: ' + (e.message || e)); }
 }
 
 function idsVotantes() { return R.votantes(state.r, state.lista).map(f => f.id); }
@@ -166,7 +167,7 @@ async function desenharDetalhe() {
   main.querySelectorAll('.reu-step').forEach(b => b.addEventListener('click', () => { state.passo = Number(b.dataset.passo); desenharDetalhe(); }));
   main.querySelectorAll('[data-pub]').forEach(cb => cb.addEventListener('change', async () => {
     r.publicacao = { ...(r.publicacao || {}), [cb.dataset.pub]: cb.checked };
-    if (cb.dataset.pub === 'ata' && cb.checked && !r.ata) { alert('Gere primeiro a ata no passo 7.'); cb.checked = false; r.publicacao.ata = false; return; }
+    if (cb.dataset.pub === 'ata' && cb.checked && !r.ata) { await dialogo.avisar('Gere primeiro a ata no passo 7.'); cb.checked = false; r.publicacao.ata = false; return; }
     await guardarJa(); await publicarPortal(); desenharDetalhe();
   }));
   const el = main.querySelector('#reu-passo');
@@ -278,8 +279,8 @@ async function passoConvocatoria(el) {
     do condomínio, a realizar no dia ${formatDate(r.data)}, pelas ${esc(r.hora)} horas, em ${esc(r.local)}${r.hora2 ? `. Não havendo quórum, a assembleia reunirá em 2.ª convocatória às ${esc(r.hora2)} horas, no mesmo local` : ''}, com a seguinte ordem de trabalhos:</p>
     <ol>${r.pontos.map(p => `<li>${esc(p.titulo)}</li>`).join('')}</ol><p style="margin-top:40px">A Administração</p>`));
   el.querySelector('#conv-apagar').addEventListener('click', async () => {
-    if (!confirm('Apagar esta reunião e tudo o que foi registado nela? Não pode ser desfeito.')) return;
-    try { await R.apagar(r.id); desenharLista(); } catch (e) { alert(e.message); }
+    if (!await dialogo.confirmar('Apagar esta reunião e tudo o que foi registado nela? Não pode ser desfeito.')) return;
+    try { await R.apagar(r.id); desenharLista(); } catch (e) { await dialogo.avisar(e.message); }
   });
 }
 
@@ -341,7 +342,7 @@ async function passoContas(el) {
     }
   });
   el.querySelector('#ct-excel').addEventListener('click', async () => {
-    try { await exportarReuniao(d); } catch (e) { alert('Erro: ' + e.message); }
+    try { await exportarReuniao(d); } catch (e) { await dialogo.avisar('Erro: ' + e.message); }
   });
 }
 
@@ -407,7 +408,7 @@ async function passoOrcamento(el) {
     modalAprovar.open(orcDoc, async (opts) => {
       await orcamento.aprovar(orcDoc.id, auth.getSession()?.operatorName, opts);
       state.dados = null;
-      alert(`Orçamento de ${r.anoOrcamento} aprovado e quotas atualizadas.`);
+      await dialogo.avisar(`Orçamento de ${r.anoOrcamento} aprovado e quotas atualizadas.`);
       desenharDetalhe();
     });
   });
@@ -452,7 +453,7 @@ async function passoAdministracao(el) {
     pt.resultadoConfirmado = null; await guardarJa(); desenharDetalhe();
   });
   el.querySelectorAll('[data-rm]').forEach(b => b.addEventListener('click', async () => {
-    if (!confirm('Remover esta lista e os votos registados nela?')) return;
+    if (!await dialogo.confirmar('Remover esta lista e os votos registados nela?')) return;
     const l = pt.listas.splice(Number(b.dataset.rm), 1)[0];
     for (const k of Object.keys(pt.votosListas)) if (pt.votosListas[k] === l.id) delete pt.votosListas[k];
     pt.resultadoConfirmado = null; await guardarJa(); desenharDetalhe();
@@ -518,7 +519,7 @@ async function passoOutros(el) {
       ${ativo && ativo.comVotacao ? painelVoto(ativo, `Votação do ponto ${r.pontos.indexOf(ativo) + 1}`, trav) : '<div class="dh-card dh-mut">Escolha um ponto com votação para registar os votos de cada fração presente.</div>'}
     </div>`;
   el.querySelector('#pt-add').addEventListener('click', async () => {
-    const t = prompt('Título do novo ponto:', '');
+    const t = await dialogo.pedir('Título do novo ponto:', '');
     if (!t || !t.trim()) return;
     const p = R.pontoNovo('livre', t.trim(), true);
     r.pontos.push(p); state.pontoAtivo = p.id; await guardarJa(); desenharDetalhe();
@@ -534,7 +535,7 @@ async function passoOutros(el) {
     await guardarJa(); if (ativo.impacto?.tipo) await sincronizarOrc(); desenharDetalhe();
   }));
   el.querySelector('[data-rmpt]')?.addEventListener('click', async () => {
-    if (!confirm(`Remover o ponto "${ativo.titulo}"?`)) return;
+    if (!await dialogo.confirmar(`Remover o ponto "${ativo.titulo}"?`)) return;
     r.pontos = r.pontos.filter(p => p.id !== ativo.id); state.pontoAtivo = null; await guardarJa();
     if (ativo.impacto?.tipo) await sincronizarOrc();
     desenharDetalhe();
@@ -576,7 +577,7 @@ async function passoAta(el) {
       </div>
     </div>`;
   el.querySelector('#ata-gerar')?.addEventListener('click', async () => {
-    if (r.ata && !confirm('Gerar de novo? As edições manuais à ata perdem-se.')) return;
+    if (r.ata && !await dialogo.confirmar('Gerar de novo? As edições manuais à ata perdem-se.')) return;
     r.ata = { texto: R.gerarAta(r, state.lista, cond || {}), estado: 'provisoria', geradaEm: Date.now() };
     if (r.estado !== 'realizada') r.estado = 'realizada';
     await guardarJa(); if (r.publicacao?.ata || r.publicacao?.resultados) await publicarPortal(); desenharDetalhe();
@@ -586,11 +587,11 @@ async function passoAta(el) {
   const comAnexos = async () => state.anexos !== false ? r.ata.texto + await anexos.gerarAnexos(r) : r.ata.texto;
   el.querySelector('#ata-word')?.addEventListener('click', async (e) => {
     const b = e.currentTarget; b.disabled = true; const t0 = b.textContent; b.textContent = 'A preparar…';
-    try { descarregarWord(r, await comAnexos()); } catch (err) { alert('Não foi possível preparar os anexos: ' + (err.message || err)); } finally { b.disabled = false; b.textContent = t0; }
+    try { descarregarWord(r, await comAnexos()); } catch (err) { await dialogo.avisar('Não foi possível preparar os anexos: ' + (err.message || err)); } finally { b.disabled = false; b.textContent = t0; }
   });
   el.querySelector('#ata-pdf')?.addEventListener('click', () => imprimir(`Ata da Assembleia de ${formatDate(r.data)}`, comAnexos(), !assinada));
   el.querySelector('#ata-assinar')?.addEventListener('click', async () => {
-    if (!confirm('Marcar a ata como assinada? A reunião fica bloqueada e já não será possível alterar votos ou texto.')) return;
+    if (!await dialogo.confirmar('Marcar a ata como assinada? A reunião fica bloqueada e já não será possível alterar votos ou texto.')) return;
     r.ata.estado = 'assinada'; r.ata.assinadaEm = new Date().toISOString().slice(0, 10);
     await guardarJa(); if (r.publicacao?.ata) await publicarPortal(); desenharDetalhe();
   });
@@ -605,7 +606,7 @@ h1{font-size:15pt;text-align:center}h3{font-size:11.5pt;margin:16px 0 4px}p{marg
  *  (o Safari do iPhone bloqueia janelas abertas depois de esperar) e o conteúdo entra a seguir. */
 async function imprimir(titulo, html, provisoria = false) {
   const w = window.open('', '_blank');
-  if (!w) { alert('O browser bloqueou a janela de impressão. Permita pop-ups para esta app.'); return; }
+  if (!w) { await dialogo.avisar('O browser bloqueou a janela de impressão. Permita pop-ups para esta app.'); return; }
   w.document.write(`<!doctype html><html lang="pt-PT"><head><meta charset="utf-8"><title>${esc(titulo)}</title></head><body style="font-family:Arial;padding:24px">A preparar o documento…</body></html>`);
   let corpo;
   try { corpo = await html; } catch (e) { w.document.body.textContent = 'Erro ao preparar o documento: ' + (e.message || e); return; }

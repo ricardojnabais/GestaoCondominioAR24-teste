@@ -14,6 +14,7 @@ import * as condominioInfo from '../../modules/condominio-info.js';
 
 import * as recibosUI from './recibos.js';
 import { formatMoney, currentMonthRef, monthsOfYear } from '../../utils/format.js';
+import * as dialogo from '../dialogo.js';
 
 const MES_NOMES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 
@@ -138,8 +139,8 @@ export async function render(container) {
     ibanBtn.addEventListener('click', () => {
       const txt = cond.iban.replace(/\s+/g, '');
       const ok = () => { ibanBtn.textContent = 'Copiado ✓'; setTimeout(() => { ibanBtn.textContent = 'Copiar'; }, 1800); };
-      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(txt).then(ok).catch(() => prompt('Copie o IBAN:', cond.iban));
-      else prompt('Copie o IBAN:', cond.iban);
+      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(txt).then(ok).catch(() => dialogo.pedir('Copie o IBAN:', cond.iban));
+      else dialogo.pedir('Copie o IBAN:', cond.iban);
     });
   }
 }

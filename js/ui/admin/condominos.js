@@ -10,13 +10,12 @@
 
 import * as store from '../../store/local-store.js';
 import * as firebaseAuth from '../../auth/firebase-auth.js';
-import * as utilizadores from '../../modules/utilizadores.js';
 import * as auth from '../../auth/local-auth.js';
 import * as orcamento from '../../modules/orcamento.js';
 import * as router from '../router.js';
 import { icon } from '../icons.js';
 import { formatMoney } from '../../utils/format.js';
-import { escHtml } from '../../utils/html.js';
+import * as dialogo from '../dialogo.js';
 
 let containerRef = null;
 let state = { incluirInativos: false };
@@ -85,10 +84,7 @@ async function renderLista() {
     .filter(t => state.incluirInativos || !t.inativoEm)
     .sort((a, b) => (a.fraction || '').localeCompare(b.fraction || ''));
 
-  const utilizadoresLista = await utilizadores.listarUtilizadores();
-  const userByTenantId = Object.fromEntries(
-    utilizadoresLista.filter(u => u.tenant).map(u => [u.tenant.id, u.user])
-  );
+  // v03.01 · coleção 'users' antiga removida (o acesso ao portal está no Firebase Auth)
 
   // Soma de permilagens (apenas ativos)
   const ativos = tenants.filter(t => !t.inativoEm);
@@ -109,7 +105,7 @@ async function renderLista() {
 
   listEl.innerHTML = `
     <div class="cond-cards">
-      ${filtered.map(t => buildCondCard(t, userByTenantId[t.id])).join('')}
+      ${filtered.map(t => buildCondCard(t)).join('')}
     </div>
   `;
 
@@ -125,14 +121,14 @@ async function renderLista() {
   listEl.querySelectorAll('[data-action="reset-pw"]').forEach(btn => {
     btn.addEventListener('click', async () => {
       const email = btn.dataset.email;
-      if (!confirm(`Enviar email de reposição de password para ${email}?\n\nO condómino recebe um link para definir uma nova password.`)) return;
+      if (!await dialogo.confirmar(`Enviar email de reposição de password para ${email}?\n\nO condómino recebe um link para definir uma nova password.`)) return;
       const original = btn.textContent;
       btn.disabled = true; btn.textContent = 'A enviar…';
       try {
         await firebaseAuth.sendCondominoPasswordReset(email);
-        alert(`Email de reposição enviado para ${email}.\n\nAvisa o condómino para verificar a caixa de entrada (e o spam).`);
+        await dialogo.avisar(`Email de reposição enviado para ${email}.\n\nAvisa o condómino para verificar a caixa de entrada (e o spam).`);
       } catch (e) {
-        alert('Não foi possível enviar: ' + (e?.message || e));
+        await dialogo.avisar('Não foi possível enviar: ' + (e?.message || e));
       } finally {
         btn.disabled = false; btn.textContent = original;
       }
@@ -140,15 +136,14 @@ async function renderLista() {
   });
 }
 
-function buildCondCard(t, user) {
+function buildCondCard(t) {
   const ano = new Date().getFullYear().toString();
   const quota = t.rentByYear?.[ano] || 0;
   const cls = t.inativoEm ? 'cond-card cond-card-inativo' : 'cond-card';
-  const userTag = user
-    ? user.disabledAt
-      ? '<span class="cc-tag tag-amber">Acesso desativado</span>'
-      : '<span class="cc-tag tag-green">Acesso ativo</span>'
-    : '<span class="cc-tag tag-muted">Sem acesso ao portal</span>';
+  // v03.01 · estado real de uso do portal (o tenant guarda o último acesso)
+  const userTag = t.ultimoLoginEm
+    ? `<span class="cc-tag tag-green">Último acesso ${new Date(t.ultimoLoginEm).toLocaleDateString('pt-PT')}</span>`
+    : '<span class="cc-tag tag-muted">Ainda não entrou no portal</span>';
   const adminTag = t.isAdmin ? '<span class="cc-tag tag-primary">Admin</span>' : '';
   const inativoTag = t.inativoEm ? '<span class="cc-tag tag-red">INATIVO</span>' : '';
 
@@ -397,7 +392,7 @@ async function abrirModal(t) {
       await store.setDoc('tenants', novoTenant);
 
       close();
-      if (t._novo) alert(`Condómino criado (id ${novoTenant.id}).\n\nPara lhe dar acesso ao portal, a conta cria-se no PC da administração (script contas-condominos.mjs, comando "criar") e depois carregue em "Enviar reposição de password" na ficha.`);
+      if (t._novo) await dialogo.avisar(`Condómino criado (id ${novoTenant.id}).\n\nPara lhe dar acesso ao portal, a conta cria-se no PC da administração (script contas-condominos.mjs, comando "criar") e depois carregue em "Enviar reposição de password" na ficha.`);
       await renderLista();
     } catch (err) {
       showModalMsg(modal, 'Erro: ' + err.message, 'error');
@@ -413,7 +408,7 @@ async function toggleAtivo(tenantId) {
 
   if (t.inativoEm) {
     // Reactivar
-    if (!confirm(`Reactivar ${t.name} (${t.fraction})?`)) return;
+    if (!await dialogo.confirmar(`Reactivar ${t.name} (${t.fraction})?`)) return;
     delete t.inativoEm;
     delete t.inativoPor;
     await store.setDoc('tenants', t);
@@ -422,31 +417,17 @@ async function toggleAtivo(tenantId) {
   }
 
   // Desativar
-  const utilizadoresLista = await utilizadores.listarUtilizadores();
-  const user = utilizadoresLista.find(u => u.tenant?.id === tenantId)?.user;
-
-  let msg = `Desativar ${escHtml(t.name)} (${t.fraction})?\n\n` +
+  const msg = `Desativar ${t.name} (${t.fraction})?\n\n` +
             `O condómino fica marcado como inativo:\n` +
             `• Deixa de aparecer nas listas e cobranças\n` +
             `• Recibos e histórico mantêm-se\n` +
-            `• Pode ser reactivado a qualquer momento\n\n`;
-
-  if (user && !user.disabledAt) {
-    msg += `Também tem acesso ao portal ativo (${user.email}).\n`;
-    msg += `Queres desativar também o acesso?\n`;
-    msg += `[OK] Desativar tudo  ·  [Cancelar] Apenas o condómino`;
-  }
-
-  const confirmar = confirm(msg);
-  if (confirmar === false && !user) return;  // utilizador cancelou simples
+            `• Pode ser reactivado a qualquer momento\n\n` +
+            `Para desligar também o acesso ao portal, use no PC: contas-condominos.mjs desativar <email>.`;
+  if (!await dialogo.confirmar(msg, { ok: 'Desativar' })) return;
 
   t.inativoEm = Date.now();
   t.inativoPor = auth.getSession()?.operatorName || null;
   await store.setDoc('tenants', t);
-
-  if (user && !user.disabledAt && confirmar) {
-    await utilizadores.desativar(user.id, auth.getSession()?.operatorName);
-  }
   renderLista();
 }
 
@@ -457,11 +438,11 @@ async function toggleConjuge(tenantId) {
 
   if (t.conjugeInativoEm) {
     // Reactivar cônjuge
-    if (!confirm(`Reactivar o acesso do cônjuge (${t.emailConjuge})?`)) return;
+    if (!await dialogo.confirmar(`Reactivar o acesso do cônjuge (${t.emailConjuge})?`)) return;
     delete t.conjugeInativoEm;
     delete t.conjugeInativoPor;
     await store.setDoc('tenants', t);
-    alert('Cônjuge reativado nos dados.\n\nPara aplicar o acesso, corre no PC:\n  node gerir-contas.js');
+    await dialogo.avisar('Cônjuge reativado nos dados.\n\nPara aplicar o acesso, corre no PC:\n  node gerir-contas.js');
     renderLista();
     return;
   }
@@ -472,12 +453,12 @@ async function toggleConjuge(tenantId) {
               `• Usar em caso de separação, falecimento, etc.\n` +
               `• O histórico da fração mantém-se intacto.\n\n` +
               `Depois, corre no PC: node gerir-contas.js`;
-  if (!confirm(msg)) return;
+  if (!await dialogo.confirmar(msg)) return;
 
   t.conjugeInativoEm = Date.now();
   t.conjugeInativoPor = auth.getSession()?.operatorName || null;
   await store.setDoc('tenants', t);
-  alert('Cônjuge desativado nos dados.\n\nPara aplicar (desativar o login), corre no PC:\n  node gerir-contas.js');
+  await dialogo.avisar('Cônjuge desativado nos dados.\n\nPara aplicar (desativar o login), corre no PC:\n  node gerir-contas.js');
   renderLista();
 }
 

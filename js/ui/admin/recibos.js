@@ -17,6 +17,7 @@ import { icon } from '../icons.js';
 import { formatMoney, formatDate, formatMonth, compararFracao, letraFracao } from '../../utils/format.js';
 import { codigoVerificacao, codigoConfere } from '../../utils/verificacao.js';
 import { escHtml } from '../../utils/html.js';
+import * as dialogo from '../dialogo.js';
 
 let state = {
   ano: 'todos',
@@ -109,7 +110,7 @@ export async function render(container) {
         tipo: state.tipo
       });
     } catch (e) {
-      alert(e.message || 'Erro ao exportar.');
+      await dialogo.avisar(e.message || 'Erro ao exportar.');
     } finally {
       btn.disabled = false;
       btn.innerHTML = original;

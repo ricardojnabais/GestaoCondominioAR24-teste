@@ -17,6 +17,7 @@ import * as store from '../store/local-store.js';
 import * as auth from '../auth/local-auth.js';
 import { formatMoney, parseMoney } from '../utils/format.js';
 import { escHtml } from '../utils/html.js';
+import * as dialogo from './dialogo.js';
 
 let modalEl = null;
 let tenants = [];
@@ -270,7 +271,7 @@ async function submit() {
   const dataIni = modalEl.querySelector('#np-data').value;
   const base = modalEl.querySelector('input[name="base"]:checked').value;
 
-  if (!confirm(`Criar plano "${nome}"?\n\nVai gerar ${num} prestações × ${tenants.length} condóminos = ${num * tenants.length} prestações.\nNão é possível alterar depois.`)) return;
+  if (!await dialogo.confirmar(`Criar plano "${nome}"?\n\nVai gerar ${num} prestações × ${tenants.length} condóminos = ${num * tenants.length} prestações.\nNão é possível alterar depois.`)) return;
 
   try {
     const session = auth.getSession();
@@ -286,9 +287,9 @@ async function submit() {
 
     const p = await planos.criar(data, session?.operatorName);
     close();
-    alert(`Plano "${p.nome}" criado.\n\n${num * tenants.length} prestações geradas.\nPrimeira prestação: ${dataIni}.`);
+    await dialogo.avisar(`Plano "${p.nome}" criado.\n\n${num * tenants.length} prestações geradas.\nPrimeira prestação: ${dataIni}.`);
     if (onSuccessCallback) onSuccessCallback(p);
   } catch (e) {
-    alert('Erro: ' + e.message);
+    await dialogo.avisar('Erro: ' + e.message);
   }
 }

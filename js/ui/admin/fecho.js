@@ -18,6 +18,7 @@ import * as reuniao from '../../modules/reuniao.js';
 import * as exportReuniao from '../../modules/export-reuniao.js';
 import { icon } from '../icons.js';
 import { formatMoney } from '../../utils/format.js';
+import * as dialogo from '../dialogo.js';
 
 let containerRef = null;
 const state = { ano: null, backupFeito: false, prep: null };
@@ -178,14 +179,14 @@ function bindAberto(p) {
   const operador = auth.getSession()?.operatorName || null;
 
   containerRef.querySelector('#fx-prov')?.addEventListener('click', async () => {
-    if (!confirm(
+    if (!await dialogo.confirmar(
       `Copiar a quota mensal de ${p.ano} de cada fração para ${p.anoSeguinte}, marcada como PROVISÓRIA?\n\n` +
       `Fica assim até a assembleia aprovar o orçamento ${p.anoSeguinte} na página Orçamento.`)) return;
     try {
       const r = await exercicio.definirQuotasProvisorias(p.anoSeguinte, p.ano, operador);
-      alert(`✓ Quotas provisórias definidas em ${r.copiadas} fração(ões).`);
+      await dialogo.avisar(`✓ Quotas provisórias definidas em ${r.copiadas} fração(ões).`);
       renderBody();
-    } catch (e) { alert('Erro: ' + (e?.message || e)); }
+    } catch (e) { await dialogo.avisar('Erro: ' + (e?.message || e)); }
   });
 
   containerRef.querySelector('#fx-backup')?.addEventListener('click', async () => {
@@ -194,16 +195,16 @@ function bindAberto(p) {
     try {
       const n = await descarregarBackup(`backup-AR24-fecho${p.ano}-${new Date().toISOString().slice(0, 10)}.json`);
       state.backupFeito = true;
-      alert(`✓ Backup descarregado · ${n} documentos.`);
+      await dialogo.avisar(`✓ Backup descarregado · ${n} documentos.`);
     } catch (e) {
-      alert('Erro no backup: ' + (e?.message || e));
+      await dialogo.avisar('Erro no backup: ' + (e?.message || e));
     }
     renderBody();
   });
 
   containerRef.querySelector('#fx-fechar')?.addEventListener('click', async () => {
     if (!p.podeFechar || !state.backupFeito) return;
-    const ok = prompt(
+    const ok = await dialogo.pedir(
       `Vais fechar o exercício ${p.ano}.\n\n` +
       `• Saldo inicial ${p.anoSeguinte}: ${formatMoney(p.saldo.saldo)}\n` +
       `• ${p.ano} fica só de consulta\n\n` +
@@ -219,7 +220,7 @@ function bindAberto(p) {
       await exercicio.executarFecho(p.ano, operador);
       state.backupFeito = false;
       await renderBody();
-      alert(`✓ Exercício ${p.ano} fechado. Próximo recibo: ${p.numeracao.proximoRecibo}.`);
+      await dialogo.avisar(`✓ Exercício ${p.ano} fechado. Próximo recibo: ${p.numeracao.proximoRecibo}.`);
     } catch (e) {
       msg.innerHTML = `<div style="color:#b3402f;white-space:pre-line">${esc(e?.message || String(e))}</div>`;
     }
@@ -268,16 +269,16 @@ function bindFechado() {
     try {
       const d = await reuniao.prepararDados(state.ano);
       await exportReuniao.exportarReuniao(d, { incluirNomes: false });
-    } catch (e) { alert('Erro ao gerar o relatório: ' + (e?.message || e)); }
+    } catch (e) { await dialogo.avisar('Erro ao gerar o relatório: ' + (e?.message || e)); }
   });
   containerRef.querySelector('#fx-reabrir')?.addEventListener('click', async () => {
-    const motivo = prompt(`Motivo para reabrir ${state.ano} (fica registado):`);
+    const motivo = await dialogo.pedir(`Motivo para reabrir ${state.ano} (fica registado):`);
     if (motivo === null) return;
     try {
       await exercicio.reabrir(state.ano, motivo, operador);
-      alert(`Exercício ${state.ano} reaberto. Depois de corrigir, volta a fechá-lo aqui.`);
+      await dialogo.avisar(`Exercício ${state.ano} reaberto. Depois de corrigir, volta a fechá-lo aqui.`);
       renderBody();
-    } catch (e) { alert('Erro: ' + (e?.message || e)); }
+    } catch (e) { await dialogo.avisar('Erro: ' + (e?.message || e)); }
   });
 }
 

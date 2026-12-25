@@ -8,6 +8,7 @@ import * as prestacoes from '../modules/prestacoes.js';
 import * as auth from '../auth/local-auth.js';
 import { formatMoney } from '../utils/format.js';
 import { escHtml } from '../utils/html.js';
+import * as dialogo from './dialogo.js';
 
 let modalEl = null;
 let currentPlanoId = null;
@@ -40,7 +41,7 @@ export function close() {
 
 async function render() {
   const plano = await planos.obter(currentPlanoId);
-  if (!plano) { alert('Plano não encontrado.'); return; }
+  if (!plano) { await dialogo.avisar('Plano não encontrado.'); return; }
   const prog = await planos.progresso(plano.id);
   const todasPrestacoes = await prestacoes.listar({ planoId: plano.id });
 
@@ -209,14 +210,14 @@ function bindEvents(plano, prog) {
         msg += `\n\nTodas as prestações estão pagas.`;
       }
       msg += `\n\nConfirmar?`;
-      if (!confirm(msg)) return;
+      if (!await dialogo.confirmar(msg)) return;
       try {
         const session = auth.getSession();
         await planos.concluir(plano.id, session?.operatorName);
-        alert('Plano concluído.');
+        await dialogo.avisar('Plano concluído.');
         await render();
       } catch (e) {
-        alert('Erro: ' + e.message);
+        await dialogo.avisar('Erro: ' + e.message);
       }
     });
   }
@@ -224,15 +225,15 @@ function bindEvents(plano, prog) {
   const cancelBtn = modalEl.querySelector('#pd-cancelar');
   if (cancelBtn) {
     cancelBtn.addEventListener('click', async () => {
-      const motivo = prompt(`Cancelar o plano "${plano.nome}"?\n\nPrestações futuras pendentes/atrasadas serão canceladas. Prestações já pagas mantêm-se.\n\nMotivo:`, '');
+      const motivo = await dialogo.pedir(`Cancelar o plano "${plano.nome}"?\n\nPrestações futuras pendentes/atrasadas serão canceladas. Prestações já pagas mantêm-se.\n\nMotivo:`, '');
       if (motivo === null) return;
       try {
         const session = auth.getSession();
         const r = await planos.cancelar(plano.id, motivo, session?.operatorName);
-        alert(`Plano cancelado.\n${r.prestacoesCanceladas} prestações foram canceladas.`);
+        await dialogo.avisar(`Plano cancelado.\n${r.prestacoesCanceladas} prestações foram canceladas.`);
         await render();
       } catch (e) {
-        alert('Erro: ' + e.message);
+        await dialogo.avisar('Erro: ' + e.message);
       }
     });
   }

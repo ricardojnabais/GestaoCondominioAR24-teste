@@ -15,6 +15,7 @@
 import * as comunicacoes from '../modules/comunicacoes.js';
 import * as store from '../store/local-store.js';
 import { escHtml } from '../utils/html.js';
+import * as dialogo from './dialogo.js';
 
 let modalEl = null;
 let currentOpts = null;
@@ -44,7 +45,7 @@ export async function open(opts) {
   currentOpts = opts;
   currentCom = await store.getDoc('comunicacoes', opts.comId);
   if (!currentCom) {
-    alert('Comunicação não encontrada.');
+    await dialogo.avisar('Comunicação não encontrada.');
     return;
   }
 
@@ -188,7 +189,7 @@ function bindEvents() {
   if (emCurso) emCurso.addEventListener('click', () => alterarEstado('em_curso'));
   const completar = modalEl.querySelector('#th-completar');
   if (completar) completar.addEventListener('click', async () => {
-    if (!confirm('Marcar esta comunicação como concluída? O remetente deixa de poder responder.')) return;
+    if (!await dialogo.confirmar('Marcar esta comunicação como concluída? O remetente deixa de poder responder.')) return;
     alterarEstado('completo');
   });
 }
@@ -209,7 +210,7 @@ async function enviarResposta() {
     modalEl.innerHTML = buildHTML();
     bindEvents();
   } catch (e) {
-    alert('Erro: ' + e.message);
+    await dialogo.avisar('Erro: ' + e.message);
   }
 }
 
@@ -220,7 +221,7 @@ async function alterarEstado(novo) {
     modalEl.innerHTML = buildHTML();
     bindEvents();
   } catch (e) {
-    alert('Erro: ' + e.message);
+    await dialogo.avisar('Erro: ' + e.message);
   }
 }
 

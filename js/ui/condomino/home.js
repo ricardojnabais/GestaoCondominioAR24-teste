@@ -22,6 +22,7 @@ import { escHtml } from '../../utils/html.js';
 import * as motion from '../motion.js';
 import * as gaugeOrc from '../gauge-orc.js';
 import * as resumoPublico from '../../modules/resumo-publico.js';
+import * as dialogo from '../dialogo.js';
 
 
 export async function render(container) {
@@ -94,6 +95,19 @@ export async function render(container) {
     if (q > 0 && pago < q - 100) { proximo = { mes: m, valor: q - pago }; break; }
   }
 
+  // v03.01 · "A sua situação": meses do ano pagos (anel x/12) e último recibo
+  let pagosAno = 0;
+  for (const m of monthsOfYear(ano)) {
+    const q = quotasLedger.quotaDoMes(tenant, m);
+    if (q > 0 && (await receipts.valorPagoNoMes(tenantId, m)) >= q - 100) pagosAno++;
+  }
+  let ultimoRecibo = null;
+  try { ultimoRecibo = (await receipts.listar({ tenantId })).find(r => !r.cancelado && r.estado !== 'cancelado' && (r.valor_centimos || 0) > 0) || null; } catch (e) { /* sem recibos */ }
+  const anel = (n) => {
+    const c = 2 * Math.PI * 22, f = Math.max(0, Math.min(12, n)) / 12;
+    return `<svg viewBox="0 0 54 54" width="58" height="58" aria-hidden="true"><circle cx="27" cy="27" r="22" fill="none" stroke="currentColor" stroke-opacity=".18" stroke-width="6"/><circle cx="27" cy="27" r="22" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 27 27)"/><text x="27" y="31" text-anchor="middle" font-size="12" font-weight="800" fill="currentColor" stroke="none">${n}/12</text></svg>`;
+  };
+
   let estado;
   if (totalAtraso > 0) {
     estado = { cls: 'pt-status-red', icone: '!', titulo: `Tem ${formatMoney(totalAtraso)} em atraso`,
@@ -129,8 +143,9 @@ export async function render(container) {
         </div>
 
         <section class="pt-card pt-status ${estado.cls}">
-          <span class="pt-status-ic" aria-hidden="true">${estado.icone}</span>
+          <span class="pt-status-anel" title="${pagosAno} de 12 quotas de ${ano} pagas">${anel(pagosAno)}</span>
           <div>
+            <div class="pt-cap" style="margin-bottom:2px">A sua situação · ${ano}</div>
             <div class="pt-status-t">${escHtml(estado.titulo)}</div>
             <div class="pt-status-s">${estado.sub}</div>
             ${saldo > 0 ? `<div class="pt-status-s">Tem ${formatMoney(saldo)} de saldo a seu favor.</div>` : ''}
@@ -148,6 +163,12 @@ export async function render(container) {
           </div>
           <div class="pt-txt pt-muted">Na descrição da transferência escreva: <strong>${escapeHtml(refPag)}</strong></div>
         </section>` : ''}
+
+        ${ultimoRecibo ? `<a class="pt-card pt-msg" data-route="condomino/conta" href="#">
+          <div class="pt-cap">Último recibo</div>
+          <div class="pt-row"><span class="pt-strong">N.º ${escHtml(ultimoRecibo.recibo_numero || ultimoRecibo.numero || '')} · ${formatDate(ultimoRecibo.data)}</span><span class="pt-big">${formatMoney(ultimoRecibo.valor_centimos || 0)}</span></div>
+          <span class="pt-link">Ver os meus recibos ›</span>
+        </a>` : ''}
 
         ${resumoAno?.orcamento ? gaugeOrc.cartao(resumoAno.orcamento, resumoAno.execucao, ano, { classe: 'pt-card' }) : ''}
 
@@ -228,8 +249,8 @@ export async function render(container) {
     const btn = e.currentTarget;
     const txt = iban.replace(/\s+/g, '');
     const ok = () => { btn.textContent = 'Copiado ✓'; setTimeout(() => { btn.textContent = 'Copiar'; }, 1800); };
-    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(txt).then(ok).catch(() => prompt('Copie o IBAN:', iban));
-    else prompt('Copie o IBAN:', iban);
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(txt).then(ok).catch(() => dialogo.pedir('Copie o IBAN:', iban));
+    else dialogo.pedir('Copie o IBAN:', iban);
   });
 
   container.querySelectorAll('[data-route]').forEach(el => {

@@ -8,6 +8,7 @@ import * as seguros from '../../modules/seguros.js';
 import * as segUI from '../seguro-ui.js';
 import { icon } from '../icons.js';
 import { formatMoney, parseMoney } from '../../utils/format.js';
+import * as dialogo from '../dialogo.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const eur = (c) => (c ? (c / 100).toFixed(2).replace('.', ',') : '');
@@ -109,7 +110,7 @@ async function desenhar() {
   body.querySelector('#cond-cancel')?.addEventListener('click', () => { st.editarCond = false; desenhar(); });
   body.querySelector('#cond-save')?.addEventListener('click', async () => {
     try { await seguros.guardarCondominio(lerCondominio(body.querySelector('#f-cond'))); st.editarCond = false; desenhar(); }
-    catch (e) { alert(e.message || e); }
+    catch (e) { await dialogo.avisar(e.message || e); }
   });
   body.querySelectorAll('[data-abrir]').forEach(el => el.addEventListener('click', () => {
     st.aberto = st.aberto === el.dataset.abrir ? null : el.dataset.abrir; st.form = null; desenhar();
@@ -119,11 +120,11 @@ async function desenhar() {
   body.querySelector('#ap-cancel')?.addEventListener('click', () => { st.form = null; desenhar(); });
   body.querySelector('#ap-save')?.addEventListener('click', async () => {
     try { await seguros.guardarApolice(st.aberto, segUI.lerForm(body.querySelector('.seg-fr.on .seg-form')), 'admin'); st.form = null; desenhar(); }
-    catch (e) { alert(e.message || e); }
+    catch (e) { await dialogo.avisar(e.message || e); }
   });
   body.querySelectorAll('[data-ed]').forEach(b => b.addEventListener('click', () => { st.form = atual.seguros.find(a => a.id === b.dataset.ed); desenhar(); }));
   body.querySelectorAll('[data-rm]').forEach(b => b.addEventListener('click', async () => {
-    if (!confirm('Remover esta apólice?')) return;
+    if (!await dialogo.confirmar('Remover esta apólice?')) return;
     await seguros.removerApolice(st.aberto, b.dataset.rm); desenhar();
   }));
 }

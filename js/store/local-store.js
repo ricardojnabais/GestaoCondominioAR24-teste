@@ -151,7 +151,14 @@ export async function sincronizarPrivacidade() {
   for (const d of await activeStore.listDocs('meta')) {
     if (RE_LEDGER.test(d.id)) espelhos += await escreverEspelhosQuotas(d);
   }
-  return { movidas, espelhos };
+  // v03.01 · RGPD: apagar a coleção 'users' do login antigo (hashes de passwords baseadas no NIF).
+  // O acesso ao portal vive só no Firebase Auth desde a v02.30. Idempotente.
+  let antigos = 0;
+  try {
+    for (const u of await activeStore.listDocs('users')) { await activeStore.deleteDoc('users', u.id); antigos++; }
+    if (antigos) console.log(`[privacidade] ${antigos} registo(s) da coleção 'users' antiga apagado(s).`);
+  } catch (e) { console.warn('[privacidade] users antigos:', e?.message || e); }
+  return { movidas, espelhos, antigos };
 }
 
 // Re-export · API idêntica para os 60+ ficheiros

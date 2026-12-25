@@ -11,6 +11,7 @@ import * as router from '../router.js';
 import { icon } from '../icons.js';
 import { formatMoney } from '../../utils/format.js';
 import { escHtml } from '../../utils/html.js';
+import * as dialogo from '../dialogo.js';
 
 let containerRef = null;
 let selecionados = new Set();
@@ -155,7 +156,7 @@ async function enviar(escolhidos) {
   const prog = containerRef.querySelector('#envio-progresso');
   const btn = containerRef.querySelector('#btn-enviar');
   const nomes = escolhidos.map(x => `• ${escHtml(x.nome)} (${x.valorFormatado})`).join('\n');
-  if (!confirm(`Enviar aviso de atraso a ${escolhidos.length} condómino(s)?\n\n${nomes}\n\nOs emails saem de imediato.`)) return;
+  if (!await dialogo.confirmar(`Enviar aviso de atraso a ${escolhidos.length} condómino(s)?\n\n${nomes}\n\nOs emails saem de imediato.`)) return;
   btn.disabled = true;
   const operatorName = auth.getSession()?.operatorName || null;
   let ok = 0, falhou = 0; const erros = [];
@@ -235,7 +236,7 @@ async function renderHistorico() {
       setTimeout(() => renderHistorico(), 1200);
     } catch (err) {
       b.disabled = false; b.removeAttribute('aria-busy'); b.textContent = 'Guardar no portal';
-      alert('Não foi possível guardar: ' + (err?.message || err));
+      await dialogo.avisar('Não foi possível guardar: ' + (err?.message || err));
     }
   });
 }

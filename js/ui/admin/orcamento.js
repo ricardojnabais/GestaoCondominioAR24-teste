@@ -20,6 +20,7 @@ import * as router from '../router.js';
 import { icon } from '../icons.js';
 import { formatMoney } from '../../utils/format.js';
 import * as modalAprovar from '../modal-aprovar-orcamento.js';
+import * as dialogo from '../dialogo.js';
 
 let state = { ano: null, orcamento: null, tenants: [] };
 let containerRef = null;
@@ -93,7 +94,7 @@ async function exportarExcel() {
     btn.textContent = '✓ Descarregado';
     setTimeout(() => { btn.textContent = original; btn.disabled = false; }, 1800);
   } catch (e) {
-    alert('Erro: ' + e.message);
+    await dialogo.avisar('Erro: ' + e.message);
     btn.textContent = original;
     btn.disabled = false;
   }
@@ -127,7 +128,7 @@ async function renderBody() {
         const session = auth.getSession();
         await orcamento.criarRascunho(state.ano, session?.operatorName);
         renderBody();
-      } catch (e) { alert(e.message); }
+      } catch (e) { await dialogo.avisar(e.message); }
     });
     return;
   }
@@ -535,15 +536,15 @@ function bindEvents() {
     if (btnRubAdd) btnRubAdd.addEventListener('click', addRubrica);
 
     containerRef.querySelectorAll('[data-action="rec-del"]').forEach(btn => {
-      btn.addEventListener('click', (e) => {
+      btn.addEventListener('click', async (e) => {
         const id = e.target.closest('.rec-row').dataset.id;
-        if (confirm('Remover esta receita?')) removeReceita(id);
+        if (await dialogo.confirmar('Remover esta receita?')) removeReceita(id);
       });
     });
     containerRef.querySelectorAll('[data-action="dm-del"]').forEach(btn => {
-      btn.addEventListener('click', (e) => {
+      btn.addEventListener('click', async (e) => {
         const id = e.target.closest('.rec-row').dataset.id;
-        if (confirm('Remover esta despesa manual?')) removeManual(id);
+        if (await dialogo.confirmar('Remover esta despesa manual?')) removeManual(id);
       });
     });
 
@@ -609,7 +610,7 @@ async function removeReceita(id) {
 
 // v2.28.23 · nova rúbrica a partir do orçamento (fica disponível também nas despesas)
 async function addRubrica() {
-  const nome = prompt('Nome da nova rúbrica (ex: Pintura da fachada):', '');
+  const nome = await dialogo.pedir('Nome da nova rúbrica (ex: Pintura da fachada):', '');
   if (!nome || !nome.trim()) return;
   await guardarSilencioso();
   try {
@@ -619,7 +620,7 @@ async function addRubrica() {
     await orcamento.atualizar(orc.id, { despesas: orc.despesas });
     await renderBody();
     containerRef.querySelector(`.td-rub-val[data-rid="${nova.id}"]`)?.focus();
-  } catch (e) { alert('Erro: ' + e.message); }
+  } catch (e) { await dialogo.avisar('Erro: ' + e.message); }
 }
 
 async function addManual() {
@@ -651,7 +652,7 @@ async function guardar(feedback) {
       setTimeout(() => { btn.textContent = o; }, 1500);
       await renderBody();  // re-render para mostrar totais atualizados
     }
-  } catch (e) { alert('Erro a guardar: ' + e.message); }
+  } catch (e) { await dialogo.avisar('Erro a guardar: ' + e.message); }
 }
 
 async function guardarSilencioso() {
@@ -728,35 +729,35 @@ function colherInputs(orc) {
 async function aprovar() {
   try {
     await guardar(false);   // grava o rascunho antes de simular
-  } catch (e) { alert('Erro: ' + e.message); return; }
+  } catch (e) { await dialogo.avisar('Erro: ' + e.message); return; }
   modalAprovar.open(state.orcamento, async (opts) => {
     const session = auth.getSession();
     const { simulacao } = await orcamento.aprovar(state.orcamento.id, session?.operatorName, opts);
     renderBody();
     const n = simulacao.linhas.filter(l => l.diferenca_centimos > 0).length;
     if (n > 0) {
-      alert(`Orçamento aprovado.\n\n${n} fração(ões) ficam com diferença a pagar (total ${formatMoney(simulacao.totalDiferenca_centimos)}).\n` +
+      await dialogo.avisar(`Orçamento aprovado.\n\n${n} fração(ões) ficam com diferença a pagar (total ${formatMoney(simulacao.totalDiferenca_centimos)}).\n` +
         `Vê em "Em aberto" e envia os avisos em "Avisos de atraso".`);
     }
   });
 }
 
 async function rever() {
-  if (!confirm('Editar o orçamento aprovado? Será criada uma nova versão em rascunho. A actual fica arquivada.')) return;
+  if (!await dialogo.confirmar('Editar o orçamento aprovado? Será criada uma nova versão em rascunho. A actual fica arquivada.')) return;
   try {
     const session = auth.getSession();
     await orcamento.editarComoNovaVersao(state.ano, session?.operatorName);
     renderBody();
-  } catch (e) { alert('Erro: ' + e.message); }
+  } catch (e) { await dialogo.avisar('Erro: ' + e.message); }
 }
 
 async function descartar() {
-  if (!confirm('Descartar este rascunho? Esta acção é definitiva.')) return;
+  if (!await dialogo.confirmar('Descartar este rascunho? Esta acção é definitiva.')) return;
   try {
     await orcamento.descartarRascunho(state.orcamento.id);
     state.orcamento = null;
     renderBody();
-  } catch (e) { alert('Erro: ' + e.message); }
+  } catch (e) { await dialogo.avisar('Erro: ' + e.message); }
 }
 
 // ───────────────────────── HELPERS ─────────────────────────

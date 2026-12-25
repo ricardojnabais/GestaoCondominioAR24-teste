@@ -8,6 +8,7 @@ import * as auth from '../../auth/local-auth.js';
 import * as router from '../router.js';
 import { icon } from '../icons.js';
 import { formatDate } from '../../utils/format.js';
+import * as dialogo from '../dialogo.js';
 
 let containerRef = null;
 let filtro = 'ativas'; // 'ativas' | 'inativas' | 'todas'
@@ -135,35 +136,35 @@ function buildRow(r) {
 function escapeHtml(s) { return String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 
 async function criarNova() {
-  const nome = prompt('Nome da nova rúbrica:');
+  const nome = await dialogo.pedir('Nome da nova rúbrica:');
   if (!nome || !nome.trim()) return;
   try {
     const session = auth.getSession();
     await rubricas.criar({ nome: nome.trim() }, session?.operatorName);
     renderList();
   } catch (e) {
-    alert('Erro: ' + e.message);
+    await dialogo.avisar('Erro: ' + e.message);
   }
 }
 
 async function terminarRubrica(id) {
-  if (!confirm('Desativar esta rúbrica? Não desaparece nem afeta despesas históricas — apenas deixa de estar disponível para novas despesas e some das ativas.')) return;
+  if (!await dialogo.confirmar('Desativar esta rúbrica? Não desaparece nem afeta despesas históricas — apenas deixa de estar disponível para novas despesas e some das ativas.')) return;
   try {
     const session = auth.getSession();
     await rubricas.terminar(id, session?.operatorName);
     renderList();
   } catch (e) {
-    alert('Erro: ' + e.message);
+    await dialogo.avisar('Erro: ' + e.message);
   }
 }
 
 async function reativarRubrica(id) {
-  if (!confirm('Ativar esta rúbrica? Volta a ficar disponível para novas despesas.')) return;
+  if (!await dialogo.confirmar('Ativar esta rúbrica? Volta a ficar disponível para novas despesas.')) return;
   try {
     await rubricas.reactivar(id);
     renderList();
   } catch (e) {
-    alert('Erro: ' + e.message);
+    await dialogo.avisar('Erro: ' + e.message);
   }
 }
 
@@ -221,14 +222,14 @@ async function abrirMover(origemId) {
   ok?.addEventListener('click', async () => {
     const destino = todas.find(r => r.id === sel.value);
     if (!destino) return;
-    if (!confirm(`Mover ${resumo.nTotal} despesa(s) de "${origem.nome}" para "${destino.nome}"?`)) return;
+    if (!await dialogo.confirmar(`Mover ${resumo.nTotal} despesa(s) de "${origem.nome}" para "${destino.nome}"?`)) return;
     ok.disabled = true;
     try {
       const session = auth.getSession();
       const r = await rubricas.moverDespesas(origemId, destino.id, session?.operatorName,
         { desativarOrigem: !!ov.querySelector('#mv-desativar')?.checked });
       fechar();
-      alert(`✓ ${r.n} despesa(s) · ${fmt(r.total_centimos)} passaram para "${destino.nome}".`);
+      await dialogo.avisar(`✓ ${r.n} despesa(s) · ${fmt(r.total_centimos)} passaram para "${destino.nome}".`);
       renderList();
     } catch (e) {
       ov.querySelector('#mv-msg').innerHTML = `<div style="color:#b3402f">${escapeHtml(e.message || String(e))}</div>`;

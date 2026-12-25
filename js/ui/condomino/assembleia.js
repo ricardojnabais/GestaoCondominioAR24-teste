@@ -11,6 +11,7 @@ import * as R from '../../modules/reunioes.js';
 import { icon } from '../icons.js';
 import { formatMoney, formatDate } from '../../utils/format.js';
 import { escHtml } from '../../utils/html.js';
+import * as dialogo from '../dialogo.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
@@ -109,7 +110,7 @@ export async function render(container) {
   body.innerHTML = partes.join('');
   body.querySelector('#asm-ata-print')?.addEventListener('click', () => {
     const w = window.open('', '_blank');
-    if (!w) { alert('O navegador bloqueou a janela. Permita pop-ups para este site.'); return; }
+    if (!w) { dialogo.avisar('O navegador bloqueou a janela. Permita pop-ups para este site.'); return; }
     const marca = a.ata.estado === 'assinada' ? '' : '<div style="position:fixed;top:40%;left:0;right:0;text-align:center;font-size:90px;color:rgba(200,0,0,.08);transform:rotate(-30deg);pointer-events:none">PROVISÓRIA</div>';
     w.document.write(`<!doctype html><html lang="pt"><head><meta charset="utf-8"><title>Ata da assembleia ${esc(formatDate(a.data))}</title>
       <style>body{font-family:Arial,sans-serif;font-size:12pt;line-height:1.5;max-width:720px;margin:24px auto;padding:0 16px;color:#111}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:6px}</style></head>

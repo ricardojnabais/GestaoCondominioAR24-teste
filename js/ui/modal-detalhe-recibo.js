@@ -14,6 +14,7 @@ import * as auth from '../auth/local-auth.js';
 import { formatMoney, formatDate, formatDateLong, formatMonth, letraFracao } from '../utils/format.js';
 import { codigoVerificacao } from '../utils/verificacao.js';
 import { escHtml } from '../utils/html.js';
+import * as dialogo from './dialogo.js';
 
 let modalEl = null;
 let onUpdateCallback = null;
@@ -21,7 +22,7 @@ let onUpdateCallback = null;
 export async function open(receiptId, opts = {}) {
   const recibo = await store.getDoc('receipts', receiptId);
   if (!recibo) {
-    alert('Recibo não encontrado.');
+    await dialogo.avisar('Recibo não encontrado.');
     return;
   }
   onUpdateCallback = opts.onUpdate || null;
@@ -161,7 +162,7 @@ function bindEvents(recibo) {
       }, 1800);
       if (onUpdateCallback) onUpdateCallback();
     } catch (err) {
-      alert('Erro a gerar PDF: ' + err.message);
+      await dialogo.avisar('Erro a gerar PDF: ' + err.message);
       btn.textContent = '📄 PDF';
       btn.disabled = false;
     }
@@ -172,17 +173,17 @@ function bindEvents(recibo) {
   if (contabBtn) {
     contabBtn.addEventListener('click', async () => {
       const valor = ((recibo.valor_centimos || 0) / 100).toLocaleString('pt-PT', { minimumFractionDigits: 2 });
-      if (!confirm(
+      if (!await dialogo.confirmar(
         `Contar o recibo ${recibo.recibo_numero} (${valor} €) como receita?\n\n` +
         `• Passa a aparecer em Receitas › Outras receitas (Preparação da Reunião e Análise).\n` +
         `• O saldo bancário NÃO muda (o valor já lá está).`)) return;
       try {
         await outrosRec.contabilizarRecibo(recibo.id, auth.getSession()?.operatorName);
-        alert(`✓ Recibo ${recibo.recibo_numero} contabilizado em Outras receitas.`);
+        await dialogo.avisar(`✓ Recibo ${recibo.recibo_numero} contabilizado em Outras receitas.`);
         close();
         if (onUpdateCallback) onUpdateCallback();
       } catch (e) {
-        alert('Erro: ' + e.message);
+        await dialogo.avisar('Erro: ' + e.message);
       }
     });
   }
@@ -190,15 +191,15 @@ function bindEvents(recibo) {
   const estornarBtn = modalEl.querySelector('#dr-estornar-btn');
   if (estornarBtn) {
     estornarBtn.addEventListener('click', async () => {
-      const motivo = prompt(`Motivo do cancelamento do recibo ${recibo.recibo_numero}:`, '');
+      const motivo = await dialogo.pedir(`Motivo do cancelamento do recibo ${recibo.recibo_numero}:`, '');
       if (motivo === null) return;
       try {
         await receipts.cancelar(recibo.id, motivo || 'Cancelado pelo administrador');
-        alert(`Recibo ${recibo.recibo_numero} cancelado. Foi emitido um estorno automaticamente.`);
+        await dialogo.avisar(`Recibo ${recibo.recibo_numero} cancelado. Foi emitido um estorno automaticamente.`);
         close();
         if (onUpdateCallback) onUpdateCallback();
       } catch (e) {
-        alert('Erro: ' + e.message);
+        await dialogo.avisar('Erro: ' + e.message);
       }
     });
   }

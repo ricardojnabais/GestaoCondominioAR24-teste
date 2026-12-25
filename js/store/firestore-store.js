@@ -1,3 +1,4 @@
+import * as dialogo from '../ui/dialogo.js';
 /**
  * Firestore Store · adapter compatível com local-store.js
  *
@@ -429,7 +430,7 @@ export async function importarSnapshot(snapshot) {
  * Limpa todas as coleções (perigoso).
  */
 export async function clearAll() {
-  if (!confirm('Vais apagar TODOS os dados no Firestore. Continuar?')) return;
+  if (!await dialogo.confirmar('Vais apagar TODOS os dados no Firestore. Continuar?')) return;
   await bootstrap();
   const { doc, writeBatch } = window.__firebase.firestoreFns;
   const db = window.__firebase.db;

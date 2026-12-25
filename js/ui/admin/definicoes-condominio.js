@@ -6,6 +6,7 @@
 import * as condominioInfo from '../../modules/condominio-info.js';
 import * as router from '../router.js';
 import { icon } from '../icons.js';
+import * as dialogo from '../dialogo.js';
 
 let containerRef = null;
 
@@ -110,8 +111,8 @@ export async function render(container) {
   container.querySelector('#hamburger').addEventListener('click', () => router.navigate('admin/home'));
 
   container.querySelector('#btn-save').addEventListener('click', save);
-  container.querySelector('#btn-reset').addEventListener('click', () => {
-    if (confirm('Repor para os valores actualmente guardados (perde alterações por gravar)?')) {
+  container.querySelector('#btn-reset').addEventListener('click', async () => {
+    if (await dialogo.confirmar('Repor para os valores actualmente guardados (perde alterações por gravar)?')) {
       render(containerRef);
     }
   });
@@ -153,7 +154,7 @@ async function save() {
   } catch (e) {
     console.error('[definicoes] Erro ao guardar:', e);
     showMsg('⚠ Erro: ' + e.message, 'error');
-    alert('⚠️ Não foi possível guardar\n\n' + e.message + '\n\nVer detalhes na consola (F12).');
+    await dialogo.avisar('⚠️ Não foi possível guardar\n\n' + e.message + '\n\nVer detalhes na consola (F12).');
   }
 }
 

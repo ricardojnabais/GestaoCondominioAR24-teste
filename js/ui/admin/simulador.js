@@ -15,6 +15,7 @@ import * as router from '../router.js';
 import { icon } from '../icons.js';
 import { exportarSimulacao } from '../../modules/export-simulacao.js';
 import { formatMoney, parseMoney, compararFracao, letraFracao } from '../../utils/format.js';
+import * as dialogo from '../dialogo.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -139,9 +140,9 @@ export async function render(container) {
   container.querySelector('#sim-desc').addEventListener('input', (e) => { state.descricao = e.target.value; desenhar(); });
   container.querySelector('#btn-excel').addEventListener('click', async () => {
     try {
-      if (!state.descricao.trim() && !confirm('A simulação não tem título. Exportar mesmo assim?')) return;
+      if (!state.descricao.trim() && !await dialogo.confirmar('A simulação não tem título. Exportar mesmo assim?')) return;
       await exportarSimulacao(ultimo);
-    } catch (e) { alert('Erro: ' + e.message); }
+    } catch (e) { await dialogo.avisar('Erro: ' + e.message); }
   });
   container.querySelector('#brand').addEventListener('click', () => router.navigate('admin/home'));
   container.querySelector('#back-home').addEventListener('click', () => router.navigate('admin/home'));

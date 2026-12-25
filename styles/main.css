@@ -4375,3 +4375,41 @@ body.v3-cond .main, body.v3-cond .pt-main { padding-bottom: 120px !important; }
 .drawer-overlay.drawer-folha .drawer { overflow: hidden; }
 .drawer-overlay.drawer-folha .drawer-head { padding-top: 22px; position: relative; }
 .drawer-overlay.drawer-folha .drawer-head::before { content: ""; position: absolute; top: 8px; left: 50%; width: 44px; height: 5px; margin-left: -22px; border-radius: 3px; background: rgba(255,255,255,.55); }
+
+/* ── v03.01 · diálogos da app (js/ui/dialogo.js) ── */
+.dlg-ov { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; padding: 20px; background: rgba(15,23,42,.32); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); opacity: 0; transition: opacity .16s ease-out; }
+.dlg-ov.on { opacity: 1; }
+.dlg { width: min(440px, 100%); background: #fff; border-radius: 22px; padding: 22px 22px 18px; box-shadow: 0 24px 60px rgba(15,23,42,.28); border-top: 4px solid #1E54C7; transform: translateY(8px) scale(.98); transition: transform .18s cubic-bezier(.2,.8,.2,1); }
+.dlg-ov.on .dlg { transform: none; }
+.dlg-erro { border-top-color: #BE123C; } .dlg-ok { border-top-color: #059669; }
+.dlg-msg { margin: 0 0 16px; font-size: 15px; line-height: 1.5; color: #0F172A; white-space: pre-line; overflow-wrap: anywhere; max-height: 60vh; overflow: auto; }
+.dlg-inp { width: 100%; box-sizing: border-box; height: 44px; border: 1px solid #D3DCEC; border-radius: 12px; padding: 0 12px; font: inherit; font-size: 15px; margin: -4px 0 16px; }
+.dlg-inp:focus { outline: 2px solid #1E54C7; outline-offset: 1px; }
+.dlg-acts { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+.dlg-acts .btn { min-width: 96px; height: 42px; }
+.btn.primary.dlg-perigo { background: #BE123C; border-color: #BE123C; box-shadow: 0 8px 20px rgba(190,18,60,.28); }
+@media (prefers-reduced-motion: reduce) { .dlg-ov, .dlg { transition: none; } }
+
+/* ── v03.01 · Início do admin: sem a faixa azul antiga ── */
+body.v3 .ck-hero { background: transparent; color: var(--text); margin: 0 0 18px; padding: 4px 2px 0; border-radius: 0; }
+body.v3 .main-dash .ck-hero { padding-bottom: 0; }
+body.v3 .ck-hello { font-size: 28px; font-weight: 800; letter-spacing: -.025em; }
+body.v3 .ck-date { color: var(--text-muted); font-size: 13.5px; margin-top: 2px; }
+body.v3 .main-dash .dh { margin-top: 0; }
+body.v3 .main-dash .dh-saldo, body.v3 .main-dash .dh-cob { box-shadow: var(--shadow); }
+
+/* ── v03.01 · Ecrã de entrada em vidro claro ── */
+body.v3 .login { background: transparent; }
+body.v3 .login-card {
+  background: rgba(255,255,255,.72); border: 1px solid rgba(255,255,255,.95);
+  -webkit-backdrop-filter: blur(22px) saturate(170%); backdrop-filter: blur(22px) saturate(170%);
+  box-shadow: inset 0 1px 0 #fff, 0 24px 60px rgba(30,84,199,.16), 0 1px 2px rgba(15,23,42,.06);
+  border-radius: 28px;
+}
+body.v3 .login-tabs { background: rgba(241,245,251,.9); }
+@media (prefers-reduced-transparency: reduce) { body.v3 .login-card { background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; } }
+/* v03.01 · anel "A sua situação" (portal) */
+.pt-status-anel { flex: none; display: grid; place-items: center; }
+.pt-status-red .pt-status-anel { color: #BE123C; } .pt-status-amber .pt-status-anel { color: #B45309; } .pt-status-green .pt-status-anel { color: #047857; }
+/* v03.01 · na lista de despesas todos os valores são saídas: sem vermelho em todos (fica para estornos/alertas) */
+.pg-despesas .mov-val.neg { color: var(--text); }

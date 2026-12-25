@@ -10,6 +10,7 @@ import * as store from '../../store/local-store.js';
 import * as router from '../router.js';
 import { icon } from '../icons.js';
 import * as auditoria from '../../modules/auditoria-recibos.js';
+import * as dialogo from '../dialogo.js';
 
 let containerRef = null;
 let snapshotPendente = null;
@@ -126,7 +127,7 @@ async function exportAuditoriaClick() {
   } catch (e) {
     logEl.style.color = '#c0392b';
     logEl.textContent = `✗ ${e.message}`;
-    alert('Erro a exportar: ' + e.message);
+    await dialogo.avisar('Erro a exportar: ' + e.message);
   } finally {
     btn.disabled = false; btn.textContent = '📊 Exportar Excel Auditoria';
   }
@@ -242,7 +243,7 @@ function renderPreview(snapshot, fonteLabel) {
 
 async function confirmarImportacao() {
   if (!snapshotPendente) return;
-  if (!confirm('Última confirmação: vais APAGAR TUDO o que está atualmente na app e substituir pelo snapshot. Continuar?')) {
+  if (!await dialogo.confirmar('Última confirmação: vais APAGAR TUDO o que está atualmente na app e substituir pelo snapshot. Continuar?')) {
     return;
   }
   try {

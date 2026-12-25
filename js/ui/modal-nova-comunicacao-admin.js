@@ -10,6 +10,7 @@ import * as comunicacoes from '../modules/comunicacoes.js';
 import * as store from '../store/local-store.js';
 import * as auth from '../auth/local-auth.js';
 import { escHtml } from '../utils/html.js';
+import * as dialogo from './dialogo.js';
 
 let modalEl = null;
 let onSuccessCallback = null;
@@ -145,7 +146,7 @@ async function submit() {
 
     if (onSuccessCallback) onSuccessCallback(c);
   } catch (e) {
-    alert('Erro: ' + e.message);
+    await dialogo.avisar('Erro: ' + e.message);
   }
 }
 

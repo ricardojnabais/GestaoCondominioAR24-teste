@@ -14,6 +14,7 @@ import * as dg from '../dash-graficos.js';
 import * as motion from '../motion.js';
 import { icon } from '../icons.js';
 import { formatMoney } from '../../utils/format.js';
+import * as dialogo from '../dialogo.js';
 
 let state = { ano: new Date().getFullYear().toString() };
 let containerRef = null;
@@ -79,7 +80,7 @@ export async function render(container) {
         btn.disabled = false;
       }, 2000);
     } catch (e) {
-      alert('Erro a gerar Excel: ' + e.message);
+      await dialogo.avisar('Erro a gerar Excel: ' + e.message);
       btn.textContent = 'Exportar Excel';
       btn.disabled = false;
     }

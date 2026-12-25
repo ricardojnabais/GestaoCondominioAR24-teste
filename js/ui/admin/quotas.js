@@ -21,6 +21,7 @@ import * as modalRP from '../modal-registar-pagamento.js';
 import { icon } from '../icons.js';
 import { formatMoney, monthsOfYear, currentMonthRef } from '../../utils/format.js';
 import { escHtml } from '../../utils/html.js';
+import * as dialogo from '../dialogo.js';
 
 let state = {
   ano: new Date().getFullYear().toString()
@@ -267,16 +268,16 @@ async function eliminarPagamento({ tenantId, mes, nome, pago }) {
   const nomesMes = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
   const mesNome = `${nomesMes[parseInt(mm,10)-1]} ${ano}`;
 
-  if (!confirm(`Eliminar o pagamento de ${formatMoney(pago)} de ${nome} em ${mesNome}?\n\nO mês volta a ficar EM ABERTO na conta corrente.`)) return;
+  if (!await dialogo.confirmar(`Eliminar o pagamento de ${formatMoney(pago)} de ${nome} em ${mesNome}?\n\nO mês volta a ficar EM ABERTO na conta corrente.`)) return;
 
   // v2.15 · anos com ledger (2026+) e exercício aberto. Anos anteriores a 2026
   // são derivados dos recibos · aí cancela-se o recibo na página Recibos.
   if (!quotasLedger.anoTemLedger(ano)) {
-    alert(`Só é possível eliminar pagamentos de ${quotasLedger.ANO_LEDGER_MIN} em diante por aqui.\nPara anos anteriores, cancela o recibo correspondente na página Recibos.`);
+    await dialogo.avisar(`Só é possível eliminar pagamentos de ${quotasLedger.ANO_LEDGER_MIN} em diante por aqui.\nPara anos anteriores, cancela o recibo correspondente na página Recibos.`);
     return;
   }
   if (await exercicio.isFechado(ano)) {
-    alert(`O exercício ${ano} está fechado (só consulta).\nPara corrigir, reabre-o em Fecho de Exercício.`);
+    await dialogo.avisar(`O exercício ${ano} está fechado (só consulta).\nPara corrigir, reabre-o em Fecho de Exercício.`);
     return;
   }
 
@@ -298,9 +299,9 @@ async function eliminarPagamento({ tenantId, mes, nome, pago }) {
       r.componentesTotal_centimos > 0 ? `\n• Também anula o que pagou de outras dívidas (${formatMoney(r.componentesTotal_centimos)})` : '',
       r.excesso_centimos > 0 ? `\n• Retira o saldo a favor criado por este recibo (${formatMoney(r.excesso_centimos)})` : '',
     ].join('');
-    if (confirm(`Cancelar o recibo ${r.recibo_numero} (${formatMoney(r.valor_centimos)}, ${r.descricao || ''})?\n\nÉ criado um recibo de estorno e o recibo fica registado como cancelado.${extra}`)) {
+    if (await dialogo.confirmar(`Cancelar o recibo ${r.recibo_numero} (${formatMoney(r.valor_centimos)}, ${r.descricao || ''})?\n\nÉ criado um recibo de estorno e o recibo fica registado como cancelado.${extra}`)) {
       try { await receipts.cancelar(r.id, `Pagamento eliminado · ${mesNome}`); cancelados.push(r.recibo_numero); }
-      catch (e) { alert(`Falhou cancelar o recibo ${r.recibo_numero}: ` + (e?.message || e)); }
+      catch (e) { await dialogo.avisar(`Falhou cancelar o recibo ${r.recibo_numero}: ` + (e?.message || e)); }
     }
   }
 
@@ -308,12 +309,12 @@ async function eliminarPagamento({ tenantId, mes, nome, pago }) {
   const resto = await receipts.valorPagoNoMes(tenantId, mes).catch(() => 0);
   if (resto > 0) {
     const semRecibo = doMes.length === 0;
-    if (semRecibo || confirm(`Ainda fica ${formatMoney(resto)} registado em ${mesNome}${cancelados.length ? '' : ' (não cancelou nenhum recibo)'}.\n\nLimpar também esse valor do registo de quotas?${doMes.length > cancelados.length ? '\n\nAtenção: há recibos deste mês que continuam válidos.' : ''}`)) {
+    if (semRecibo || await dialogo.confirmar(`Ainda fica ${formatMoney(resto)} registado em ${mesNome}${cancelados.length ? '' : ' (não cancelou nenhum recibo)'}.\n\nLimpar também esse valor do registo de quotas?${doMes.length > cancelados.length ? '\n\nAtenção: há recibos deste mês que continuam válidos.' : ''}`)) {
       try { await quotasLedger.reverterPagamento(tenantId, [mes], null); }
-      catch (e) { alert('Erro ao limpar o registo: ' + (e?.message || e)); }
+      catch (e) { await dialogo.avisar('Erro ao limpar o registo: ' + (e?.message || e)); }
     }
   }
-  if (cancelados.length) alert(`✓ ${mesNome} está agora em aberto. Recibo(s) cancelado(s) com estorno: ${cancelados.join(', ')}.`);
+  if (cancelados.length) await dialogo.avisar(`✓ ${mesNome} está agora em aberto. Recibo(s) cancelado(s) com estorno: ${cancelados.join(', ')}.`);
 
   renderTable();
 }

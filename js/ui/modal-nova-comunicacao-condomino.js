@@ -7,6 +7,7 @@
  */
 
 import * as comunicacoes from '../modules/comunicacoes.js';
+import * as dialogo from './dialogo.js';
 
 let modalEl = null;
 let onSuccessCallback = null;
@@ -103,9 +104,9 @@ async function submit() {
       tipo, assunto, mensagem
     });
     close();
-    alert(`Mensagem enviada à administração.\n\nReceberás resposta nesta mesma área.`);
+    await dialogo.avisar(`Mensagem enviada à administração.\n\nReceberás resposta nesta mesma área.`);
     if (onSuccessCallback) onSuccessCallback(c);
   } catch (e) {
-    alert('Erro: ' + e.message);
+    await dialogo.avisar('Erro: ' + e.message);
   }
 }

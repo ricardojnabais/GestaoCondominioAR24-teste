@@ -24,6 +24,7 @@ import * as resumoPublico from '../../modules/resumo-publico.js';
 import { escHtml } from '../../utils/html.js';
 import * as motion from '../motion.js';
 import * as gaugeOrc from '../gauge-orc.js';
+import * as dialogo from '../dialogo.js';
 
 export async function render(container) {
   const session = auth.getSession();
@@ -84,8 +85,8 @@ export async function render(container) {
       if (portalEl) portalEl.innerHTML = `<span style="color:#B91C1C">⚠ O portal dos condóminos não foi atualizado: ${escapeHtml(e.message || String(e))}</span>`;
     });
 
-  container.querySelector('#hamburger').addEventListener('click', () => {
-    if (confirm('Terminar sessão?')) {
+  container.querySelector('#hamburger').addEventListener('click', async () => {
+    if (await dialogo.confirmar('Terminar sessão?')) {
       auth.logout();
       router.navigate('login');
     }
@@ -100,9 +101,9 @@ export async function render(container) {
 export function avisarMigracao(f) {
   const eur = ((f.total_centimos || 0) / 100).toLocaleString('pt-PT', { minimumFractionDigits: 2 });
   if (f.concluida) {
-    alert(`Correção aplicada: ${f.n} despesa(s) · ${eur} € passaram de "${f.origem}" para "${f.destino}".\nA Análise e o Orçamento já as contam na rúbrica orçamentada.`);
+    dialogo.avisar(`Correção aplicada: ${f.n} despesa(s) · ${eur} € passaram de "${f.origem}" para "${f.destino}".\nA Análise e o Orçamento já as contam na rúbrica orçamentada.`);
   } else {
-    alert(`Não consegui concluir a correção das rúbricas: ${f.motivo || 'motivo desconhecido'}\n` +
+    dialogo.avisar(`Não consegui concluir a correção das rúbricas: ${f.motivo || 'motivo desconhecido'}\n` +
       `Diagnóstico: ${JSON.stringify(f.diagnostico || {})}\nEnvia esta mensagem ao Claude.`);
   }
 }

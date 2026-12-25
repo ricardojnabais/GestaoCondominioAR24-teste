@@ -8,6 +8,7 @@ import * as store from '../store/local-store.js';
 import * as router from './router.js';
 import { icon } from './icons.js';
 import { APP_VERSION } from '../version.js';
+import * as dialogo from './dialogo.js';
 
 export async function render(container) {
   const meta = await store.getDoc('meta', 'config');
@@ -177,14 +178,14 @@ export async function render(container) {
 
   container.querySelector('#link-forgot').addEventListener('click', async () => {
     const emailAtual = container.querySelector('#cond-email')?.value?.trim() || '';
-    const email = prompt('Escreve o teu email. Vais receber uma mensagem com um link para definires uma nova password.', emailAtual);
+    const email = await dialogo.pedir('Escreve o teu email. Vais receber uma mensagem com um link para definires uma nova password.', emailAtual);
     if (!email) return;
     try {
       await firebaseAuth.sendCondominoPasswordReset(email.trim());
-      alert('Se este email tiver conta, vais receber uma mensagem com o link para definir nova password.\n\nVerifica também a pasta de spam.');
+      await dialogo.avisar('Se este email tiver conta, vais receber uma mensagem com o link para definir nova password.\n\nVerifica também a pasta de spam.');
     } catch (e) {
       // Não revelar se o email existe (privacidade) · mensagem neutra
-      alert('Se este email tiver conta, vais receber uma mensagem com o link para definir nova password.\n\nVerifica também a pasta de spam.');
+      await dialogo.avisar('Se este email tiver conta, vais receber uma mensagem com o link para definir nova password.\n\nVerifica também a pasta de spam.');
       console.warn('[forgot]', e?.code || e?.message || e);
     }
   });

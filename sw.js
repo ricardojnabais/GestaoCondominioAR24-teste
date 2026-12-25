@@ -10,7 +10,7 @@
  *   → os dados (Firestore) não passam por aqui: continuam sempre em tempo real.
  */
 
-const CACHE_VERSION = 'ar24-v03.01';
+const CACHE_VERSION = 'ar24-v03.01-t2';
 const ASSETS_TO_PRECACHE = [
   './',
   './index.html',

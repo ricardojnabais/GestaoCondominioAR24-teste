@@ -14,6 +14,7 @@ import { quotaDoMes } from '../../modules/contas-abertas.js';
 import { icon } from '../icons.js';
 import { formatMoney, currentMonthRef } from '../../utils/format.js';
 import * as separadores from '../separadores.js';
+import * as dialogo from '../dialogo.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -103,10 +104,10 @@ async function desenharLista() {
     desenharLista();
   }));
   el.querySelectorAll('[data-cancelar]').forEach(b => b.addEventListener('click', async () => {
-    const motivo = prompt('Cancelar o acordo? As prestações por pagar são anuladas e as dívidas voltam a aparecer à parte, com o valor que ainda falta.\n\nMotivo (opcional):');
+    const motivo = await dialogo.pedir('Cancelar o acordo? As prestações por pagar são anuladas e as dívidas voltam a aparecer à parte, com o valor que ainda falta.\n\nMotivo (opcional):');
     if (motivo === null) return;
     try { await acordos.cancelar(b.dataset.cancelar, motivo, auth.getSession()?.operatorName); await desenharLista(); }
-    catch (e) { alert('Erro: ' + (e.message || e)); }
+    catch (e) { await dialogo.avisar('Erro: ' + (e.message || e)); }
   }));
 }
 
@@ -174,13 +175,13 @@ async function desenharNovo() {
   el.querySelector('#ac-inicio')?.addEventListener('change', (e) => { if (/^\d{4}-\d{2}$/.test(e.target.value)) { state.inicio = e.target.value; desenharNovo(); } });
   el.querySelector('#ac-criar')?.addEventListener('click', async (e) => {
     const b = e.currentTarget;
-    if (!confirm(`Criar acordo de ${formatMoney(total)} em ${n} prestações mensais de ${formatMoney(parcelas[0].valor_centimos)}, a partir de ${mesTxt(state.inicio)}?\n\nAs dívidas escolhidas deixam de aparecer à parte e passam a pagar-se pelo acordo.`)) return;
+    if (!await dialogo.confirmar(`Criar acordo de ${formatMoney(total)} em ${n} prestações mensais de ${formatMoney(parcelas[0].valor_centimos)}, a partir de ${mesTxt(state.inicio)}?\n\nAs dívidas escolhidas deixam de aparecer à parte e passam a pagar-se pelo acordo.`)) return;
     b.disabled = true;
     try {
       await acordos.criar({ tenantId: c.tenantId, itens: escolhidos, numeroPrestacoes: n, inicio: state.inicio, nota: el.querySelector('#ac-nota').value }, auth.getSession()?.operatorName);
       state.novo = false;
       desenharNovo();
       await desenharLista();
-    } catch (err) { alert('Erro: ' + (err.message || err)); b.disabled = false; }
+    } catch (err) { await dialogo.avisar('Erro: ' + (err.message || err)); b.disabled = false; }
   });
 }
