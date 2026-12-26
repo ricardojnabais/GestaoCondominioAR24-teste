@@ -4433,3 +4433,36 @@ body.v3-admin .btn-home-circle { display: none; }
 /* v03.01 · ponto vermelho no "Eu" (seguro da fração em falta / a expirar / expirado) */
 .v3-tab a.v3-ponto { position: relative; }
 .v3-tab a.v3-ponto::after { content: ""; position: absolute; top: 5px; right: calc(50% - 16px); width: 9px; height: 9px; border-radius: 50%; background: #E11D48; border: 2px solid #fff; }
+
+/* ── v03.01 · Portal no computador (≥ 1100 px): barra de topo em vidro e Início em grelha ── */
+.v3-tab-logo, .v3-tab-msg { display: none !important; }
+@media (min-width: 1100px) {
+  body.v3-cond #v3-tab-c {
+    top: 14px; bottom: auto; left: 24px; right: 24px; max-width: 1180px; height: 62px;
+    justify-content: flex-start; gap: 4px; padding: 0 10px;
+  }
+  body.v3-cond #v3-tab-c a { flex: none; flex-direction: row; gap: 8px; font-size: 13.5px; padding: 9px 14px; }
+  body.v3-cond #v3-tab-c a svg { width: 18px; height: 18px; }
+  body.v3-cond #v3-tab-c .v3-tab-logo { display: flex !important; margin-right: 14px; padding: 4px 8px; background: none !important; box-shadow: none !important; color: var(--text); }
+  body.v3-cond #v3-tab-c .v3-tab-logo img { width: 36px; height: 36px; border-radius: 10px; background: #fff; padding: 3px; box-shadow: 0 0 0 1px var(--border); }
+  body.v3-cond #v3-tab-c .v3-tab-logo b { font-size: 16px; }
+  body.v3-cond #v3-tab-c .v3-tab-msg { display: grid !important; place-items: center; position: relative; margin-left: auto; width: 42px; height: 42px; padding: 0; border-radius: 12px; background: #EEF3FF; color: var(--blue); }
+  body.v3-cond #v3-tab-c .v3-tab-msg b { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #E11D48; color: #fff; font-size: 10.5px; display: grid; place-items: center; border: 2px solid #fff; }
+  body.v3-cond #v3-tab-c a.v3-ponto::after { top: 4px; right: 6px; }
+  body.v3-cond .main, body.v3-cond .pt-main { padding-top: 104px !important; padding-bottom: 40px !important; }
+  body.v3-cond .page-header > .v3-msg, body.v3-cond .pt-top .v3-msg { display: none; }   /* está na barra de topo */
+  /* Início: 3 widgets numa grelha */
+  body.v3-cond .pt-main { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 18px; max-width: 1180px; margin: 0 auto; align-items: start; }
+  body.v3-cond .pt-main > .pt-top, body.v3-cond .pt-main > .pt-foot, body.v3-cond .pt-main > .pt-w-banco { grid-column: 1 / -1; }
+  body.v3-cond .pt-main > .pt-w-quotas { grid-column: 1; }
+  body.v3-cond .pt-main > .pt-w-orc { grid-column: 2; }
+  .og-auto .og-ver { display: none; }
+  body.v3-cond .pt-w-banco { display: grid; grid-template-columns: minmax(260px, 1fr) 2fr; column-gap: 28px; row-gap: 8px; align-items: start; }
+  body.v3-cond .pt-w-banco > :not(.dg-svg) { grid-column: 1; }
+  body.v3-cond .pt-w-banco > .dg-svg { grid-column: 2; grid-row: 1 / span 4; max-height: 210px; align-self: center; }
+}
+@media (max-width: 1099px) {
+  .og-auto .og-lista, .og-auto .og-dica { display: none; }
+  .og-auto .og-corpo { grid-template-columns: 1fr !important; }
+  .og-auto .og-arco { max-width: 210px; }
+}

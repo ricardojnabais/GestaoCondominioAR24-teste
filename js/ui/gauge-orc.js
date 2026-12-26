@@ -93,7 +93,7 @@ export function cartao(sumario, execucao, ano, { classe = 'dh-card', extra = '',
     </button>`;
   }).join('');
   const dados = escHtml(JSON.stringify(itens.map(i => [i.nome, i.tipo, i.orcado, i.real])));
-  return `<section class="${classe} og ${compacto ? 'og-compacto' : ''} ${extra}" data-og="${dados}" data-og-marca="${marca}" ${rota ? `data-og-rota="${escHtml(rota)}"` : ''}>
+  return `<section class="${classe} og ${compacto === 'auto' ? 'og-auto' : compacto ? 'og-compacto' : ''} ${extra}" data-og="${dados}" data-og-marca="${marca}" ${rota ? `data-og-rota="${escHtml(rota)}"` : ''}>
     <div class="og-cab"><span class="og-tit">Orçamento ${escHtml(ano)} cumprido</span>
       <span class="og-leg"><i></i>esperado até hoje · ${marca}%</span></div>
     <div class="og-corpo">
@@ -113,11 +113,10 @@ export function cartao(sumario, execucao, ano, { classe = 'dh-card', extra = '',
           <div><span class="og-l3">Por gastar</span><strong class="og-v3">—</strong></div>
         </div>
       </div>
-      ${compacto ? '' : `<div class="og-lista" role="list">${linhas}</div>`}
+      ${compacto === true ? '' : `<div class="og-lista" role="list">${linhas}</div>`}
     </div>
-    ${compacto
-      ? (rota ? `<a class="og-ver" href="#" data-route="${escHtml(rota)}">Ver por rúbrica ›</a>` : '')
-      : `<div class="og-dica">${typeof matchMedia === 'function' && matchMedia('(hover: hover)').matches ? 'Passe o rato' : 'Toque'} numa linha para a ver no medidor</div>`}
+    ${compacto && rota ? `<a class="og-ver" href="#" data-route="${escHtml(rota)}">Ver por rúbrica ›</a>` : ''}
+    ${compacto === true ? '' : `<div class="og-dica">${typeof matchMedia === 'function' && matchMedia('(hover: hover)').matches ? 'Passe o rato' : 'Toque'} numa linha para a ver no medidor</div>`}
   </section>`;
 }
 

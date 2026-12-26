@@ -129,7 +129,7 @@ export async function render(container) {
           </a>
         </div>
 
-        <section class="pt-card pt-quotas pt-quotas-${estado.cls.replace('pt-status-', '')}">   <!-- v03.01 · widget 1: as minhas quotas -->
+        <section class="pt-card pt-w-quotas pt-quotas pt-quotas-${estado.cls.replace('pt-status-', '')}">   <!-- v03.01 · widget 1: as minhas quotas -->
           <div class="pt-status ${estado.cls}">
           <span class="pt-status-anel" title="${pagosAno} de 12 quotas de ${ano} pagas">${anel(pagosAno)}</span>
           <div>
@@ -154,10 +154,10 @@ export async function render(container) {
         </section>
 
 
-        ${resumoAno?.orcamento ? gaugeOrc.cartao(resumoAno.orcamento, resumoAno.execucao, ano, { classe: 'pt-card', compacto: true, rota: 'condomino/contas' }) : ''}
+        ${resumoAno?.orcamento ? gaugeOrc.cartao(resumoAno.orcamento, resumoAno.execucao, ano, { classe: 'pt-card pt-w-orc', compacto: 'auto', rota: 'condomino/contas' }) : ''}
 
         ${resumoAno ? `
-        <a class="pt-card pt-banco" data-route="condomino/contas" href="#">
+        <a class="pt-card pt-banco pt-w-banco" data-route="condomino/contas" href="#">
           <div class="pt-cap">Conta bancária do condomínio</div>
           <div class="pt-row"><span class="pt-big">${formatMoney(resumoAno.saldoBancario_centimos || 0)}</span><span class="pt-muted pt-mini">saldo atual</span></div>
           ${(resumoAno.saldoMensal || []).length > 1 ? dg.linhaSaldo(resumoAno.saldoMensal.map(p => ({ mes: p.mes, valor_centimos: p.saldo_centimos })), { largura: 520, altura: 120 }) : ''}

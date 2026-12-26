@@ -96,6 +96,7 @@ export function aplicar(path, container) {
     ['v3-side', 'v3-tab-a', 'v3-fab'].forEach(id => document.getElementById(id)?.remove());
     if (path !== 'condomino/comunicacoes') atalhoMensagens(container);
     sinalSeguro();
+    contadorTopo();
   }
 }
 
@@ -164,8 +165,9 @@ function barraInferior(id, tabs, ativo, comMais) {
     bar.id = id;
     bar.className = 'v3-tab v3-glass';
     bar.setAttribute('aria-label', 'Navegação');
-    bar.innerHTML = tabs.map(([r, ic, l]) => `<a href="#" data-r="${r}">${I[ic]}<span>${l}</span></a>`).join('')
-      + (comMais ? `<a href="#" data-mais>${I.mais}<span>Mais</span></a>` : '');
+    bar.innerHTML = (comMais ? '' : `<a href="#" class="v3-tab-logo" data-r="condomino/home" aria-label="Início"><img src="assets/logo-mark-azul.png" alt=""><b>AR24</b></a>`)
+      + tabs.map(([r, ic, l]) => `<a href="#" data-r="${r}">${I[ic]}<span>${l}</span></a>`).join('')
+      + (comMais ? `<a href="#" data-mais>${I.mais}<span>Mais</span></a>` : `<a href="#" class="v3-tab-msg" data-r="condomino/comunicacoes" aria-label="Mensagens">${I.msg}</a>`);
     document.body.appendChild(bar);
     bar.addEventListener('click', (e) => {
       const a = e.target.closest('a'); if (!a) return;
@@ -185,7 +187,7 @@ function barraInferior(id, tabs, ativo, comMais) {
       });
     }
   }
-  bar.querySelectorAll('a[data-r]').forEach(a => {
+  bar.querySelectorAll('a[data-r]:not(.v3-tab-logo)').forEach(a => {
     const on = a.dataset.r === ativo;
     a.classList.toggle('on', on);
     if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
@@ -207,6 +209,7 @@ async function atalhoMensagens(container) {
     const com = await import('../modules/comunicacoes.js');
     const n = await com.contagemNaoLidasCondomino(s?.tenantId);
     if (n > 0) { btn.insertAdjacentHTML('beforeend', `<b>${n > 9 ? '9+' : n}</b>`); btn.setAttribute('aria-label', `Mensagens, ${n} por ler`); }
+
   } catch (e) { /* sem contador */ }
 }
 
@@ -224,4 +227,17 @@ async function sinalSeguro() {
     eu.setAttribute('aria-label', precisa ? 'Eu · seguro da fração por rever' : 'Eu');
     eu.title = precisa ? 'O seguro da sua fração precisa de atenção' : '';
   } catch (e) { /* sem sinal */ }
+}
+
+// contador de mensagens por ler na barra de topo (computador)
+async function contadorTopo() {
+  const topo = document.querySelector('#v3-tab-c .v3-tab-msg');
+  if (!topo) return;
+  try {
+    const com = await import('../modules/comunicacoes.js');
+    const n = await com.contagemNaoLidasCondomino(auth.getSession()?.tenantId);
+    topo.querySelector('b')?.remove();
+    if (n > 0) topo.insertAdjacentHTML('beforeend', `<b>${n > 9 ? '9+' : n}</b>`);
+    topo.setAttribute('aria-label', n > 0 ? `Mensagens, ${n} por ler` : 'Mensagens');
+  } catch (e) { /* sem contador */ }
 }
