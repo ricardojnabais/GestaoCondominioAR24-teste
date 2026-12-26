@@ -95,6 +95,7 @@ export function aplicar(path, container) {
     barraInferior('v3-tab-c', TAB_COND, ativo, false);
     ['v3-side', 'v3-tab-a', 'v3-fab'].forEach(id => document.getElementById(id)?.remove());
     if (path !== 'condomino/comunicacoes') atalhoMensagens(container);
+    sinalSeguro();
   }
 }
 
@@ -207,4 +208,20 @@ async function atalhoMensagens(container) {
     const n = await com.contagemNaoLidasCondomino(s?.tenantId);
     if (n > 0) { btn.insertAdjacentHTML('beforeend', `<b>${n > 9 ? '9+' : n}</b>`); btn.setAttribute('aria-label', `Mensagens, ${n} por ler`); }
   } catch (e) { /* sem contador */ }
+}
+
+// ─────────────── portal · ponto vermelho no "Eu" se o seguro da fração precisar de atenção ───────────────
+async function sinalSeguro() {
+  const eu = document.querySelector('#v3-tab-c a[data-r="condomino/dados"]');
+  if (!eu) return;
+  try {
+    const s = auth.getSession();
+    const [store, seguros] = await Promise.all([import('../store/local-store.js'), import('../modules/seguros.js')]);
+    const t = await store.getDoc('tenants', s?.tenantId);
+    const est = t ? seguros.situacaoFracao(t).estado : 'ok';
+    const precisa = est !== 'ok';
+    eu.classList.toggle('v3-ponto', precisa);
+    eu.setAttribute('aria-label', precisa ? 'Eu · seguro da fração por rever' : 'Eu');
+    eu.title = precisa ? 'O seguro da sua fração precisa de atenção' : '';
+  } catch (e) { /* sem sinal */ }
 }

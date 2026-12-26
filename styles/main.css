@@ -4430,3 +4430,6 @@ body.v3-admin .btn-home-circle { display: none; }
 .pt-banco-rd span { background: #F4F7FB; border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; }
 .pt-banco-rd small { font-size: 11px; color: var(--text-muted); font-weight: 600; }
 .pt-banco-rd b { font-size: 15px; font-variant-numeric: tabular-nums; }
+/* v03.01 · ponto vermelho no "Eu" (seguro da fração em falta / a expirar / expirado) */
+.v3-tab a.v3-ponto { position: relative; }
+.v3-tab a.v3-ponto::after { content: ""; position: absolute; top: 5px; right: calc(50% - 16px); width: 9px; height: 9px; border-radius: 50%; background: #E11D48; border: 2px solid #fff; }
