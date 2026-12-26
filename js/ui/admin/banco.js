@@ -120,16 +120,13 @@ async function renderAll() {
   const ast = marco ? '*' : '';
   containerRef.querySelector('#saldo-resumo').innerHTML = `
     ${contasHtml}
-    <div class="bank-summary">
-      <div class="bs-lbl">${anoCorrente ? `Saldo atual · ${ano}` : `Saldo a 31/12/${ano}`}</div>
-      <div class="bs-value">${formatMoney(saldo)}</div>
-      <div class="bs-parts">
-        <div><span class="bs-part-lbl">Saldo inicial a 1 de janeiro${ast}</span><span class="bs-part-val">${formatMoney(saldoInicial)}${saldoInicialEstimado ? ' <small title="Transitado do saldo calculado do ano anterior · fica definitivo no Fecho de Exercício">(provisório)</small>' : ''}</span></div>
-        <div><span class="bs-part-lbl">Entradas${ast}</span><span class="bs-part-val rec">+ ${formatMoney(receitas)}</span></div>
-        <div><span class="bs-part-lbl">Saídas${ast}</span><span class="bs-part-val desp">− ${formatMoney(despesas)}</span></div>
-      </div>
-      ${marco ? `<div class="bs-marco-hint">* Valores apenas posteriores a ${formatDate(marco.dataInicio)} (início de gestão na app). O saldo inicial é o saldo nessa data.</div>` : ''}
+    <div class="bank-totals bank-totals-ano">
+      <div class="bt-item"><div class="bt-lbl">Saldo inicial${ast}</div><div class="bt-val">${formatMoney(saldoInicial)}${saldoInicialEstimado ? ' <small title="Transitado do saldo calculado do ano anterior · fica definitivo no Fecho de Exercício">(provisório)</small>' : ''}</div></div>
+      <div class="bt-item"><div class="bt-lbl">Entradas${ast}</div><div class="bt-val pos">+${formatMoney(receitas)}</div></div>
+      <div class="bt-item"><div class="bt-lbl">Saídas${ast}</div><div class="bt-val neg">−${formatMoney(despesas)}</div></div>
+      <div class="bt-item"><div class="bt-lbl">${anoCorrente ? 'Saldo atual' : `Saldo a 31/12/${ano}`}</div><div class="bt-val"><strong>${formatMoney(saldo)}</strong></div></div>
     </div>
+    ${marco ? `<p class="bt-nota">* Só movimentos desde ${formatDate(marco.dataInicio)} (início da gestão na app). O saldo inicial é o saldo nessa data.</p>` : ''}
   `;
 
   // Listener do botão de saldo real
@@ -159,24 +156,6 @@ async function renderAll() {
 
   const rowsHtml = movimentos.map(m => buildRow(m)).join('');
   containerRef.querySelector('#banco-lista').innerHTML = `
-    <div class="bank-totals">
-      <div class="bt-item">
-        <div class="bt-lbl">Saldo inicial</div>
-        <div class="bt-val">${formatMoney(saldoInicial)}</div>
-      </div>
-      <div class="bt-item">
-        <div class="bt-lbl">Entradas</div>
-        <div class="bt-val pos">+${formatMoney(receitas)}</div>
-      </div>
-      <div class="bt-item">
-        <div class="bt-lbl">Saídas</div>
-        <div class="bt-val neg">−${formatMoney(despesas)}</div>
-      </div>
-      <div class="bt-item">
-        <div class="bt-lbl">Saldo actual</div>
-        <div class="bt-val"><strong>${formatMoney(saldo)}</strong></div>
-      </div>
-    </div>
     <div class="movements">${rowsHtml}</div>
   `;
 

@@ -333,3 +333,43 @@ export async function resumoPorCondomino(anoCorrente = new Date().getFullYear())
   return [...out.values()].map(e => ({ ...e, totalAtraso: e.quotas + e.dividas + e.planos + e.acordo }))
     .sort((a, b) => b.totalAtraso - a.totalAtraso || String(a.fraction).localeCompare(String(b.fraction), 'pt'));
 }
+
+/**
+ * v03.01 · Publica, na cópia de cada condómino, os seus valores em aberto com descrição
+ * (a mesma conta do Início do admin), para o portal mostrar o mesmo total e o detalhe.
+ * Chamado ao publicar o resumo do portal (Início do admin, depois de registar pagamentos).
+ */
+export async function publicarEmAbertoPortal(anoCorrente = new Date().getFullYear()) {
+  const ano = String(anoCorrente);
+  const mesAtual = currentMonthRef();
+  const tenants = (await store.listDocs('tenants')).filter(t => !t.inativoEm);
+  const itens = new Map(tenants.map(t => [t.id, []]));
+  const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  for (const a of await emAberto.quotasAtrasoAnoCorrente(Number(ano))) {
+    if (!(a.totalEmFalta > 0)) continue;
+    itens.get(a.tenantId)?.push({ tipo: 'quotas', descricao: `Quotas de ${ano} em atraso`, detalhe: (a.mesesFalta || []).map(m => MES[m - 1]).join(', '), valor_centimos: a.totalEmFalta });
+  }
+  for (const d of await emAberto.dividasArrastadas(Number(ano))) {
+    itens.get(d.tenantId)?.push({ tipo: d.calculada ? 'quotas' : 'divida', descricao: d.origem || 'Dívida de anos anteriores', detalhe: d.detalhe || '', valor_centimos: d.valor_centimos || 0 });
+  }
+  const planos = new Map((await store.listDocs('planos')).filter(p => p.estado === 'ativo').map(p => [p.id, p]));
+  const porPlano = new Map();
+  for (const p of await store.listDocs('prestacoes')) {
+    const pl = planos.get(p.planoId);
+    if (!pl || !itens.has(p.tenantId) || p.estado === 'paga' || p.estado === 'cancelada' || p.acordoId) continue;
+    if ((p.mesReferencia || '') >= mesAtual) continue;   // só prestações já vencidas
+    const falta = prestacoes.emFalta(p);
+    if (falta <= 0) continue;
+    const k = p.tenantId + '|' + pl.id;
+    const e = porPlano.get(k) || { tenantId: p.tenantId, tipo: pl.tipo === 'acordo' ? 'acordo' : 'plano', descricao: pl.tipo === 'acordo' ? 'Acordo de pagamento · prestações em atraso' : `${pl.nome || pl.descricao || 'Plano'} · prestações em atraso`, valor_centimos: 0, n: 0 };
+    e.valor_centimos += falta; e.n++;
+    porPlano.set(k, e);
+  }
+  for (const e of porPlano.values()) itens.get(e.tenantId).push({ tipo: e.tipo, descricao: e.descricao, detalhe: e.n === 1 ? '1 prestação' : `${e.n} prestações`, valor_centimos: e.valor_centimos });
+  let gravados = 0;
+  for (const [tid, lista] of itens) {
+    const total = lista.reduce((s, i) => s + i.valor_centimos, 0);
+    if (await store.gravarEmAbertoCondomino(ano, tid, { total_centimos: total, itens: lista })) gravados++;
+  }
+  return gravados;
+}

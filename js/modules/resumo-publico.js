@@ -94,6 +94,9 @@ export async function publicar(ano = String(new Date().getFullYear())) {
   } catch (e) { erros.push('config: ' + (e.code || e.message)); }
   estadoUltimaPublicacao = { em: new Date().toISOString(), ano: a, ok: gravado > 0, erros };
   if (!gravado) throw new Error('Não foi possível gravar o resumo do portal (' + erros.join(' · ') + ')');
+  // v03.01 · valores em aberto de cada condómino, na sua cópia privada (o portal mostra o mesmo que o admin)
+  try { await (await import('./contas-abertas.js')).publicarEmAbertoPortal(Number(a)); }
+  catch (e) { console.warn('[resumo] valores em aberto por condómino:', e?.message || e); }
   return resumo;
 }
 

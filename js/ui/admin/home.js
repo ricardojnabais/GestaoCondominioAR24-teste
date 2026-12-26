@@ -9,7 +9,6 @@ import * as saldoBanco from '../../modules/saldo-banco.js';
 import * as analise from '../../modules/analise.js';
 import * as comunicacoes from '../../modules/comunicacoes.js';
 import * as modalRP from '../modal-registar-pagamento.js';
-import * as modalND from '../modal-nova-despesa.js';
 import { icon } from '../icons.js';
 import { formatMoney, formatDate } from '../../utils/format.js';
 import * as orcamento from '../../modules/orcamento.js';
@@ -187,16 +186,17 @@ async function refreshSaldo(container, naoLidas = 0) {
   // v2.28.34 · "Em atraso" inclui quotas, dívidas antigas, planos e acordos (igual ao quadro por condómino)
   const nAtraso = abertos?.length ? abertos.filter(a => a.totalAtraso > 0).length : atrasos.length;
   const totalAtrasoGeral = abertos?.length ? abertos.reduce((s, a) => s + a.totalAtraso, 0) : totalFalta;
-  const marca = dg.pctAnoDecorrido(year);
-  const orcOk = orcSum && orcSum.estado === 'aprovado' && orcSum.despesas?.orcado > 0;
-  const pctDesp = orcOk ? Math.round(orcSum.despesas.realizado / orcSum.despesas.orcado * 100) : null;
+  // v03.01 · mesma divisão em todo o lado: quotas (do ano e de anos anteriores) | planos e acordos
+  const somaAb = k => (abertos || []).reduce((s, a) => s + (a[k] || 0), 0);
+  const quotasAb = somaAb('quotas') + somaAb('dividas'), planosAb = somaAb('planos') + somaAb('acordo');
+  const partesAtraso = planosAb > 0 ? `quotas ${formatMoney(quotasAb)} + planos ${formatMoney(planosAb)}` : '';
 
   // ── Precisa de atenção
   const itens = [];
   if (atrasos.length) {
     itens.push({ cor: 'red', route: 'admin/avisos', icone: 'alerta',
-      titulo: `${atrasos.length} fraç${atrasos.length > 1 ? 'ões' : 'ão'} em atraso · ${formatMoney(totalFalta)}`,
-      sub: `${atrasos.slice(0, 3).map(a => a.fraction).join(' · ')}${atrasos.length > 3 ? '…' : ''} · enviar aviso` });
+      titulo: `Quotas em atraso · ${formatMoney(totalFalta)}`,
+      sub: `${atrasos.slice(0, 3).map(a => a.fraction).join(' · ')}${atrasos.length > 3 ? '…' : ''} · inclui anos anteriores · enviar aviso` });
   }
   if (comQuota && pagasMes < comQuota && hoje.getDate() <= 8) {
     itens.push({ cor: 'gray', route: 'admin/quotas', icone: 'plano',
@@ -281,13 +281,10 @@ async function refreshSaldo(container, naoLidas = 0) {
     <div class="dh-card dh-strip">
       <a href="#" data-route="admin/quotas"><span class="dh-lbl">Em atraso</span>
         <div class="dh-num ${nAtraso ? 'red' : ''}">${nAtraso ? `${nAtraso} fraç${nAtraso > 1 ? 'ões' : 'ão'}` : 'Ninguém'}</div>
-        <div class="dh-mut">${nAtraso ? formatMoney(totalAtrasoGeral) + ' em falta' : 'tudo em dia'}</div></a>
+        <div class="dh-mut">${nAtraso ? formatMoney(totalAtrasoGeral) + ' em falta' + (partesAtraso ? ` · ${partesAtraso}` : '') : 'tudo em dia'}</div></a>
       <a href="#" data-route="admin/quotas"><span class="dh-lbl">${MESES_LONGO[hoje.getMonth()]}</span>
         <div class="dh-num">${pagasMes} / ${comQuota}</div>
         <div class="dh-mut">quotas pagas · prazo dia 8</div></a>
-      <a href="#" data-route="admin/analise"><span class="dh-lbl">Orçamento · despesas</span>
-        <div class="dh-num">${pctDesp !== null ? pctDesp + '%' : '—'}</div>
-        <div class="dh-mut">${pctDesp !== null ? `${dg.eur0(orcSum.despesas.realizado)} de ${dg.eur0(orcSum.despesas.orcado)} · esperado ${marca}%` : 'sem orçamento aprovado'}</div></a>
     </div>
     ${gaugeOrc.cartao(orcSum, orcExec, year, { extra: 'dh-orc' })}
     ${blocoAbertos(abertos)}
@@ -304,12 +301,6 @@ async function refreshSaldo(container, naoLidas = 0) {
     <section class="dh-card dh-aten">
       <span class="dh-lbl">Precisa de atenção</span>
       <div class="ck-alerts">${atencao}</div>
-      <span class="dh-lbl" style="margin-top:6px">Atalhos</span>
-      <div class="dh-atalhos">
-        <button class="btn primary" data-action="registar-pagamento">+ Quota</button>
-        <button class="btn" data-action="nova-despesa">+ Despesa</button>
-        <button class="btn" data-route="admin/recibos">Recibos</button>
-      </div>
       <div id="ck-portal" class="ck-portal" style="text-align:left">${portalAntes || 'A atualizar o portal dos condóminos…'}</div>
     </section>
   `;
@@ -328,10 +319,6 @@ async function refreshSaldo(container, naoLidas = 0) {
     e.preventDefault();
     modalRP.open({ tenantId: b.dataset.pagar, onSuccess: () => { refreshSaldo(container, naoLidas); resumoPublico.publicarAtual().catch(() => {}); } });
   }));
-  el.querySelector('[data-action="registar-pagamento"]')?.addEventListener('click', () =>
-    modalRP.open({ onSuccess: () => { refreshSaldo(container, naoLidas); resumoPublico.publicarAtual().catch(() => {}); } }));
-  el.querySelector('[data-action="nova-despesa"]')?.addEventListener('click', () =>
-    modalND.open({ onSuccess: () => { refreshSaldo(container, naoLidas); resumoPublico.publicarAtual().catch(() => {}); } }));
 }
 
 /** v2.28.34 · Valores em aberto por condómino (quotas, dívidas antigas, planos, acordos). */
@@ -341,7 +328,7 @@ function blocoAbertos(abertos) {
   const total = comDivida.reduce((s, a) => s + a.totalAtraso, 0);
   const partes = (a) => [
     a.quotas ? `Quotas ${formatMoney(a.quotas)}` : '',
-    a.dividas ? `Dívidas antigas ${formatMoney(a.dividas)}` : '',
+    a.dividas ? `Quotas de anos anteriores ${formatMoney(a.dividas)}` : '',
     a.planos ? `Planos ${formatMoney(a.planos)}` : '',
     a.acordo ? `Acordo ${formatMoney(a.acordo)}` : '',
   ].filter(Boolean).join(' · ');

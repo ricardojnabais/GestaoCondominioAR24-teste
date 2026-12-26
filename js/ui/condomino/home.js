@@ -96,10 +96,19 @@ export async function render(container) {
     return `<svg viewBox="0 0 54 54" width="58" height="58" aria-hidden="true"><circle cx="27" cy="27" r="22" fill="none" stroke="currentColor" stroke-opacity=".18" stroke-width="6"/><circle cx="27" cy="27" r="22" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 27 27)"/><text x="27" y="31" text-anchor="middle" font-size="12" font-weight="800" fill="currentColor" stroke="none">${n}/12</text></svg>`;
   };
 
+  // v03.01 · valores em aberto publicados pela administração (mesma conta do admin: quotas,
+  // dívidas de anos anteriores, planos e acordos). Sem publicação, fica a conta local das quotas.
+  let publicado = null;
+  try { publicado = await store.lerMeuEmAberto(ano); } catch (e) { /* ainda não publicado */ }
+  const itensAberto = publicado?.itens || [];
+  if (publicado) totalAtraso = publicado.total_centimos || 0;
+
   let estado;
   if (totalAtraso > 0) {
     estado = { cls: 'pt-status-red', icone: '!', titulo: `Tem ${formatMoney(totalAtraso)} em atraso`,
-      sub: 'Veja os meses em falta em "A minha conta".' };
+      sub: itensAberto.length > 1 || (itensAberto[0] && itensAberto[0].tipo !== 'quotas')
+        ? `<ul class="pt-aberto">${itensAberto.map(i => `<li><span>${escapeHtml(i.descricao)}${i.detalhe ? ` <small>· ${escapeHtml(i.detalhe)}</small>` : ''}</span><b>${formatMoney(i.valor_centimos)}</b></li>`).join('')}</ul>`
+        : 'Veja os meses em falta em "A minha conta".' };
   } else if (totalAPagamento > 0) {
     estado = { cls: 'pt-status-amber', icone: '€', titulo: 'Quota do mês por pagar',
       sub: `${formatMoney(totalAPagamento)} · pode pagar até dia 8.` };

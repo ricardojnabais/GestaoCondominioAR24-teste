@@ -3,6 +3,9 @@
 Cada versão indica se mexeu em **regras** (Firestore), **autenticação** ou **dados pessoais**.
 
 ## v03.01 · V3 (em teste desde 24/12/2026; produção logo após o fecho de 2026)
+- **Valores em atraso iguais no admin e no portal (26/12):** o Início do admin divide sempre em "quotas" (do ano e de anos anteriores) e "planos" (ex.: 346,95 € = quotas 185,00 € + planos 161,95 €); "Precisa de atenção" diz "Quotas em atraso". Ao publicar o resumo, cada condómino recebe na sua cópia privada (`meta/quotasAAAA_{id}`, que só ele e o admin leem; regras sem alterações) o total e o detalhe do que está em atraso. O portal mostra o mesmo total do admin com a lista (quotas de 2025, prestações da reparação do elevador…).
+- **Situação bancária:** sai o cartão azul repetido; ficam as contas BPI e uma linha com saldo inicial, entradas, saídas e saldo atual (com a nota "desde 27/05/2026").
+- **Início do admin:** saem os "Atalhos" (o registo de pagamento fica no botão + e nos cabeçalhos de Quotas e Recibos) e o indicador "Orçamento · despesas", que repetia o medidor.
 - **Visual "vidro claro"** em toda a app (`js/ui/shell.js` + secção V3 de `styles/main.css`): fundo claro com manchas suaves, cabeçalho e barras em vidro (cartões opacos com "Reduzir transparência").
   - **Admin no PC:** menu lateral fixo com pesquisa (⌘K/Ctrl+K), grupos, sessão e versão; cabeçalho azul antigo deixa de aparecer.
   - **Admin no telemóvel:** barra inferior Início · Quotas · Despesas · Recibos · Mais (menu completo em folha de baixo) e botão + (Registar pagamento).
