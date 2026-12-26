@@ -24,6 +24,7 @@ import { escHtml } from '../../utils/html.js';
 import * as motion from '../motion.js';
 import * as gaugeOrc from '../gauge-orc.js';
 import * as dialogo from '../dialogo.js';
+import * as exercicio from '../../modules/exercicio.js';
 
 export async function render(container) {
   const session = auth.getSession();
@@ -63,6 +64,11 @@ export async function render(container) {
     const feitas = await migracoes.correrPendentes(operatorName);
     for (const f of feitas) avisarMigracao(f);
   } catch (e) { console.warn('[home] migrações:', e); }
+  // v03.01 · regra de 1 de janeiro: sem orçamento aprovado, quotas do ano = as do ano anterior (provisórias)
+  try {
+    const r = await exercicio.garantirQuotasProvisorias(new Date().getFullYear(), operatorName);
+    if (r.copiadas) console.log('[quotas] provisórias definidas:', r.copiadas);
+  } catch (e) { console.warn('[home] quotas provisórias:', e); }
   // v2.28.38 · privacidade: dados privados fora de meta/config e cópias do ledger por condómino
   try {
     const { sincronizarPrivacidade } = await import('../../store/local-store.js');

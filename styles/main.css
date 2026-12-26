@@ -4474,3 +4474,4 @@ body.v3-admin .btn-home-circle { display: none; }
 /* v03.01 · Situação bancária: uma só linha com os 4 valores do ano */
 .bank-totals-ano { margin-top: 14px; }
 .bt-nota { margin: 8px 2px 18px; font-size: 12.5px; color: var(--text-muted); }
+.pt-pend { margin: -2px 0 8px; font-size: 12.5px; color: #92400E; }

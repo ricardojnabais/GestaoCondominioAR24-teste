@@ -113,7 +113,7 @@ async function renderTable() {
   if (avisoEl) {
     const prov = await exercicio.quotasSaoProvisorias(ano).catch(() => false);
     avisoEl.innerHTML = prov
-      ? `<div class="q-aviso-prov">Quotas de ${ano} <strong>provisórias</strong> (iguais às de ${Number(ano) - 1}) até a assembleia aprovar o orçamento. Ao aprovar, escolhes se a quota nova é retroativa a janeiro ou só a partir de um mês.</div>`
+      ? `<div class="q-aviso-prov">Quotas de ${ano} <strong>pendentes de aprovação na assembleia</strong>: até lá ficam iguais às de ${Number(ano) - 1}. Ao aprovar o orçamento, escolhes se a quota nova é retroativa a janeiro ou só a partir de um mês.</div>`
       : '';
   }
   const months = monthsOfYear(ano);

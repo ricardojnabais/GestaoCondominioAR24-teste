@@ -117,6 +117,13 @@ export async function render(container) {
       sub: ultimoPago ? `Quotas pagas até ${nomeMes(parseInt(ultimoPago.slice(5, 7), 10)).toLowerCase()} de ${ultimoPago.slice(0, 4)}` : 'Sem quotas em falta' };
   }
 
+  // v03.01 · quota do ano ainda por aprovar em assembleia (igual à do ano anterior até lá)
+  let quotaPendente = false;
+  if (proximo) {
+    const y = proximo.mes.slice(0, 4);
+    const cfg = await store.getDoc('meta', 'config').catch(() => null);
+    quotaPendente = !!cfg?.quotasProvisorias?.[y] || !tenant?.rentByYear?.[y];
+  }
   const primeiroNome = (tenantName || '').split(' ')[0];
   const refPag = proximo ? `${fraction} · ${nomeMes(parseInt(proximo.mes.slice(5, 7), 10))} ${proximo.mes.slice(0, 4)}` : '';
 
@@ -153,6 +160,7 @@ export async function render(container) {
           <div class="pt-prox">
           <div class="pt-cap">Próximo pagamento</div>
           <div class="pt-row"><span class="pt-strong">Quota de ${nomeMes(parseInt(proximo.mes.slice(5, 7), 10)).toLowerCase()}</span><span class="pt-big">${formatMoney(proximo.valor)}</span></div>
+          ${quotaPendente ? `<div class="pt-pend">Valor igual ao de ${Number(proximo.mes.slice(0, 4)) - 1}, pendente de aprovação na assembleia de condóminos.</div>` : ''}
           <div class="pt-txt">Pagar até <strong>8 de ${nomeMes(parseInt(proximo.mes.slice(5, 7), 10)).toLowerCase()}</strong> por transferência:</div>
           <div class="pt-iban">
             <span><span class="pt-cap2">IBAN</span><span class="pt-iban-v">${escapeHtml(iban)}</span></span>

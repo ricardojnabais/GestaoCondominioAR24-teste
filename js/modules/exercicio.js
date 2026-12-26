@@ -129,6 +129,22 @@ export async function definirQuotasProvisorias(anoNovo, anoBase, operador) {
   return { copiadas };
 }
 
+/**
+ * v03.01 · Regra permanente (decisão do Ricardo, 26/12/2026): a 1 de janeiro, enquanto a assembleia
+ * não aprovar o orçamento do ano, a quota de cada fração é a do ano anterior, marcada como
+ * provisória ("pendente de aprovação na assembleia"). Não mexe em frações que já têm quota no ano.
+ * Chamado ao abrir o Início do admin e ao fechar o exercício anterior. Idempotente.
+ * @returns {Promise<{copiadas:number}>}
+ */
+export async function garantirQuotasProvisorias(ano = new Date().getFullYear(), operador = null) {
+  const a = String(ano), base = String(Number(ano) - 1);
+  const orcs = await store.listDocs('orcamentos');
+  if (orcs.some(o => String(o.ano) === a && o.estado === 'aprovado')) return { copiadas: 0 };
+  const tenants = (await store.listDocs('tenants')).filter(t => !t.inativoEm);
+  if (!tenants.some(t => !t.rentByYear?.[a] && t.rentByYear?.[base])) return { copiadas: 0 };
+  return definirQuotasProvisorias(a, base, operador || 'automático (regra de 1 de janeiro)');
+}
+
 export async function quotasSaoProvisorias(ano) {
   const c = await config();
   return !!c?.quotasProvisorias?.[String(ano)];
@@ -209,13 +225,15 @@ export async function prepararFecho(ano) {
       texto: anoTerminou ? `O ano ${a} terminou.` : `O fecho só pode ser gravado a partir de 1/1/${seg} (podes ver a pré-visualização).` },
     { id: 'aberto', ok: !jaFechado, bloqueia: true,
       texto: jaFechado ? `O exercício ${a} já está fechado.` : `O exercício ${a} está aberto.` },
-    { id: 'quotas', ok: semQuota.length === 0, bloqueia: true,
+    // v03.01 · sem quota no ano seguinte, o fecho copia as de `a` como provisórias (regra permanente)
+    { id: 'quotas', ok: semQuota.length === 0 || (!orcAprovado && semQuota.every(t => t.rentByYear?.[a])), bloqueia: true,
       texto: semQuota.length === 0
         ? `Quota ${seg} definida para as ${tenants.length} frações` +
-          (orcAprovado ? ' (orçamento aprovado).' : provisorias ? ' (PROVISÓRIAS até à assembleia).' : '.')
-        : `Falta quota ${seg} em ${semQuota.length} fração(ões): ${semQuota.map(t => t.fraction).join(', ')}. ` +
-          `Usa "Quotas provisórias" (copia as de ${a}) ou aprova o orçamento ${seg}.`,
-      acao: semQuota.length ? 'provisorias' : null },
+          (orcAprovado ? ' (orçamento aprovado).' : provisorias ? ` (iguais às de ${a}, pendentes de aprovação na assembleia).` : '.')
+        : !orcAprovado && semQuota.every(t => t.rentByYear?.[a])
+          ? `Quotas ${seg}: ao fechar ficam iguais às de ${a}, pendentes de aprovação na assembleia (regra automática).`
+          : `Falta quota ${seg} em ${semQuota.length} fração(ões) sem quota em ${a}: ${semQuota.filter(t => !t.rentByYear?.[a]).map(t => t.fraction).join(', ')}. Define-a em Condóminos.`,
+      acao: null },
     { id: 'saldoBPI', ok: scDezembro, bloqueia: true,
       texto: scDezembro
         ? `Saldo real BPI registado (${sc.data}): ${eur(sc.total_centimos)}.`
@@ -261,6 +279,7 @@ export async function executarFecho(ano, operador) {
   }
   const a = p.ano, seg = p.anoSeguinte;
   const agora = new Date().toISOString();
+  if (p.quotas.semQuota.length && !p.quotas.orcAprovado) await definirQuotasProvisorias(seg, a, operador);
 
   // 4. Arquivar · retrato imutável (escrito primeiro: se algo falhar depois, o retrato existe)
   const tenants = await store.listDocs('tenants');
