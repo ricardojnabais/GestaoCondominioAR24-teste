@@ -11,15 +11,15 @@ import * as router from '../router.js';
 import * as receipts from '../../modules/receipts.js';
 import * as quotasLedger from '../../modules/quotas-ledger.js';
 import * as emAberto from '../../modules/em-aberto.js';
-import * as reunioes from '../../modules/reunioes.js';
-import * as seguros from '../../modules/seguros.js';
-import * as segUI from '../seguro-ui.js';
 import * as comunicacoes from '../../modules/comunicacoes.js';
 import * as condominioInfo from '../../modules/condominio-info.js';
 
 import { formatMoney, formatDate, currentMonthRef, monthsOfYear } from '../../utils/format.js';
 import { escHtml } from '../../utils/html.js';
 import * as motion from '../motion.js';
+import * as gaugeOrc from '../gauge-orc.js';
+import * as dg from '../dash-graficos.js';
+import * as resumoPublico from '../../modules/resumo-publico.js';
 import * as dialogo from '../dialogo.js';
 
 
@@ -38,13 +38,9 @@ export async function render(container) {
   const ano = new Date().getFullYear().toString();
   const quotaMensal = tenant?.rentByYear?.[ano] || 0;
   const naoLidas = await comunicacoes.contagemNaoLidasCondomino(tenantId);
-  // v2.28.26 · assembleia publicada (convocatória / orçamento proposto / resultados)
-  let asm = null;
-  try { asm = await reunioes.lerPublico(); } catch (e) { /* sem assembleia */ }
-  const asmVisivel = asm && (asm.convocatoria || asm.orcamento || asm.resultados || asm.ata);
-  // v2.28.36 · seguro da própria fração (o do condomínio está em Prédio · v03.01)
-  const meuSeguro = seguros.situacaoFracao(tenant);
-  const meuApolices = [...(tenant?.seguros || [])].sort((a, b) => (a.objeto === 'recheio') - (b.objeto === 'recheio'));
+  // v03.01 · resumo do prédio (números agregados publicados pela administração)
+  let resumoAno = null;
+  try { resumoAno = await resumoPublico.ler(ano); } catch (e) { /* ainda sem resumo publicado */ }
 
   // KPIs pessoais
   const saldo = await receipts.saldoCondomino(tenantId);
@@ -112,10 +108,6 @@ export async function render(container) {
       sub: ultimoPago ? `Quotas pagas até ${nomeMes(parseInt(ultimoPago.slice(5, 7), 10)).toLowerCase()} de ${ultimoPago.slice(0, 4)}` : 'Sem quotas em falta' };
   }
 
-  // Última mensagem
-  let ultima = null;
-  // v2.28.40 · no Início só aparecem mensagens por ler; as outras ficam no histórico
-  try { ultima = (await comunicacoes.listarParaCondomino(tenantId)).find(c => comunicacoes.isNaoLidaPor(c, tenantId) && !comunicacoes.ehHistorico(c, tenantId)) || null; } catch (e) { /* sem mensagens */ }
   const primeiroNome = (tenantName || '').split(' ')[0];
   const refPag = proximo ? `${fraction} · ${nomeMes(parseInt(proximo.mes.slice(5, 7), 10))} ${proximo.mes.slice(0, 4)}` : '';
 
@@ -137,7 +129,8 @@ export async function render(container) {
           </a>
         </div>
 
-        <section class="pt-card pt-status ${estado.cls}">
+        <section class="pt-card pt-quotas pt-quotas-${estado.cls.replace('pt-status-', '')}">   <!-- v03.01 · widget 1: as minhas quotas -->
+          <div class="pt-status ${estado.cls}">
           <span class="pt-status-anel" title="${pagosAno} de 12 quotas de ${ano} pagas">${anel(pagosAno)}</span>
           <div>
             <div class="pt-cap" style="margin-bottom:2px">A sua situação · ${ano}</div>
@@ -146,10 +139,9 @@ export async function render(container) {
             ${ultimoRecibo ? `<a class="pt-status-rec" data-route="condomino/conta" href="#">Último recibo: n.º ${escHtml(ultimoRecibo.recibo_numero || ultimoRecibo.numero || '')} · ${formatDate(ultimoRecibo.data)} · ${formatMoney(ultimoRecibo.valor_centimos || 0)} ›</a>` : ''}
             ${saldo > 0 ? `<div class="pt-status-s">Tem ${formatMoney(saldo)} de saldo a seu favor.</div>` : ''}
           </div>
-        </section>
-
-        ${proximo ? `
-        <section class="pt-card">
+          </div>
+          ${proximo ? `
+          <div class="pt-prox">
           <div class="pt-cap">Próximo pagamento</div>
           <div class="pt-row"><span class="pt-strong">Quota de ${nomeMes(parseInt(proximo.mes.slice(5, 7), 10)).toLowerCase()}</span><span class="pt-big">${formatMoney(proximo.valor)}</span></div>
           <div class="pt-txt">Pagar até <strong>8 de ${nomeMes(parseInt(proximo.mes.slice(5, 7), 10)).toLowerCase()}</strong> por transferência:</div>
@@ -158,33 +150,24 @@ export async function render(container) {
             <button class="pt-btn" id="copy-iban">Copiar</button>
           </div>
           <div class="pt-txt pt-muted">Na descrição da transferência escreva: <strong>${escapeHtml(refPag)}</strong></div>
-        </section>` : ''}
+          </div>` : ''}
+        </section>
 
 
-        ${asmVisivel ? `
-        <a class="pt-card pt-msg" data-route="condomino/assembleia" href="#" style="border-color:#C7D2FE">
-          <div class="pt-cap" style="color:#1E54C7">${asm.resultados ? 'Assembleia realizada' : 'Assembleia de condóminos'}</div>
-          <div class="pt-strong">${formatDate(asm.data)} · ${escapeHtml(asm.hora || '')} · ${escapeHtml(asm.local || '')}</div>
-          <div class="pt-txt">${asm.resultados ? 'Veja os resultados das votações' + (asm.ata ? ' e a ata' : '') + '.' : (asm.orcamento ? 'Ordem de trabalhos e orçamento proposto para ' + escapeHtml(asm.orcamento.ano) + '.' : 'Ordem de trabalhos.')}</div>
-          <span class="pt-link">Ver ›</span>
-        </a>` : ''}
+        ${resumoAno?.orcamento ? gaugeOrc.cartao(resumoAno.orcamento, resumoAno.execucao, ano, { classe: 'pt-card', compacto: true, rota: 'condomino/contas' }) : ''}
 
-        ${meuSeguro.estado !== 'ok' ? `
-        <a class="pt-card pt-msg seg-aviso" data-route="condomino/dados" href="#">
-          <div class="pt-cap">Seguro da sua fração</div>
-          <div class="pt-row"><span class="pt-strong">${meuApolices.length ? 'Apólice a rever' : 'Apólice por indicar'}</span>${segUI.chip(meuSeguro.estado)}</div>
-          <div class="pt-txt">O seguro contra incêndio é obrigatório (art. 1429.º do Código Civil).</div>
-          <span class="pt-link">${meuApolices.length ? 'Atualizar a apólice ›' : 'Indicar a minha apólice ›'}</span>
-        </a>` : ''}
-
-
-        ${ultima ? `
-        <a class="pt-card pt-msg" data-route="condomino/comunicacoes" href="#">
-          <div class="pt-cap">Mensagem nova</div>
-          <div class="pt-strong">${escapeHtml(ultima.assunto || 'Mensagem')}</div>
-          <div class="pt-txt">${escapeHtml(String(ultima.mensagem || '').slice(0, 140))}${String(ultima.mensagem || '').length > 140 ? '…' : ''}</div>
-          <span class="pt-link">Ler mensagem ›</span>
-        </a>` : ''}
+        ${resumoAno ? `
+        <a class="pt-card pt-banco" data-route="condomino/contas" href="#">
+          <div class="pt-cap">Conta bancária do condomínio</div>
+          <div class="pt-row"><span class="pt-big">${formatMoney(resumoAno.saldoBancario_centimos || 0)}</span><span class="pt-muted pt-mini">saldo atual</span></div>
+          ${(resumoAno.saldoMensal || []).length > 1 ? dg.linhaSaldo(resumoAno.saldoMensal.map(p => ({ mes: p.mes, valor_centimos: p.saldo_centimos })), { largura: 520, altura: 120 }) : ''}
+          <div class="pt-banco-rd">
+            <span><small>Receitas ${ano}</small><b>${formatMoney(resumoAno.orcamento?.receitas?.realizado ?? resumoAno.receitasYTD_centimos ?? 0)}</b></span>
+            <span><small>Despesas ${ano}</small><b>${formatMoney(resumoAno.despesasYTD_centimos || 0)}</b></span>
+          </div>
+          <span class="pt-link">Contas do prédio ›</span>
+        </a>` : `
+        <section class="pt-card"><div class="pt-cap">Contas do prédio</div><div class="pt-txt pt-muted">O resumo do prédio aparece quando a administração abrir a app.</div></section>`}
 
         <div class="pt-foot">Quota mensal ${formatMoney(quotaMensal)} · ${tenant?.permilage || 0}‰</div>
       </main>
@@ -192,6 +175,7 @@ export async function render(container) {
   `;
 
   motion.animarPainel(container.querySelector('.pt-main'));
+  gaugeOrc.ativar(container);
 
   container.querySelector('#copy-iban')?.addEventListener('click', (e) => {
     const btn = e.currentTarget;

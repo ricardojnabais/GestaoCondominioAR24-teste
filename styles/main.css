@@ -4414,3 +4414,19 @@ body.v3-admin .app { grid-template-rows: auto 1fr; }
 body.v3-admin .btn-home-circle { display: none; }
 @media (max-width: 1099px) { body.v3-admin .main { padding-top: 22px; } }
 .dr-versao { text-align: center; font-size: 11px; color: var(--text-dim); margin-top: 10px; }
+
+/* ── v03.01 · Início do portal com 3 widgets: as minhas quotas · orçamento cumprido · conta bancária ── */
+.pt-quotas { gap: 0; }
+.pt-quotas .pt-status { display: flex; flex-direction: row; align-items: center; gap: 14px; border: 0; padding: 0; background: none; }
+.pt-card.pt-quotas-red { border: 2px solid var(--red); } .pt-card.pt-quotas-amber { border: 2px solid var(--amber); } .pt-card.pt-quotas-green { border: 2px solid var(--green); }
+.pt-prox { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+.og-compacto .og-corpo { grid-template-columns: 1fr !important; }
+.og-compacto .og-arco { max-width: 210px; }
+.og-ver { display: inline-block; margin-top: 10px; font-size: 13px; font-weight: 700; color: var(--blue); text-decoration: none; }
+.pt-banco { text-decoration: none; color: inherit; display: flex; flex-direction: column; gap: 8px; }
+.pt-banco .dg-svg { width: 100%; height: auto; }
+.pt-mini { font-size: 12px; }
+.pt-banco-rd { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pt-banco-rd span { background: #F4F7FB; border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; }
+.pt-banco-rd small { font-size: 11px; color: var(--text-muted); font-weight: 600; }
+.pt-banco-rd b { font-size: 15px; font-variant-numeric: tabular-nums; }

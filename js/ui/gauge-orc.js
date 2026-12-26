@@ -67,7 +67,7 @@ function estado(it, marca) {
  * HTML do cartão. `classe` = classe do cartão na página (dh-card no admin, pt-card no portal).
  * Devolve '' se não houver orçamento aprovado nem rascunho com números.
  */
-export function cartao(sumario, execucao, ano, { classe = 'dh-card', extra = '', rota = '' } = {}) {
+export function cartao(sumario, execucao, ano, { classe = 'dh-card', extra = '', rota = '', compacto = false } = {}) {
   if (!sumario || sumario.estado !== 'aprovado') {
     const txt = sumario && sumario.estado === 'rascunho'
       ? `O orçamento de ${ano} aguarda aprovação em assembleia.`
@@ -93,7 +93,7 @@ export function cartao(sumario, execucao, ano, { classe = 'dh-card', extra = '',
     </button>`;
   }).join('');
   const dados = escHtml(JSON.stringify(itens.map(i => [i.nome, i.tipo, i.orcado, i.real])));
-  return `<section class="${classe} og ${extra}" data-og="${dados}" data-og-marca="${marca}" ${rota ? `data-og-rota="${escHtml(rota)}"` : ''}>
+  return `<section class="${classe} og ${compacto ? 'og-compacto' : ''} ${extra}" data-og="${dados}" data-og-marca="${marca}" ${rota ? `data-og-rota="${escHtml(rota)}"` : ''}>
     <div class="og-cab"><span class="og-tit">Orçamento ${escHtml(ano)} cumprido</span>
       <span class="og-leg"><i></i>esperado até hoje · ${marca}%</span></div>
     <div class="og-corpo">
@@ -113,9 +113,11 @@ export function cartao(sumario, execucao, ano, { classe = 'dh-card', extra = '',
           <div><span class="og-l3">Por gastar</span><strong class="og-v3">—</strong></div>
         </div>
       </div>
-      <div class="og-lista" role="list">${linhas}</div>
+      ${compacto ? '' : `<div class="og-lista" role="list">${linhas}</div>`}
     </div>
-    <div class="og-dica">${typeof matchMedia === 'function' && matchMedia('(hover: hover)').matches ? 'Passe o rato' : 'Toque'} numa linha para a ver no medidor</div>
+    ${compacto
+      ? (rota ? `<a class="og-ver" href="#" data-route="${escHtml(rota)}">Ver por rúbrica ›</a>` : '')
+      : `<div class="og-dica">${typeof matchMedia === 'function' && matchMedia('(hover: hover)').matches ? 'Passe o rato' : 'Toque'} numa linha para a ver no medidor</div>`}
   </section>`;
 }
 
@@ -190,7 +192,7 @@ export function ativar(root) {
         }
       });
     });
-    if (rato) q('.og-lista').addEventListener('mouseleave', () => mostrar(sel));
+    if (rato) q('.og-lista')?.addEventListener('mouseleave', () => mostrar(sel));
 
     // entrada: arco enche quando o cartão aparece no ecrã
     q('.og-nome').textContent = itens[0].nome;
