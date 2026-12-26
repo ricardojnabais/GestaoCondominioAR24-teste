@@ -94,7 +94,7 @@ export function aplicar(path, container) {
   } else {
     barraInferior('v3-tab-c', TAB_COND, ativo, false);
     ['v3-side', 'v3-tab-a', 'v3-fab'].forEach(id => document.getElementById(id)?.remove());
-    atalhoMensagens(container);
+    if (path !== 'condomino/comunicacoes') atalhoMensagens(container);
   }
 }
 
@@ -193,14 +193,15 @@ function barraInferior(id, tabs, ativo, comMais) {
 
 // ─────────────── portal · atalho de mensagens no cabeçalho ───────────────
 async function atalhoMensagens(container) {
-  const acoes = container.querySelector('.header .header-actions') || container.querySelector('.header');
+  // v03.01 · o cabeçalho com o logótipo fica escondido no portal (repetia-se em todas as páginas): o atalho vai para o título da página
+  const acoes = container.querySelector('.page-header') || container.querySelector('.header .header-actions');
   if (!acoes || acoes.querySelector('.v3-msg')) return;
   const s = auth.getSession();
   const btn = document.createElement('a');
   btn.href = '#'; btn.className = 'v3-msg'; btn.setAttribute('aria-label', 'Mensagens');
   btn.innerHTML = I.msg;
   btn.addEventListener('click', (e) => { e.preventDefault(); router.navigate('condomino/comunicacoes'); });
-  acoes.prepend(btn);
+  acoes.appendChild(btn);
   try {
     const com = await import('../modules/comunicacoes.js');
     const n = await com.contagemNaoLidasCondomino(s?.tenantId);

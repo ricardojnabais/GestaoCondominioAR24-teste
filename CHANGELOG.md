@@ -14,6 +14,7 @@ Cada versão indica se mexeu em **regras** (Firestore), **autenticação** ou **
 - **Início do admin** sem a faixa azul antiga; **ecrã de entrada** em vidro claro; **Início do portal** com "A sua situação" (anel x/12 quotas do ano pagas) e "Último recibo".
 - Títulos iguais nos separadores ("Planos e acordos", "Despesas"); valores da lista de despesas sem vermelho em todos; nomes de rúbrica/fornecedor/documento escapados na lista de despesas (regra 6).
 - **RGPD:** a coleção `users` do login antigo é apagada ao abrir o Início do admin (`sincronizarPrivacidade`); `js/modules/utilizadores.js` removido; a ficha do condómino mostra o último acesso ao portal. Script: comandos `desativar`/`reativar` do acesso ao portal.
+- **Portal sem redundância (26/12):** o Início mostra só o que precisa de atenção — A sua situação (com o último recibo), Próximo pagamento, e só quando existem: mensagem nova, assembleia e aviso de seguro em falta/a expirar. Saíram os 4 atalhos (repetiam a barra inferior), o cartão de mensagens vazio, o cartão de seguros completo (está em Eu e Prédio) e o Orçamento cumprido (passou para Prédio, onde substitui os blocos "execução" e "rúbricas", que mostravam o mesmo). Atalho de Mensagens com contador no topo; "Terminar sessão" passou para Eu. Cabeçalho com logótipo e botão "casa" deixam de se repetir em cada página (portal e admin no telemóvel); versão no menu "Mais".
 - Não mexe em regras Firestore nem na estrutura dos dados (igual à v02.33); dados pessoais: só remoção da coleção antiga.
 
 ## v02.33 · 24/12/2026

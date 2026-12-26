@@ -3692,7 +3692,6 @@ a.ck-card { cursor: pointer; }
 .pt-hello { font-size: 16px; color: var(--gray-700); }
 .pt-name { font-size: 28px; font-weight: 800; line-height: 1.15; }
 .pt-frac { font-size: 15px; color: var(--gray-700); font-weight: 600; }
-.pt-btn-sm { min-height: 48px; padding: 0 18px; border-radius: 14px; background: #fff; border: 1px solid var(--gray-200); font: inherit; font-size: 15px; font-weight: 700; color: var(--blue); cursor: pointer; }
 .pt-card { display: flex; flex-direction: column; gap: 10px; background: #fff; border-radius: 20px; padding: 18px 20px; color: var(--text); text-decoration: none; }
 .pt-status { flex-direction: row; align-items: center; gap: 14px; border: 2px solid; }
 .pt-status-ic { width: 50px; height: 50px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 800; }
@@ -3711,13 +3710,6 @@ a.ck-card { cursor: pointer; }
 .pt-iban { background: var(--gray-50); border-radius: 12px; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .pt-iban-v { font-size: 15px; font-weight: 700; letter-spacing: .02em; word-break: break-word; }
 .pt-btn { min-height: 46px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--blue); color: #fff; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; flex: none; }
-.pt-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.pt-tile { position: relative; min-height: 120px; box-sizing: border-box; padding: 18px 16px; border-radius: 18px; background: #fff; color: var(--text); text-decoration: none; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; }
-.pt-tile svg { color: var(--blue); }
-.pt-tile-primary { background: var(--blue); color: #fff; } .pt-tile-primary svg { color: #fff; } .pt-tile-primary .pt-tile-s { color: rgba(255,255,255,.9); }
-.pt-tile-t { font-size: 18px; font-weight: 800; line-height: 1.2; }
-.pt-tile-s { font-size: 13px; color: var(--gray-700); }
-.pt-badge { position: absolute; top: 14px; right: 14px; min-width: 26px; height: 26px; padding: 0 6px; box-sizing: border-box; border-radius: 13px; background: #B91C1C; color: #fff; font-size: 14px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
 .pt-link { font-size: 16px; font-weight: 700; color: var(--blue); }
 .pt-foot { text-align: center; font-size: 13px; color: var(--gray-500); padding: 4px 0 12px; }
 .pt-head { display: flex; align-items: center; gap: 12px; }
@@ -4128,13 +4120,6 @@ a.reu-item { display: flex; align-items: center; justify-content: space-between;
 .seg-fr-l > span:first-child { grid-column: 1; } .seg-fr-t { grid-column: 1; font-size: 12.5px; color: #64748B; } .seg-fr-l .seg-chip { grid-column: 2; grid-row: 1 / span 2; }
 .seg-fr-d { padding: 0 12px 12px; }
 @media (min-width: 1100px) { .pc-seguros .seg-grid { grid-template-columns: 1.4fr 1fr; } }
-.seg-home { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
-.seg-home-l { display: grid; grid-template-columns: 1fr auto; gap: 1px 10px; padding: 10px 12px; border-radius: 12px; background: #F8FAFC; border: 1px solid #E2E8F0; text-decoration: none; color: inherit; }
-.seg-home-l > span:not(.seg-chip) { grid-column: 1; }
-.seg-home-l .seg-chip { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
-.seg-home-k { font-size: 11px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: #5B6B80; }
-.seg-home-n { font-size: 15px; font-weight: 800; color: #0F172A; }
-.seg-home-s { font-size: 12.5px; color: #64748B; }
 .seg-tel b { white-space: nowrap; }
 /* v2.28.40 · histórico de mensagens */
 .com-hist { margin-top: 16px; }
@@ -4144,7 +4129,6 @@ a.reu-item { display: flex; align-items: center; justify-content: space-between;
 .com-hist[open] > summary::before { transform: rotate(90deg); }
 .com-hist-n { background: #E2E8F0; color: #334155; border-radius: 999px; padding: 1px 8px; font-size: 11.5px; }
 .com-hist .com-item { opacity: .78; }
-.pt-msg-vazia .pt-txt { color: #64748B; }
 
 /* ── v2.28.43 · Movimento nos painéis (js/ui/motion.js) ─────────────────── */
 :root { --mv-ease: cubic-bezier(.2,.8,.2,1); }
@@ -4175,11 +4159,11 @@ a.reu-item { display: flex; align-items: center; justify-content: space-between;
 .dh-big, .dh-num, .pt-big { font-variant-numeric: tabular-nums; }
 /* cartões que respondem ao rato (só em aparelhos com rato) */
 @media (hover: hover) {
-  a.dh-card, .dh-strip > a, a.pt-card, .pt-tile, .dh-ab { transition: transform .2s var(--mv-ease), box-shadow .2s var(--mv-ease), border-color .2s; }
-  a.dh-card:hover, a.pt-card:hover, .pt-tile:hover { transform: translateY(-3px); box-shadow: 0 12px 28px rgba(15,23,42,.10); border-color: #C7D6F2; }
+  a.dh-card, .dh-strip > a, a.pt-card, .dh-ab { transition: transform .2s var(--mv-ease), box-shadow .2s var(--mv-ease), border-color .2s; }
+  a.dh-card:hover, a.pt-card:hover { transform: translateY(-3px); box-shadow: 0 12px 28px rgba(15,23,42,.10); border-color: #C7D6F2; }
   .dh-strip > a:hover, .dh-ab:hover { transform: translateY(-2px); }
 }
-a.dh-card:active, a.pt-card:active, .pt-tile:active { transform: scale(.985); transition-duration: .08s; }
+a.dh-card:active, a.pt-card:active { transform: scale(.985); transition-duration: .08s; }
 /* dica escura */
 .mv-dica { position: fixed; z-index: 9999; pointer-events: none; background: #0F172A; color: #fff; font: 600 12px/1.3 inherit; padding: 8px 11px; border-radius: 10px; box-shadow: 0 10px 24px rgba(15,23,42,.28); opacity: 0; transform: translateY(4px); transition: opacity .12s, transform .12s; white-space: nowrap; }
 .mv-dica.on { opacity: 1; transform: none; }
@@ -4192,8 +4176,8 @@ a.dh-card:active, a.pt-card:active, .pt-tile:active { transform: scale(.985); tr
   .mv-in, .mv-on .dg-bar, .mv-on .dg-linha, .mv-on .dg-area, .mv-on .dg-fim { animation: none !important; transform: none !important; }
   .mv-on .dg-svg .dg-linha { stroke-dashoffset: 0 !important; }
   .mv-on .dg-svg .dg-area, .mv-on .dg-svg .dg-fim { opacity: 1 !important; }
-  .mv-on .dg-meter-fill, a.dh-card, a.pt-card, .pt-tile { transition: none !important; }
-  a.dh-card:hover, a.pt-card:hover, .pt-tile:hover { transform: none; }
+  .mv-on .dg-meter-fill, a.dh-card, a.pt-card { transition: none !important; }
+  a.dh-card:hover, a.pt-card:hover { transform: none; }
   .sk::after { transform: none; background: rgba(255,255,255,.5); animation: mv-sk-fade 1.6s ease-in-out infinite alternate; }
   @keyframes mv-sk-fade { from { opacity: 0; } to { opacity: 1; } }
 }
@@ -4413,3 +4397,20 @@ body.v3 .login-tabs { background: rgba(241,245,251,.9); }
 .pt-status-red .pt-status-anel { color: #BE123C; } .pt-status-amber .pt-status-anel { color: #B45309; } .pt-status-green .pt-status-anel { color: #047857; }
 /* v03.01 · na lista de despesas todos os valores são saídas: sem vermelho em todos (fica para estornos/alertas) */
 .pg-despesas .mov-val.neg { color: var(--text); }
+
+/* ── v03.01 · portal mais limpo: o Início só mostra o que precisa de atenção ── */
+body.v3-cond .btn-home-circle { display: none; }          /* a barra inferior já tem "Início" */
+.pt-top .v3-msg { flex: none; }
+.pt-status-rec { display: inline-block; margin-top: 8px; font-size: 12.5px; font-weight: 600; color: var(--blue); text-decoration: none; }
+.v3-sair-conta { display: block; width: 100%; margin: 22px 0 8px; height: 46px; color: #BE123C; border-color: #F3C3CC; background: #fff; }
+body.v3-cond .header { display: none; }                    /* logótipo repetido em todas as páginas do portal */
+body.v3-cond .app { grid-template-rows: auto 1fr; }
+body.v3-cond .main { padding-top: 22px; }
+body.v3-cond .page-header { display: flex; align-items: center; gap: 12px; }
+body.v3-cond .page-header > .v3-msg { margin-left: auto; }
+/* admin no telemóvel: também sem o cabeçalho repetido nem o botão "casa" (Início está na barra inferior) */
+body.v3-admin .header { display: none; }
+body.v3-admin .app { grid-template-rows: auto 1fr; }
+body.v3-admin .btn-home-circle { display: none; }
+@media (max-width: 1099px) { body.v3-admin .main { padding-top: 22px; } }
+.dr-versao { text-align: center; font-size: 11px; color: var(--text-dim); margin-top: 10px; }

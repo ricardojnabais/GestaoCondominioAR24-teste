@@ -9,6 +9,7 @@ import * as auth from '../auth/local-auth.js';
 import * as router from './router.js';
 import * as comunicacoes from '../modules/comunicacoes.js';
 import { icon } from './icons.js';
+import { APP_VERSION } from '../version.js';
 
 /**
  * Abre o drawer com os items adequados ao role.
@@ -45,6 +46,7 @@ export async function open(role, opts = {}) {
           <span class="dr-li-ic">⎋</span>
           <span class="dr-li-name">Terminar Sessão</span>
         </button>
+        <div class="dr-versao">Gestão do Condomínio AR24 · ${APP_VERSION}</div>
       </footer>
     </aside>
   `;

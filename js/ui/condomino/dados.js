@@ -113,12 +113,14 @@ async function renderBody(tenantId) {
           </div>
           <div id="msg-pwd"></div>
         </div>
+        <button type="button" class="btn v3-sair-conta" id="logout-btn">Terminar sessão</button>   <!-- v03.01 · saiu do Início -->
       </main>
     </div>
   `;
 
   containerRef.querySelector('#brand').addEventListener('click', () => router.navigate('condomino/home'));
   containerRef.querySelector('#back-home').addEventListener('click', () => router.navigate('condomino/home'));
+  containerRef.querySelector('#logout-btn').addEventListener('click', () => { auth.logout(); router.navigate('login'); });
 
   containerRef.querySelector('#btn-save-telefone').addEventListener('click', () => saveTelefone(tenantId));
   containerRef.querySelector('#btn-save-pwd').addEventListener('click', () => savePassword(tenantId));

@@ -14,7 +14,7 @@
 const reduzido = () => typeof requestAnimationFrame !== 'function' || typeof matchMedia !== 'function'
   || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const CARTOES = '.dh-card, .pt-card, .pt-tile, .ck-hero, .pt-top';
+const CARTOES = '.dh-card, .pt-card, .ck-hero, .pt-top';
 const NUMEROS = '.dh-big, .dh-num, .pt-big';
 
 /** Anima um painel acabado de desenhar. `root` = elemento que contém os cartões. */

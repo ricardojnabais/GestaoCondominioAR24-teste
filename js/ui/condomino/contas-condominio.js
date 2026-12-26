@@ -13,6 +13,7 @@ import * as router from '../router.js';
 import * as resumoPublico from '../../modules/resumo-publico.js';
 import * as dg from '../dash-graficos.js';
 import * as motion from '../motion.js';
+import * as gaugeOrc from '../gauge-orc.js';
 import { icon } from '../icons.js';
 import { formatMoney } from '../../utils/format.js';
 import * as seguros from '../../modules/seguros.js';
@@ -53,8 +54,8 @@ export async function render(container) {
             </div>
           </div>
         </div>
-        <div id="seg-cond"></div>
         <div id="body"></div>
+        <div id="seg-cond" style="margin-top:14px"></div>   <!-- v03.01 · seguro depois das contas (era o 1.º bloco) -->
       </main>
     </div>
   `;
@@ -107,8 +108,7 @@ async function renderBody() {
   bodyEl.innerHTML = `
     <div class="info-card" style="background:var(--blue-50);border-color:var(--blue-tint);margin-bottom:14px">
       <p style="margin:0;font-size:12.5px;color:var(--text)">
-        <strong>Transparência:</strong> estado das contas do condomínio em ${state.ano}, com os mesmos valores que a administração vê.
-        Por privacidade, não são divulgados nomes · apenas números agregados. <span style="color:var(--text-muted)">Atualizado em ${atualizado}.</span>
+        Contas de ${state.ano} com os mesmos valores que a administração vê (sem nomes). <span style="color:var(--text-muted)">Atualizado em ${atualizado}.</span>
       </p>
     </div>
 
@@ -140,8 +140,7 @@ async function renderBody() {
 
     <div class="da">
       <div class="da-col">
-        ${dg.blocoExecucao(r.orcamento, state.ano, { recebido: receitas, despesas: r.despesasYTD_centimos })}
-        ${dg.blocoRubricas(r.orcamento, r.execucao, r.despesasPorRubrica, state.ano)}
+        ${gaugeOrc.cartao(r.orcamento, r.execucao, state.ano)}   <!-- v03.01 · substitui execução + rúbricas (mesma informação) -->
         ${dg.blocoCreditos(r.creditos, state.ano)}
       </div>
       <div class="da-col">
@@ -152,5 +151,6 @@ async function renderBody() {
     </div>
   `;
   motion.animarGraficos(bodyEl);   // v2.28.44
+  gaugeOrc.ativar(bodyEl);
 }
 

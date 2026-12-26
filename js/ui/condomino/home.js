@@ -20,8 +20,6 @@ import * as condominioInfo from '../../modules/condominio-info.js';
 import { formatMoney, formatDate, currentMonthRef, monthsOfYear } from '../../utils/format.js';
 import { escHtml } from '../../utils/html.js';
 import * as motion from '../motion.js';
-import * as gaugeOrc from '../gauge-orc.js';
-import * as resumoPublico from '../../modules/resumo-publico.js';
 import * as dialogo from '../dialogo.js';
 
 
@@ -44,15 +42,9 @@ export async function render(container) {
   let asm = null;
   try { asm = await reunioes.lerPublico(); } catch (e) { /* sem assembleia */ }
   const asmVisivel = asm && (asm.convocatoria || asm.orcamento || asm.resultados || asm.ata);
-  // v2.28.36 · seguros (do condomínio e da própria fração)
-  let seguroCond = null;
-  try { seguroCond = await seguros.lerCondominio(); } catch (e) { /* sem seguro registado */ }
+  // v2.28.36 · seguro da própria fração (o do condomínio está em Prédio · v03.01)
   const meuSeguro = seguros.situacaoFracao(tenant);
-  // v2.28.45 · orçamento cumprido (números agregados publicados pela administração)
-  let resumoAno = null;
-  try { resumoAno = await resumoPublico.ler(ano); } catch (e) { /* sem resumo publicado */ }
   const meuApolices = [...(tenant?.seguros || [])].sort((a, b) => (a.objeto === 'recheio') - (b.objeto === 'recheio'));
-  const esc = (v) => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   // KPIs pessoais
   const saldo = await receipts.saldoCondomino(tenantId);
@@ -139,7 +131,10 @@ export async function render(container) {
             <div class="pt-frac">${escapeHtml(fraction)}</div>
             </div>
           </div>
-          <button class="pt-btn-sm" id="logout-btn">Sair</button>
+          <a class="v3-msg" data-route="condomino/comunicacoes" href="#" aria-label="Mensagens${naoLidas ? `, ${naoLidas} por ler` : ''}">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/></svg>
+            ${naoLidas ? `<b>${naoLidas > 9 ? '9+' : naoLidas}</b>` : ''}
+          </a>
         </div>
 
         <section class="pt-card pt-status ${estado.cls}">
@@ -148,6 +143,7 @@ export async function render(container) {
             <div class="pt-cap" style="margin-bottom:2px">A sua situação · ${ano}</div>
             <div class="pt-status-t">${escHtml(estado.titulo)}</div>
             <div class="pt-status-s">${estado.sub}</div>
+            ${ultimoRecibo ? `<a class="pt-status-rec" data-route="condomino/conta" href="#">Último recibo: n.º ${escHtml(ultimoRecibo.recibo_numero || ultimoRecibo.numero || '')} · ${formatDate(ultimoRecibo.data)} · ${formatMoney(ultimoRecibo.valor_centimos || 0)} ›</a>` : ''}
             ${saldo > 0 ? `<div class="pt-status-s">Tem ${formatMoney(saldo)} de saldo a seu favor.</div>` : ''}
           </div>
         </section>
@@ -164,13 +160,6 @@ export async function render(container) {
           <div class="pt-txt pt-muted">Na descrição da transferência escreva: <strong>${escapeHtml(refPag)}</strong></div>
         </section>` : ''}
 
-        ${ultimoRecibo ? `<a class="pt-card pt-msg" data-route="condomino/conta" href="#">
-          <div class="pt-cap">Último recibo</div>
-          <div class="pt-row"><span class="pt-strong">N.º ${escHtml(ultimoRecibo.recibo_numero || ultimoRecibo.numero || '')} · ${formatDate(ultimoRecibo.data)}</span><span class="pt-big">${formatMoney(ultimoRecibo.valor_centimos || 0)}</span></div>
-          <span class="pt-link">Ver os meus recibos ›</span>
-        </a>` : ''}
-
-        ${resumoAno?.orcamento ? gaugeOrc.cartao(resumoAno.orcamento, resumoAno.execucao, ano, { classe: 'pt-card' }) : ''}
 
         ${asmVisivel ? `
         <a class="pt-card pt-msg" data-route="condomino/assembleia" href="#" style="border-color:#C7D2FE">
@@ -180,47 +169,14 @@ export async function render(container) {
           <span class="pt-link">Ver ›</span>
         </a>` : ''}
 
-        <section class="pt-card ${meuSeguro.estado !== 'ok' ? 'seg-aviso' : ''}">
-          <div class="pt-cap">Seguros</div>
-          <div class="seg-home">
-            <a class="seg-home-l" data-route="condomino/contas" href="#">
-              <span class="seg-home-k">Condomínio · partes comuns</span>
-              ${seguroCond ? `<span class="seg-home-n">Apólice ${esc(seguroCond.apolice)}</span>
-                <span class="seg-home-s">${esc(seguroCond.seguradora)}${seguroCond.validade ? ` · até ${seguros.formatarData(seguroCond.validade)}` : ''}</span>`
-                : '<span class="seg-home-s">Ainda não registado pela administração</span>'}
-              ${seguroCond ? segUI.chip(({ em_vigor: 'ok', a_expirar: 'a_expirar', expirada: 'expirado' })[seguros.estadoApolice(seguroCond)] || 'ok') : ''}
-            </a>
-            <a class="seg-home-l" data-route="condomino/dados" href="#">
-              <span class="seg-home-k">A sua fração</span>
-              ${meuApolices.length ? meuApolices.map(a => `<span class="seg-home-n">Apólice ${esc(a.apolice)}</span>
-                <span class="seg-home-s">${esc(a.seguradora)} · ${esc(seguros.OBJETOS[a.objeto] || '')}${a.validade ? ` · até ${seguros.formatarData(a.validade)}` : ''}</span>`).join('')
-                : '<span class="seg-home-n">Por indicar</span><span class="seg-home-s">Obrigatório por lei (art. 1429.º do Código Civil)</span>'}
-              ${segUI.chip(meuSeguro.estado)}
-            </a>
-          </div>
-          ${seguroCond?.telefoneSinistros ? `<a class="seg-tel" href="tel:${esc(String(seguroCond.telefoneSinistros).replace(/\s/g, ''))}">📞 Participar sinistro (condomínio): <b>${esc(seguroCond.telefoneSinistros)}</b></a>` : ''}
-          <div class="pt-txt pt-muted" style="margin-top:8px"><a href="#" data-route="condomino/contas">Coberturas do condomínio ›</a> · <a href="#" data-route="condomino/dados">${meuApolices.length ? 'Gerir as minhas apólices ›' : 'Indicar a minha apólice ›'}</a></div>
-        </section>
+        ${meuSeguro.estado !== 'ok' ? `
+        <a class="pt-card pt-msg seg-aviso" data-route="condomino/dados" href="#">
+          <div class="pt-cap">Seguro da sua fração</div>
+          <div class="pt-row"><span class="pt-strong">${meuApolices.length ? 'Apólice a rever' : 'Apólice por indicar'}</span>${segUI.chip(meuSeguro.estado)}</div>
+          <div class="pt-txt">O seguro contra incêndio é obrigatório (art. 1429.º do Código Civil).</div>
+          <span class="pt-link">${meuApolices.length ? 'Atualizar a apólice ›' : 'Indicar a minha apólice ›'}</span>
+        </a>` : ''}
 
-        <nav class="pt-tiles" aria-label="Menu">
-          <a class="pt-tile pt-tile-primary" data-route="condomino/conta" href="#">
-            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 3h10v18l-5-3-5 3z"/></svg>
-            <span class="pt-tile-t">A minha conta</span><span class="pt-tile-s">Quotas e recibos</span>
-          </a>
-          <a class="pt-tile" data-route="condomino/comunicacoes" href="#">
-            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="m4 7 8 6 8-6"/></svg>
-            ${naoLidas > 0 ? `<span class="pt-badge">${naoLidas}</span>` : ''}
-            <span class="pt-tile-t">Mensagens</span><span class="pt-tile-s">${naoLidas > 0 ? `${naoLidas} por ler` : 'Falar com a administração'}</span>
-          </a>
-          <a class="pt-tile" data-route="condomino/contas" href="#">
-            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
-            <span class="pt-tile-t">Contas do prédio</span><span class="pt-tile-s">Saldo e despesas</span>
-          </a>
-          <a class="pt-tile" data-route="condomino/dados" href="#">
-            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>
-            <span class="pt-tile-t">Os meus dados</span><span class="pt-tile-s">Contacto, seguro e palavra-passe</span>
-          </a>
-        </nav>
 
         ${ultima ? `
         <a class="pt-card pt-msg" data-route="condomino/comunicacoes" href="#">
@@ -228,22 +184,14 @@ export async function render(container) {
           <div class="pt-strong">${escapeHtml(ultima.assunto || 'Mensagem')}</div>
           <div class="pt-txt">${escapeHtml(String(ultima.mensagem || '').slice(0, 140))}${String(ultima.mensagem || '').length > 140 ? '…' : ''}</div>
           <span class="pt-link">Ler mensagem ›</span>
-        </a>` : `
-        <a class="pt-card pt-msg pt-msg-vazia" data-route="condomino/comunicacoes" href="#">
-          <div class="pt-cap">Mensagens</div>
-          <div class="pt-txt">Sem mensagens novas.</div>
-          <span class="pt-link">Ver histórico ›</span>
-        </a>`}
+        </a>` : ''}
 
         <div class="pt-foot">Quota mensal ${formatMoney(quotaMensal)} · ${tenant?.permilage || 0}‰</div>
       </main>
     </div>
   `;
 
-  const doLogout = () => { auth.logout(); router.navigate('login'); };
   motion.animarPainel(container.querySelector('.pt-main'));
-  gaugeOrc.ativar(container);
-  container.querySelector('#logout-btn').addEventListener('click', doLogout);
 
   container.querySelector('#copy-iban')?.addEventListener('click', (e) => {
     const btn = e.currentTarget;
