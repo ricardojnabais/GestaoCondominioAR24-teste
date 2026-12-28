@@ -117,4 +117,4 @@ export const ESTILO_ANEXOS = `.anexo{page-break-before:always;break-before:page}
 .anexo table{width:100%;border-collapse:collapse;font-size:9.5pt;margin:6px 0 10px}.anexo th,.anexo td{border:1px solid #bbb;padding:3px 6px;vertical-align:top}
 .anexo th{background:#EEF3FF;text-align:left}.anexo .n{text-align:right;white-space:nowrap}.anexo tfoot td,.anexo tr.tot td{font-weight:700;background:#F5F7FB}
 .anexo .det{font-size:8.5pt;color:#666}.anexo tr.anul td{text-decoration:line-through;color:#888}.anexo table.rejt td{text-decoration:line-through;color:#888}
-.anexo .ok{color:#1B7A3E;font-weight:700}.anexo .rej{color:#B42318;font-weight:700}.anexo table.mov{font-size:8.5pt}`;
+.anexo .ok{color:#047857;font-weight:700}.anexo .rej{color:#B42318;font-weight:700}.anexo table.mov{font-size:8.5pt}`;

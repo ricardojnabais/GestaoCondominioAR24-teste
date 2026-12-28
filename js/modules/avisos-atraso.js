@@ -52,7 +52,10 @@ export async function listarParaAviso() {
   return atrasos.map(a => {
     const t = mapaTenant[a.tenantId] || {};
     const email = (t.email || '').trim();
+    const ant = antiguidade(a);
     return {
+      diasAtraso: ant.dias,
+      nivel: ant.nivel,
       tenantId: a.tenantId,
       nome: a.tenantName,
       fracao: a.fraction,
@@ -87,6 +90,8 @@ export async function enviarAviso(item, operatorName) {
     nome: item.nome,
     fracao: item.fracao || '',
     valor_atraso: item.valorFormatado,
+    // v03.01 · texto completo conforme a antiguidade (o modelo do EmailJS pode usar {{mensagem}})
+    mensagem: textoAviso(item).mensagem,
   };
   await window.emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, params);
 
@@ -122,14 +127,44 @@ export async function enviarAviso(item, operatorName) {
 }
 
 /** Texto do aviso como fica guardado (o email usa o modelo do EmailJS com os mesmos dados). */
+/**
+ * v03.01 · Há quanto tempo está em atraso (desde o dia 8 do mês mais antigo em falta).
+ * Dívidas de anos anteriores sem meses conhecidos contam como mais de 90 dias.
+ * nivel: 'lembrete' (até 30 dias) · 'aviso' (31 a 90) · 'formal' (mais de 90)
+ */
+export function antiguidade(a, hoje = new Date()) {
+  const refs = [...(a.mesesFaltaRef || [])].filter(Boolean).sort();
+  const anoAtual = hoje.getFullYear();
+  // anos anteriores sem meses conhecidos (ex.: dívida de 2025 registada à mão) → mais de 90 dias
+  const antigos = Object.keys(a.porAno || {}).some(k => k === 'anterior' || (Number(k) < anoAtual && !refs.some(r => r.startsWith(k))));
+  let dias = 0;
+  if (refs.length) {
+    const [y, m] = refs[0].split('-').map(Number);
+    dias = Math.max(0, Math.floor((hoje - new Date(y, m - 1, 8)) / 86400000));
+  }
+  if (antigos && dias < 91) dias = Math.max(dias, 91);
+  return { dias, nivel: dias > 90 ? 'formal' : dias > 30 ? 'aviso' : 'lembrete' };
+}
+
+export const NIVEL_AVISO = { lembrete: 'Lembrete', aviso: 'Aviso', formal: 'Aviso formal' };
+
 export function textoAviso(item, quando = Date.now()) {
   const dia = new Date(quando).toLocaleDateString('pt-PT');
   const valor = item.valorFormatado || formatMoney(item.totalEmFalta || item.valorEmFalta_centimos || 0);
+  const nivel = item.nivel || 'lembrete';
+  const fr = item.fracao || '';
+  const corpo = {
+    lembrete: `Lembramos que, a ${dia}, a fração ${fr} tem ${valor} de quotas por pagar. Pode ter passado despercebido.\n\n`
+      + `Pode ver o detalhe e o IBAN em Conta, no portal. Se já fez o pagamento, responda a esta mensagem para o confirmarmos.`,
+    aviso: `A ${dia}, a fração ${fr} tem ${valor} de quotas em atraso há mais de um mês.\n\n`
+      + `Pedimos que regularize até ao fim do mês ou que nos contacte para combinarmos a forma de pagamento. O detalhe está em Conta, no portal.`,
+    formal: `A ${dia}, a fração ${fr} tem ${valor} em atraso há mais de três meses (inclui valores de anos anteriores, se houver).\n\n`
+      + `Pedimos a regularização com urgência. Se precisar, podemos combinar um acordo de pagamento em prestações; responda a esta mensagem.\n\n`
+      + `Os valores em atraso constam das contas apresentadas na assembleia de condóminos.`,
+  }[nivel] || '';
   return {
-    assunto: `Aviso de quotas em atraso${item.fracao ? ' · ' + item.fracao : ''}`,
-    mensagem: `Olá ${item.nome || ''},\n\n`
-      + `A ${dia}, a fração ${item.fracao || ''} tinha ${valor} de quotas em atraso.\n\n`
-      + `Pode ver o detalhe em Conta, no portal. Se já fez o pagamento, responda a esta mensagem para o confirmarmos.\n\n`
+    assunto: `${NIVEL_AVISO[nivel] || 'Aviso'} de quotas em atraso${fr ? ' · ' + fr : ''}`,
+    mensagem: `Olá ${item.nome || ''},\n\n${corpo}\n\n`
       + `Este aviso foi enviado também por email${item.email ? ' para ' + item.email : ''}.\n\nAdministração do Condomínio AR24`,
   };
 }

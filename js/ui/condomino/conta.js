@@ -85,9 +85,9 @@ export async function render(container) {
             </div>
             <div class="pt-meses">${matriz.map(buildMesCell).join('')}</div>
             <div class="pt-legend">
-              <span><i style="background:#10B981"></i>Paga</span>
-              <span><i style="background:#F59E0B"></i>Por pagar</span>
-              <span><i style="background:#EF4444"></i>Em atraso</span>
+              <span><i style="background:#059669"></i>Paga</span>
+              <span><i style="background:#D97706"></i>Por pagar</span>
+              <span><i style="background:#DC2626"></i>Em atraso</span>
             </div>
             ${totalAtraso > 0 ? `<div class="pt-alert">Tem <strong>${formatMoney(totalAtraso)}</strong> em atraso neste ano.</div>` : ''}
             ${saldo > 0 ? `<div class="pt-txt">Saldo a seu favor: <strong>${formatMoney(saldo)}</strong></div>` : ''}

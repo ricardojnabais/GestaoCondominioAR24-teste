@@ -55,7 +55,7 @@ const CSS = `
 .card-menu.open{display:block}
 .card-menu button{display:block;width:100%;text-align:left;border:none;background:#fff;padding:11px 14px;font-size:14px;cursor:pointer}
 .card-menu button:hover{background:#f5f7fa}
-.card-menu button.danger{color:#c0392b}
+.card-menu button.danger{color:#B91C1C}
 </style>`;
 
 export async function render(container) {

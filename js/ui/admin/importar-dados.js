@@ -125,7 +125,7 @@ async function exportAuditoriaClick() {
     const filename = await auditoria.exportarAuditoria(ano);
     logEl.textContent = `✓ Exportado: ${filename}`;
   } catch (e) {
-    logEl.style.color = '#c0392b';
+    logEl.style.color = '#B91C1C';
     logEl.textContent = `✗ ${e.message}`;
     await dialogo.avisar('Erro a exportar: ' + e.message);
   } finally {

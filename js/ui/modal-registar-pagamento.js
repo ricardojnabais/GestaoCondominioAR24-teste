@@ -23,6 +23,8 @@ let tenants = [];
 let planosAtivos = [];
 let prestacoesAtuais = [];   // prestações listadas quando tipo=prestação
 let onSuccessCallback = null;
+// v03.01 · meses de quota escolhidos (podem ser de anos diferentes, ex.: dez 2026 + jan 2027)
+let mesesQuotaSel = new Set();
 let saldoTenantAtual = 0;
 // v2.28.31 · valores em aberto do condómino (dívidas antigas, planos, acordo) e escolhas
 let abertos = null;
@@ -36,6 +38,7 @@ export async function open(opts = {}) {
   await prestacoes.atualizarEstadosAtraso();
 
   onSuccessCallback = opts.onSuccess || null;
+  mesesQuotaSel = new Set();
 
   if (modalEl) modalEl.remove();
   modalEl = document.createElement('div');
@@ -106,7 +109,7 @@ function buildHTML(opts) {
 
         <div class="field-row">
           <div class="field">
-            <label>Data do Pagamento</label>
+            <label>Data do pagamento</label>
             <input type="date" id="rp-data" value="${today}">
           </div>
           <div class="field">
@@ -115,6 +118,22 @@ function buildHTML(opts) {
               <option value="quota">Quota Mensal</option>
               <option value="prestacao" ${!temPlanos ? 'disabled' : ''}>${temPlanos ? 'Prestação de Plano' : 'Prestação · sem planos ativos'}</option>
             </select>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label>Forma de pagamento</label>
+            <select id="rp-forma">
+              <option value="transferencia">Transferência bancária</option>
+              <option value="mbway">MB Way</option>
+              <option value="numerario">Numerário</option>
+              <option value="cheque">Cheque</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Referência <span class="hint" style="display:inline">(opcional)</span></label>
+            <input type="text" id="rp-ref" maxlength="60" placeholder="ex.: descrição no extrato">
           </div>
         </div>
 
@@ -129,13 +148,14 @@ function buildHTML(opts) {
         <div class="field" id="rp-ano-wrap">
           <label>Ano dos meses a cobrir</label>
           <select id="rp-ano-quota"></select>
-          <div class="hint">Para liquidar dívidas atrasadas, seleciona o ano correspondente</div>
+          <div class="hint">Podes juntar meses de anos diferentes no mesmo recibo: escolhe o mês, muda o ano e escolhe o seguinte.</div>
         </div>
 
         <div class="field">
           <label id="rp-chips-label">Mês(es) Abrangidos · Clica para selecionar</label>
           <div class="chips-grid" id="rp-meses"></div>
           <div class="hint" id="rp-chips-hint">Selecciona vários para pagamentos semestrais ou anuais</div>
+          <div class="rp-sel" id="rp-sel"></div>
         </div>
 
         <div class="field">
@@ -186,6 +206,7 @@ function bindEvents() {
   modalEl.addEventListener('click', (e) => { if (e.target === modalEl) close(); });
 
   modalEl.querySelector('#rp-tenant').addEventListener('change', async () => {
+    mesesQuotaSel = new Set();
     await refreshSaldoCard();
     await refreshAbertos();
     await refreshChips();
@@ -193,6 +214,7 @@ function bindEvents() {
   });
   modalEl.querySelector('#rp-tipo').addEventListener('change', async () => {
     const isPrest = modalEl.querySelector('#rp-tipo').value === 'prestacao';
+    mesesQuotaSel = new Set();
     modalEl.querySelector('#rp-plano-wrap').style.display = isPrest ? 'block' : 'none';
     modalEl.querySelector('#rp-ano-wrap').style.display = isPrest ? 'none' : 'block';
     modalEl.querySelector('#rp-chips-label').textContent = isPrest
@@ -272,8 +294,9 @@ async function refreshChips() {
         const quotaMensal = quotasLedger.quotaDoMes(tenant, month);
         const pago = await receipts.valorPagoNoMes(tenantId, month);
         chip.classList.remove('disabled', 'partial');
+        if (mesesQuotaSel.has(month)) chip.classList.add('selected');
         if (pago > 0 && pago >= quotaMensal) {
-          chip.classList.add('disabled');
+          chip.classList.add('disabled'); chip.classList.remove('selected'); mesesQuotaSel.delete(month);
           chip.title = `Já pago: ${formatMoney(pago)}`;
         } else if (pago > 0) {
           chip.classList.add('partial');
@@ -316,6 +339,9 @@ function bindChipsClick() {
     chip.addEventListener('click', () => {
       if (chip.classList.contains('disabled')) return;
       chip.classList.toggle('selected');
+      if (chip.dataset.kind === 'quota') {
+        if (chip.classList.contains('selected')) mesesQuotaSel.add(chip.dataset.month); else mesesQuotaSel.delete(chip.dataset.month);
+      }
       sugerirAcordo();
       refreshComputation().then(() => { if (resugerir()) { desenharAbertos(); refreshComputation(); } });
     });
@@ -419,6 +445,14 @@ function componentesEscolhidos() {
 }
 
 function getSelectedChips() {
+  // v03.01 · nas quotas, a seleção guarda-se fora da grelha (sobrevive à mudança de ano)
+  if (modalEl.querySelector('#rp-tipo')?.value === 'quota') {
+    const meses = [...mesesQuotaSel].sort();
+    const el = modalEl.querySelector('#rp-sel');
+    if (el) el.textContent = meses.length && new Set(meses.map(m => m.slice(0, 4))).size > 1
+      ? 'Neste recibo: ' + meses.map(m => fmtMes(m)).join(', ') : '';
+    return meses.map(m => ({ dataset: { month: m } }));
+  }
   return Array.from(modalEl.querySelectorAll('.chip-month.selected'));
 }
 
@@ -567,6 +601,8 @@ async function submit() {
   const tipo = modalEl.querySelector('#rp-tipo').value;
   const valor = parseMoney(modalEl.querySelector('#rp-valor').value);
   const descricao = modalEl.querySelector('#rp-descricao').value.trim();
+  const formaPagamento = modalEl.querySelector('#rp-forma')?.value || 'transferencia';
+  const referenciaPagamento = modalEl.querySelector('#rp-ref')?.value.trim().slice(0, 60) || '';
 
   const excesso = parseInt(modalEl.dataset.excesso || '0', 10);
   const saldoUsado = parseInt(modalEl.dataset.saldoUsado || '0', 10);
@@ -610,6 +646,19 @@ async function submit() {
       descricao: descricao || undefined
     };
   }
+
+  payload.formaPagamento = formaPagamento;
+  if (referenciaPagamento) payload.referenciaPagamento = referenciaPagamento;
+
+  // v03.01 · aviso de possível duplicado: mesmo condómino, mesmo valor, até 10 dias de distância
+  try {
+    const parecidos = await receipts.possiveisDuplicados(tenantId, valor, data);
+    if (parecidos.length) {
+      const r = parecidos[0];
+      const ok = await dialogo.confirmar(`Já existe o recibo ${r.recibo_numero} de ${formatMoney(r.valor_centimos)} para ${r.fraction || 'esta fração'}, de ${r.data} (${r.descricao || ''}).\n\nÉ um pagamento diferente? Se for a mesma transferência, cancela.`, { ok: 'Sim, é outro pagamento', cancelar: 'Cancelar' });
+      if (!ok) return;
+    }
+  } catch (e) { console.warn('[pagamento] verificação de duplicados:', e); }
 
   // v2.28.33 · evita recibos em duplicado (duplo clique / clique repetido enquanto grava)
   const btn = modalEl.querySelector('#rp-submit');
@@ -664,9 +713,11 @@ async function mostrarPosEmissao(recibo, tenant, info) {
           <div class="post-val">${formatMoney(recibo.valor_centimos)}</div>
         </div>
         ${extra}
+        <div class="post-info">O recibo já aparece na conta do condómino no portal.</div>
+        <div class="post-info" id="pe-nota"></div>
         <div class="post-actions" style="margin-top:18px;display:flex;gap:10px;flex-wrap:wrap">
           <button class="btn" id="pe-pdf">📄 Ver PDF</button>
-          <button class="btn primary" id="pe-email" ${!email ? 'disabled title="O condómino não tem email registado"' : ''}>📧 Enviar por Email</button>
+          <button class="btn primary" id="pe-email" ${!email ? 'disabled title="O condómino não tem email registado"' : ''}>📧 Enviar por email (com PDF)</button>
           <button class="btn ghost" id="pe-ok">Fechar</button>
         </div>
       </div>
@@ -683,7 +734,14 @@ async function mostrarPosEmissao(recibo, tenant, info) {
     await gerarReciboPDF(recibo.id, session?.operatorName || '');
   });
   if (email) {
-    dlg.querySelector('#pe-email').addEventListener('click', () => {
+    dlg.querySelector('#pe-email').addEventListener('click', async () => {
+      // v03.01 · um só passo: descarrega o PDF do recibo e abre o email já preenchido (anexar o PDF descarregado)
+      try {
+        const { gerarReciboPDF } = await import('../modules/export-pdf.js');
+        const { getSession } = await import('../auth/local-auth.js');
+        await gerarReciboPDF(recibo.id, getSession()?.operatorName || '');
+      } catch (e) { console.warn('[recibo] PDF:', e); }
+      const nota = dlg.querySelector('#pe-nota'); if (nota) nota.textContent = 'O PDF foi descarregado: anexe-o ao email que abriu.';
       const mailto = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}`;
       window.location.href = mailto;
     });

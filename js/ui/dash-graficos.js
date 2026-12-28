@@ -8,8 +8,9 @@ import { escHtml } from '../utils/html.js';
  * reservado para problemas. Cada barra tem um `title` com os valores (tooltip).
  */
 
-export const COR_ENTRADAS = '#1E54C7';
-export const COR_SAIDAS = '#0F9D8A';
+export const COR_ENTRADAS = '#0F8A7A';   // v03.01 · entradas (verde-azulado)
+export const COR_SAIDAS = '#C2410C';     // v03.01 · saídas (laranja-tijolo; vermelho só para problemas)
+export const COR_SALDO = '#1E54C7';      // saldo e execução (azul da app)
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const FONTE = 'Plus Jakarta Sans, system-ui, sans-serif';
 
@@ -105,11 +106,11 @@ export function linhaSaldo(pontos, opts = {}) {
   }
   const d = vals.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
   out.push(`<path class="dg-area" d="${d} L${x(vals.length - 1).toFixed(1)},${pt + ih} L${x(0).toFixed(1)},${pt + ih} Z" fill="#E8EEFA"/>`);
-  out.push(`<path class="dg-linha" pathLength="1" d="${d}" fill="none" stroke="${COR_ENTRADAS}" stroke-width="2" stroke-linejoin="round"/>`);
+  out.push(`<path class="dg-linha" pathLength="1" d="${d}" fill="none" stroke="${COR_SALDO}" stroke-width="2" stroke-linejoin="round"/>`);
   const ul = vals.length - 1;
   // v2.28.44 · ponto de cada mês (aparece ao passar o rato / tocar) com área de toque maior
-  vals.forEach((v, i) => out.push(`<g class="dg-pt"><circle class="dg-dot" cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="4.5" fill="#fff" stroke="${COR_ENTRADAS}" stroke-width="2.5"/><circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="13" fill="transparent"/><title>${mesCurto(pontos[i].mes)}: ${eur0(pontos[i].valor_centimos)}</title></g>`));
-  out.push(`<circle class="dg-fim" cx="${x(ul).toFixed(1)}" cy="${y(vals[ul]).toFixed(1)}" r="4.5" fill="${COR_ENTRADAS}" stroke="#fff" stroke-width="2"/>`);
+  vals.forEach((v, i) => out.push(`<g class="dg-pt"><circle class="dg-dot" cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="4.5" fill="#fff" stroke="${COR_SALDO}" stroke-width="2.5"/><circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="13" fill="transparent"/><title>${mesCurto(pontos[i].mes)}: ${eur0(pontos[i].valor_centimos)}</title></g>`));
+  out.push(`<circle class="dg-fim" cx="${x(ul).toFixed(1)}" cy="${y(vals[ul]).toFixed(1)}" r="4.5" fill="${COR_SALDO}" stroke="#fff" stroke-width="2"/>`);
   out.push(`<text class="dg-fim" x="${(x(ul) + 8).toFixed(1)}" y="${(y(vals[ul]) + 4).toFixed(1)}" font-size="11" font-weight="800" fill="#0F172A" font-family="${FONTE}">${eur0(pontos[ul].valor_centimos)}</text>`);
   pontos.forEach((p, i) => out.push(`<text x="${x(i).toFixed(1)}" y="${altura - 8}" font-size="11" fill="#5B6B80" text-anchor="middle" font-family="${FONTE}">${mesCurto(p.mes)}</text>`));
   out.push(`<line x1="${pl}" x2="${largura - pr}" y1="${pt + ih}" y2="${pt + ih}" stroke="#CBD5E1"/></svg>`);
@@ -135,7 +136,7 @@ export function medidor(real, orcado, marca, { inverso = false } = {}) {
     return `<div class="dg-meter dg-meter-fora" role="img" aria-label="Sem valor orçado"></div>`;
   }
   const pct = Math.round(real / orcado * 100);
-  const cor = (!inverso && pct > 100) ? 'var(--red, #BE123C)' : COR_ENTRADAS;
+  const cor = (!inverso && pct > 100) ? 'var(--red, #B91C1C)' : COR_SALDO;
   return `<div class="dg-meter" role="img" aria-label="${pct}% do orçado; esperado até hoje ${marca}%">
     <div class="dg-meter-fill" style="width:${Math.min(pct, 100)}%;background:${cor}"></div>
     ${marca > 0 && marca < 100 ? `<span class="dg-meter-mark" style="left:${marca}%" title="Esperado até hoje: ${marca}%"></span>` : ''}
@@ -183,7 +184,7 @@ export function blocoExecucao(sumario, ano, fallback = {}) {
     ${linha('Receitas', sumario.receitas, true)}
     ${linha('Despesas', sumario.despesas, false)}
     <div class="da-res"><span class="dh-sub">Resultado até agora<br><span class="dh-mut">previsto no orçamento: ${eur0(sumario.resultadoEsperado)}</span></span>
-      <strong style="color:${res < 0 ? 'var(--red,#BE123C)' : '#0F172A'}">${res < 0 ? '−' : ''}${eur0(Math.abs(res))}</strong></div>
+      <strong style="color:${res < 0 ? 'var(--red,#B91C1C)' : '#0F172A'}">${res < 0 ? '−' : ''}${eur0(Math.abs(res))}</strong></div>
   </section>`;
 }
 
@@ -246,10 +247,10 @@ export function blocoCreditos(cr, ano) {
     <div class="dh-row"><span class="dh-lbl">Notas de crédito</span><span class="dh-mut">sem movimento bancário</span></div>
     <div class="da-res" style="margin:8px 0 4px">
       <span class="dh-sub">Crédito disponível<br><span class="dh-mut">desconta nos próximos pagamentos da rúbrica</span></span>
-      <strong style="color:#0B7A6C">${eur2(t.disponivel)}</strong>
+      <strong style="color:#0E7C6E">${eur2(t.disponivel)}</strong>
     </div>
     ${linhas.map(l => `<div class="da-rub">
-      <div class="dh-row"><strong>${esc(l.nome)}</strong><span><strong style="color:#0B7A6C">${eur2(l.disponivel)}</strong> <span class="dh-mut">disponível</span></span></div>
+      <div class="dh-row"><strong>${esc(l.nome)}</strong><span><strong style="color:#0E7C6E">${eur2(l.disponivel)}</strong> <span class="dh-mut">disponível</span></span></div>
       <div class="dh-mut">${ano}: emitido ${eur2(l.emitidoAno)} · usado em pagamentos ${eur2(l.usadoAno)}</div>
     </div>`).join('')}
     <div class="dh-mut" style="margin-top:6px">Os pagamentos feitos com crédito não contam nas despesas nem no saldo, porque não houve saída de dinheiro.</div>

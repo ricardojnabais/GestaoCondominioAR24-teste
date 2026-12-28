@@ -83,7 +83,7 @@ export async function render(container) {
     .then(() => {
       const st = resumoPublico.estadoUltimaPublicacao;
       if (portalEl) portalEl.innerHTML = `✓ Portal dos condóminos atualizado às ${new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}` +
-        (st?.erros?.length ? ` <span style="color:#B45309">(aviso: ${st.erros.join(' · ')})</span>` : '');
+        (st?.erros?.length ? ` <span style="color:#92400E">(aviso: ${st.erros.join(' · ')})</span>` : '');
     })
     .catch(e => {
       console.warn('[home] resumo público:', e);

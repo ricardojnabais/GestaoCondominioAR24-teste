@@ -250,7 +250,17 @@ function desenharRecibo(doc, recibo, tenant, cond, descricao, extra = {}) {
   doc.setFont('helvetica', 'bold'); doc.setFontSize(20); setT(INK);
   doc.text(`${formatValor(recibo.valor_centimos || 0)} €`, xR, y + 8, { align: 'right' });
   y = Math.max(yImp, y + 9) + 7;
-  const yRef = campo('Referente a', descricao, xL, y, wIn);
+  // v03.01 · forma de pagamento (recibos novos); recibos antigos mantêm o aspeto
+  const FORMAS = { transferencia: 'Transferência bancária', mbway: 'MB Way', numerario: 'Numerário', cheque: 'Cheque' };
+  const forma = FORMAS[recibo.formaPagamento];
+  let yRef;
+  if (forma) {
+    campo('Referente a', descricao, xL, y, wIn * 0.64);
+    yRef = campo('Forma de pagamento', forma + (recibo.referenciaPagamento ? ` · ${recibo.referenciaPagamento}` : ''), xL + wIn * 0.68, y, wIn * 0.32);
+    yRef = Math.max(yRef, y + 6.5);
+  } else {
+    yRef = campo('Referente a', descricao, xL, y, wIn);
+  }
   const Y1 = yRef + 7;
   doc.setDrawColor(...LINE); doc.setLineWidth(0.35);
   doc.roundedRect(M, Y0, W, Y1 - Y0, 4, 4, 'S');

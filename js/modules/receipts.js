@@ -37,6 +37,22 @@ import { todayISO } from '../utils/format.js';
  *        Com tipo 'divida' o recibo só tem componentes (sem meses de quota).
  * @returns {Promise<Object>} - documento gravado
  */
+/** v03.01 · formas de pagamento aceites (chave → texto no recibo). */
+export const FORMAS_PAGAMENTO = { transferencia: 'Transferência bancária', mbway: 'MB Way', numerario: 'Numerário', cheque: 'Cheque' };
+
+/**
+ * v03.01 · Recibos válidos do mesmo condómino com o mesmo valor e data até `dias` de distância
+ * (para avisar antes de registar duas vezes a mesma transferência).
+ */
+export async function possiveisDuplicados(tenantId, valor_centimos, dataISO, dias = 10) {
+  const t = new Date(dataISO + 'T12:00:00').getTime();
+  const todos = await store.listDocs('receipts');
+  return todos.filter(r => r.tenantId === tenantId && !r.cancelado && !r.estornoDe && !r.auditoria
+    && r.valor_centimos === valor_centimos && r.data
+    && Math.abs(new Date(r.data + 'T12:00:00').getTime() - t) <= dias * 86400000)
+    .sort((a, b) => (b.data || '').localeCompare(a.data || ''));
+}
+
 export async function emitir(data) {
   // Validações
   if (!data.tenantId) throw new Error('Falta o condómino.');
@@ -110,6 +126,9 @@ export async function emitir(data) {
     prestacoesIds: data.prestacoesIds || null,
     cancelado: false,
     estornoDe: null,
+    // v03.01 · como o dinheiro entrou (aparece no recibo e ajuda a conferir com o extrato)
+    formaPagamento: FORMAS_PAGAMENTO[data.formaPagamento] ? data.formaPagamento : null,
+    referenciaPagamento: data.referenciaPagamento ? String(data.referenciaPagamento).slice(0, 60) : null,
     createdAt: Date.now()
   };
 
@@ -205,6 +224,29 @@ function nextMonth(monthRef) {
   m++;
   if (m > 12) { m = 1; y++; }
   return `${y}-${String(m).padStart(2, '0')}`;
+}
+
+/**
+ * v03.01 · O que muda se o recibo for cancelado (para mostrar ANTES de confirmar).
+ * @returns {Promise<string[]>} frases curtas
+ */
+export async function efeitoCancelamento(recibo) {
+  const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const eur = c => (c / 100).toFixed(2).replace('.', ',') + ' €';
+  const out = [];
+  if (recibo.tipo === 'quota' && !recibo.auditoria && !recibo.excluirDeContagem) {
+    const meses = Object.keys(recibo.quotaAlloc || {}).length ? Object.keys(recibo.quotaAlloc) : (recibo.mesReferencia || []);
+    if (meses.length) out.push(`Quotas de ${meses.sort().map(m => `${MES[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`).join(', ')} voltam a ficar em falta.`);
+  }
+  if (recibo.tipo === 'prestacao' && recibo.prestacoesIds?.length) {
+    const plano = recibo.planoId ? await store.getDoc('planos', recibo.planoId) : null;
+    out.push(`${recibo.prestacoesIds.length === 1 ? '1 prestação' : recibo.prestacoesIds.length + ' prestações'} de "${plano?.nome || 'plano'}" voltam a ficar por pagar.`);
+  }
+  for (const c of recibo.componentes || []) out.push(`${c.descricao || 'Dívida'}: ${eur(c.valor_centimos || 0)} volta a ficar em dívida.`);
+  if (recibo.saldoUsado_centimos > 0) out.push(`O saldo a favor usado (${eur(recibo.saldoUsado_centimos)}) volta para o condómino.`);
+  if (recibo.excesso_centimos > 0) out.push(`O saldo a favor criado por este recibo (${eur(recibo.excesso_centimos)}) é retirado.`);
+  out.push(`O recibo fica marcado como CANCELADO (não se apaga) e é emitido um estorno de ${eur(recibo.valor_centimos || 0)}.`);
+  return out;
 }
 
 /**

@@ -191,6 +191,9 @@ function bindEvents(recibo) {
   const estornarBtn = modalEl.querySelector('#dr-estornar-btn');
   if (estornarBtn) {
     estornarBtn.addEventListener('click', async () => {
+      // v03.01 · mostrar o efeito antes de cancelar
+      const efeito = await receipts.efeitoCancelamento(recibo).catch(() => []);
+      if (!await dialogo.confirmar(`Cancelar o recibo ${recibo.recibo_numero} (${formatMoney(recibo.valor_centimos)}, ${recibo.fraction || ''})?\n\n${efeito.map(l => '• ' + l).join('\n')}`, { ok: 'Cancelar o recibo', cancelar: 'Voltar', perigo: true })) return;
       const motivo = await dialogo.pedir(`Motivo do cancelamento do recibo ${recibo.recibo_numero}:`, '');
       if (motivo === null) return;
       try {

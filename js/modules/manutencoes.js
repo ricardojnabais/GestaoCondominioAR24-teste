@@ -96,7 +96,7 @@ export function estado(proximaISO, diasAviso = 30) {
 }
 
 export const ESTADO_INFO = {
-  vencida: { label: 'Vencida',   cor: '#c0392b' },
+  vencida: { label: 'Vencida',   cor: '#B91C1C' },
   proxima: { label: 'A vencer',  cor: '#d68910' },
   emdia:   { label: 'Em dia',    cor: '#1e8449' }
 };

@@ -284,9 +284,9 @@ function buildRow(r) {
           RCB ${r.recibo_numero} · ${fracaoComLetra(r)}
         </div>
         <div class="mov-meta">
-          ${formatDate(r.data)} · ${r.tenantName || ''} · ${mesesStr}
+          ${formatDate(r.data)} · ${escHtml(r.tenantName || '')} · ${mesesStr}${receipts.FORMAS_PAGAMENTO[r.formaPagamento] ? ` · ${receipts.FORMAS_PAGAMENTO[r.formaPagamento]}` : ''}
         </div>
-        <div class="mov-desc">${r.descricao || ''}</div>
+        <div class="mov-desc">${escHtml(r.descricao || '')}</div>
         ${dadosExtra(r)}
       </div>
       <div class="mov-val ${valorCls}">${formatMoney(r.valor_centimos)}</div>

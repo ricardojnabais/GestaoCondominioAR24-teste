@@ -40,7 +40,7 @@ export async function render(container) {
 function msg(container, texto, erro) {
   const el = container.querySelector('#pw-msg');
   el.textContent = texto;
-  el.style.color = erro ? 'var(--red)' : 'var(--green, #15803D)';
+  el.style.color = erro ? 'var(--red)' : 'var(--green, #047857)';
   el.style.display = texto ? 'block' : 'none';
 }
 

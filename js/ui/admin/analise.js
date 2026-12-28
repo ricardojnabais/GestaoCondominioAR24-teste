@@ -135,7 +135,7 @@ async function renderDashboard() {
       ${planos.map(({ plano, progresso }) => `<div class="da-rub">
         <div class="dh-row"><strong>${escapeHtml(plano.nome)}</strong><span class="dh-mut">${progresso.pagas} / ${progresso.total} prestações</span></div>
         ${dg.medidor(progresso.valorPago_centimos, progresso.valorTotalEsperado_centimos || 1, 0, { inverso: true })}
-        <div class="dh-mut">${dg.eur0(progresso.valorPago_centimos)} de ${dg.eur0(progresso.valorTotalEsperado_centimos)}${progresso.emAtraso > 0 ? ` · <strong style="color:var(--red,#BE123C)">⚠ ${progresso.emAtraso} em atraso</strong>` : ''}</div>
+        <div class="dh-mut">${dg.eur0(progresso.valorPago_centimos)} de ${dg.eur0(progresso.valorTotalEsperado_centimos)}${progresso.emAtraso > 0 ? ` · <strong style="color:var(--red,#B91C1C)">⚠ ${progresso.emAtraso} em atraso</strong>` : ''}</div>
       </div>`).join('')}
     </section>`;
 
@@ -237,5 +237,5 @@ function buildAtrasoRow(a) {
   if (a.quotas_centimos > 0) partes.push(`quotas ${dg.eur0(a.quotas_centimos)}`);
   if (a.prestacoes_centimos > 0) partes.push(`prestações ${dg.eur0(a.prestacoes_centimos)}`);
   if (a.arrastadas_centimos > 0) partes.push(`anos anteriores ${dg.eur0(a.arrastadas_centimos)}`);
-  return `<div class="da-atr"><span><strong>${escapeHtml(a.fraction)}</strong> · ${escapeHtml(a.tenantName)}<br><span class="dh-mut">${partes.join(' · ')}</span></span><strong style="color:var(--red,#BE123C)">${dg.eur0(a.emFalta_centimos)}</strong></div>`;
+  return `<div class="da-atr"><span><strong>${escapeHtml(a.fraction)}</strong> · ${escapeHtml(a.tenantName)}<br><span class="dh-mut">${partes.join(' · ')}</span></span><strong style="color:var(--red,#B91C1C)">${dg.eur0(a.emFalta_centimos)}</strong></div>`;
 }
