@@ -92,14 +92,13 @@ export async function render(container) {
           <div class="field" style="margin-top:18px">
             <label>Template de Email para Recibos</label>
             <textarea id="s-email-tpl" rows="9" style="width:100%;font-family:'JetBrains Mono',monospace;font-size:12px;padding:10px;border:1.5px solid var(--border);border-radius:8px;resize:vertical;box-sizing:border-box">${escapeAttr(info.templateEmailRecibo || '')}</textarea>
-            <div class="hint">Variáveis disponíveis: {nome} {fraction} {numero} {valor} {descricao} {data} {condominio} {morada} {iban} {email_condominio}</div>
+            <div class="hint">Variáveis disponíveis: {nome} {fraction} {numero} {valor} {descricao} {data} {forma} {condominio} {morada} {iban} {email_condominio}. Vazio = texto padrão.</div>
           </div>
 
-          <div class="field" style="margin-top:18px">
-            <label>Email automático do recibo · Template ID do EmailJS</label>
-            <input type="text" id="s-tpl-recibo" value="${escapeAttr(info.emailjsTemplateRecibo || '')}" maxlength="40" placeholder="template_xxxxxxx">
-            <div class="hint">Com este campo preenchido, ao emitir um recibo a app envia logo um email ao condómino (sem anexo: o PDF está em Conta, no portal). Variáveis do modelo: {{email_destino}} {{nome}} {{fracao}} {{numero}} {{valor}} {{descricao}} {{forma}} {{data}}</div>
-          </div>
+          <label class="checkbox-label" style="display:flex;gap:8px;align-items:flex-start;margin-top:14px">
+            <input type="checkbox" id="s-email-auto" ${info.emailReciboAutomatico ? 'checked' : ''} style="margin-top:3px">
+            <span><strong>Enviar este email automaticamente ao emitir um recibo</strong><br><span class="hint">Usa o mesmo serviço de email dos avisos de atraso. Sem anexo: o PDF está em Conta, no portal do condómino.</span></span>
+          </label>
 
           <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
             <button class="btn ghost" id="btn-reset">Repor</button>
@@ -139,16 +138,11 @@ async function save() {
     iban: ibanNorm,
     telefone: containerRef.querySelector('#s-tel').value.trim(),
     templateEmailRecibo: containerRef.querySelector('#s-email-tpl').value,
-    emailjsTemplateRecibo: (containerRef.querySelector('#s-tpl-recibo')?.value || '').trim(),
+    emailReciboAutomatico: !!containerRef.querySelector('#s-email-auto')?.checked,
   };
 
   if (!updates.nome || !updates.morada || !updates.nif) {
     showMsg('Nome, morada e NIF são obrigatórios.', 'error');
-    return;
-  }
-
-  if (updates.emailjsTemplateRecibo && !/^template_[A-Za-z0-9_-]{3,30}$/.test(updates.emailjsTemplateRecibo)) {
-    showMsg('O Template ID do EmailJS começa por "template_".', 'error');
     return;
   }
 

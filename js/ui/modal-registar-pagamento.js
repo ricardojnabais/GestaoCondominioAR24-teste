@@ -208,9 +208,9 @@ function buildHTML(opts) {
 }
 
 // v03.01 · email automático do recibo (só com modelo configurado e condómino com email)
-let templateRecibo = '';
+let templateRecibo = false;   // v03.02 · envio automático ligado em Dados do condomínio
 async function prepararEmailAuto() {
-  try { templateRecibo = (await store.getDoc('meta', 'condominio'))?.emailjsTemplateRecibo || ''; } catch (e) { templateRecibo = ''; }
+  try { templateRecibo = !!(await store.getDoc('meta', 'condominio'))?.emailReciboAutomatico; } catch (e) { templateRecibo = false; }
   atualizarCaixaEmail();
 }
 function atualizarCaixaEmail() {
@@ -699,7 +699,8 @@ async function submit() {
     if (enviarEmail) {
       try {
         const av = await import('../modules/avisos-atraso.js');
-        envio = { ok: true, para: await av.enviarEmailRecibo(recibo, tenant, templateRecibo, receipts.FORMAS_PAGAMENTO[recibo.formaPagamento] || '') };
+        const { assunto, corpo } = await textoEmailRecibo(recibo, tenant);
+        envio = { ok: true, para: await av.enviarEmailRecibo(recibo, tenant, assunto, corpo) };
       } catch (e) { envio = { ok: false, erro: e?.message || String(e) }; }
     }
     await mostrarPosEmissao(recibo, tenant, { saldoUsado, excesso, envio });
@@ -710,23 +711,30 @@ async function submit() {
   }
 }
 
-async function mostrarPosEmissao(recibo, tenant, info) {
+/** v03.02 · assunto e texto do email do recibo (o mesmo para o envio automático e para o botão manual). */
+async function textoEmailRecibo(recibo, tenant) {
   const condominio = await store.getDoc('meta', 'condominio') || {};
   const template = condominio?.templateEmailRecibo || templateEmailDefault();
-
-  // Substituir placeholders
+  const forma = receipts.FORMAS_PAGAMENTO[recibo.formaPagamento] || '';
+  const [y, m, d] = String(recibo.data || '').split('-');
   const corpo = template
+    .replace(/{forma}/g, forma)
     .replace(/{nome}/g, recibo.tenantName || tenant?.name || '')
     .replace(/{fraction}/g, recibo.fraction || tenant?.fraction || '')
     .replace(/{numero}/g, recibo.recibo_numero || '')
     .replace(/{valor}/g, formatMoney(recibo.valor_centimos))
     .replace(/{descricao}/g, recibo.descricao || '')
-    .replace(/{data}/g, recibo.data || '')
+    .replace(/{data}/g, d ? `${d}/${m}/${y}` : '')
     .replace(/{condominio}/g, condominio.nome || 'Condomínio AR24')
     .replace(/{morada}/g, condominio.morada || 'Av. Amália Rodrigues, 24')
     .replace(/{iban}/g, condominio.iban || '— IBAN não definido —')
     .replace(/{email_condominio}/g, condominio.email || '');
   const assunto = `Recibo ${recibo.recibo_numero} · ${condominio.nome || 'Condomínio AR24'}`;
+  return { assunto, corpo };
+}
+
+async function mostrarPosEmissao(recibo, tenant, info) {
+  const { assunto, corpo } = await textoEmailRecibo(recibo, tenant);
   const email = tenant?.email || '';
 
   let extra = '';
@@ -787,7 +795,8 @@ async function mostrarPosEmissao(recibo, tenant, info) {
 function templateEmailDefault() {
   return `Caro(a) {nome},
 
-Junto envio o recibo n.º {numero}, referente a {descricao}, no valor de {valor}, emitido a {data}.
+Foi emitido o recibo n.º {numero}, referente a {descricao}, no valor de {valor}, emitido a {data}.
+Pode ver e descarregar o recibo em PDF na app do condomínio, em Conta.
 
 Para sua referência:
 • Fração: {fraction}

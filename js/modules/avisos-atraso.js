@@ -92,6 +92,7 @@ export async function enviarAviso(item, operatorName) {
     valor_atraso: item.valorFormatado,
     // v03.01 · texto completo conforme a antiguidade (o modelo do EmailJS pode usar {{mensagem}})
     mensagem: textoAviso(item).mensagem,
+    assunto: textoAviso(item).assunto,
   };
   await window.emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, params);
 
@@ -127,25 +128,21 @@ export async function enviarAviso(item, operatorName) {
 }
 
 /**
- * v03.01 · Email automático ao emitir um recibo (sem anexo · o PDF está em Conta, no portal).
- * Usa o serviço EmailJS dos avisos com o modelo `meta/condominio.emailjsTemplateRecibo`.
- * Regista no recibo quando e para onde foi enviado.
+ * v03.02 · Email automático ao emitir um recibo, pelo MESMO modelo EmailJS dos avisos.
+ * O modelo deve usar {{assunto}} no assunto e {{mensagem}} no corpo (os avisos também enviam
+ * estes dois campos). O texto vem de "Template de Email para Recibos" (Dados do condomínio).
  */
-export async function enviarEmailRecibo(recibo, tenant, templateId, formaTexto = '') {
+export async function enviarEmailRecibo(recibo, tenant, assunto, mensagem) {
   const email = (tenant?.email || '').trim();
   if (!email) throw new Error('O condómino não tem email registado.');
-  if (!templateId) throw new Error('Falta o Template ID do EmailJS dos recibos (Definições do condomínio).');
   await garantirEmailJS();
-  const [y, m, d] = String(recibo.data || '').split('-');
-  await window.emailjs.send(EMAILJS_SERVICE_ID, templateId, {
+  await window.emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, {
     email_destino: email,
     nome: recibo.tenantName || tenant?.name || '',
     fracao: recibo.fraction || tenant?.fraction || '',
-    numero: recibo.recibo_numero || '',
-    valor: formatMoney(recibo.valor_centimos || 0),
-    descricao: recibo.descricao || '',
-    forma: formaTexto,
-    data: d ? `${d}/${m}/${y}` : '',
+    assunto,
+    mensagem,
+    valor_atraso: '',
   });
   const atual = await store.getDoc('receipts', recibo.id);
   if (atual) await store.setDoc('receipts', { ...atual, emailEnviadoEm: Date.now(), emailEnviadoPara: email });

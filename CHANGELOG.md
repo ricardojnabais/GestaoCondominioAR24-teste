@@ -3,7 +3,7 @@
 Cada versão indica se mexeu em **regras** (Firestore), **autenticação** ou **dados pessoais**.
 
 ## v03.02 · 28/12/2026
-- **Email automático do recibo:** ao emitir, a app envia logo ao condómino um email (número, valor, referente a, forma de pagamento), sem anexo — o PDF está em Conta, no portal. Caixa "Enviar email ao condómino" marcada por defeito; desmarcável. Só aparece com o Template ID do EmailJS preenchido em Dados do condomínio (`meta/condominio.emailjsTemplateRecibo`) e com o condómino com email. Registo no recibo: `emailEnviadoEm`, `emailEnviadoPara`. Uma falha no envio não desfaz o recibo e mostra o botão manual.
+- **Email automático do recibo:** ao emitir, a app envia logo ao condómino o email do recibo (texto de "Template de Email para Recibos", novo campo {forma}), sem anexo — o PDF está em Conta, no portal. Usa o modelo EmailJS dos avisos, que passa a receber `assunto` e `mensagem` (o modelo tem de usar {{assunto}} e {{mensagem}}). Liga-se com a caixa "Enviar este email automaticamente" em Dados do condomínio (`meta/condominio.emailReciboAutomatico`). Na janela de pagamento, caixa "Enviar email ao condómino" marcada por defeito. Registo no recibo: `emailEnviadoEm`, `emailEnviadoPara`. Uma falha no envio não desfaz o recibo. Texto padrão deixa de dizer "Junto envio" e indica o PDF no portal.
 - Sem alteração de regras do Firestore.
 
 ## v03.01 · V3 (em teste desde 24/12/2026; produção logo após o fecho de 2026)
