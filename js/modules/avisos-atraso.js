@@ -126,6 +126,32 @@ export async function enviarAviso(item, operatorName) {
   return registo;
 }
 
+/**
+ * v03.01 · Email automático ao emitir um recibo (sem anexo · o PDF está em Conta, no portal).
+ * Usa o serviço EmailJS dos avisos com o modelo `meta/condominio.emailjsTemplateRecibo`.
+ * Regista no recibo quando e para onde foi enviado.
+ */
+export async function enviarEmailRecibo(recibo, tenant, templateId, formaTexto = '') {
+  const email = (tenant?.email || '').trim();
+  if (!email) throw new Error('O condómino não tem email registado.');
+  if (!templateId) throw new Error('Falta o Template ID do EmailJS dos recibos (Definições do condomínio).');
+  await garantirEmailJS();
+  const [y, m, d] = String(recibo.data || '').split('-');
+  await window.emailjs.send(EMAILJS_SERVICE_ID, templateId, {
+    email_destino: email,
+    nome: recibo.tenantName || tenant?.name || '',
+    fracao: recibo.fraction || tenant?.fraction || '',
+    numero: recibo.recibo_numero || '',
+    valor: formatMoney(recibo.valor_centimos || 0),
+    descricao: recibo.descricao || '',
+    forma: formaTexto,
+    data: d ? `${d}/${m}/${y}` : '',
+  });
+  const atual = await store.getDoc('receipts', recibo.id);
+  if (atual) await store.setDoc('receipts', { ...atual, emailEnviadoEm: Date.now(), emailEnviadoPara: email });
+  return email;
+}
+
 /** Texto do aviso como fica guardado (o email usa o modelo do EmailJS com os mesmos dados). */
 /**
  * v03.01 · Há quanto tempo está em atraso (desde o dia 8 do mês mais antigo em falta).

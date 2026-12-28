@@ -2,6 +2,10 @@
 
 Cada versão indica se mexeu em **regras** (Firestore), **autenticação** ou **dados pessoais**.
 
+## v03.02 · 28/12/2026
+- **Email automático do recibo:** ao emitir, a app envia logo ao condómino um email (número, valor, referente a, forma de pagamento), sem anexo — o PDF está em Conta, no portal. Caixa "Enviar email ao condómino" marcada por defeito; desmarcável. Só aparece com o Template ID do EmailJS preenchido em Dados do condomínio (`meta/condominio.emailjsTemplateRecibo`) e com o condómino com email. Registo no recibo: `emailEnviadoEm`, `emailEnviadoPara`. Uma falha no envio não desfaz o recibo e mostra o botão manual.
+- Sem alteração de regras do Firestore.
+
 ## v03.01 · V3 (em teste desde 24/12/2026; produção logo após o fecho de 2026)
 - **Cores (28/12):** um só tom por estado, com texto legível (contraste ≥4,5:1): em dia #047857, pendente #92400E/#D97706, em atraso #B91C1C/#DC2626. Gráficos: entradas #0F8A7A, saídas #C2410C, saldo no azul da app; o vermelho fica só para problemas. Saídas de dinheiro nos movimentos e no banco em laranja-tijolo.
 - **Registo de pagamento:** forma de pagamento (transferência, MB Way, numerário, cheque) e referência opcional, no recibo PDF e na lista de Recibos; meses de dois anos no mesmo recibo (ex.: dez 2026 + jan 2027); aviso de possível duplicado (mesmo condómino e valor, até 10 dias).

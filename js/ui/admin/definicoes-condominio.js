@@ -95,6 +95,12 @@ export async function render(container) {
             <div class="hint">Variáveis disponíveis: {nome} {fraction} {numero} {valor} {descricao} {data} {condominio} {morada} {iban} {email_condominio}</div>
           </div>
 
+          <div class="field" style="margin-top:18px">
+            <label>Email automático do recibo · Template ID do EmailJS</label>
+            <input type="text" id="s-tpl-recibo" value="${escapeAttr(info.emailjsTemplateRecibo || '')}" maxlength="40" placeholder="template_xxxxxxx">
+            <div class="hint">Com este campo preenchido, ao emitir um recibo a app envia logo um email ao condómino (sem anexo: o PDF está em Conta, no portal). Variáveis do modelo: {{email_destino}} {{nome}} {{fracao}} {{numero}} {{valor}} {{descricao}} {{forma}} {{data}}</div>
+          </div>
+
           <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
             <button class="btn ghost" id="btn-reset">Repor</button>
             <button class="btn primary" id="btn-save">Guardar</button>
@@ -132,11 +138,17 @@ async function save() {
     email: containerRef.querySelector('#s-email').value.trim(),
     iban: ibanNorm,
     telefone: containerRef.querySelector('#s-tel').value.trim(),
-    templateEmailRecibo: containerRef.querySelector('#s-email-tpl').value
+    templateEmailRecibo: containerRef.querySelector('#s-email-tpl').value,
+    emailjsTemplateRecibo: (containerRef.querySelector('#s-tpl-recibo')?.value || '').trim(),
   };
 
   if (!updates.nome || !updates.morada || !updates.nif) {
     showMsg('Nome, morada e NIF são obrigatórios.', 'error');
+    return;
+  }
+
+  if (updates.emailjsTemplateRecibo && !/^template_[A-Za-z0-9_-]{3,30}$/.test(updates.emailjsTemplateRecibo)) {
+    showMsg('O Template ID do EmailJS começa por "template_".', 'error');
     return;
   }
 

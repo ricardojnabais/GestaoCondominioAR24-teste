@@ -51,7 +51,7 @@ const adminFecho = () => import('./ui/admin/fecho.js');   // v03.01 · carregada
 // ─── Bootstrap ────────────────────────────────────────────
 
 async function main() {
-  console.log('[app] Gestão do Condomínio AR24 · v03.01 · produção');
+  console.log('[app] Gestão do Condomínio AR24 · v03.02 · produção');
   console.log('[app] Backend: Firestore (Via B · login seguro + RGPD)');
 
   // 1. Montar SVG sprite (ícones disponíveis para toda a app)
