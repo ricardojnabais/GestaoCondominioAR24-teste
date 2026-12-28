@@ -24,6 +24,7 @@ let currentCom = null;
 const TIPO_LABEL = {
   problema: 'Problema',
   sugestao: 'Sugestão',
+  pergunta: 'Pergunta',
   institucional: 'Comunicado Institucional',
   individual: 'Comunicação Individual'
 };
@@ -31,6 +32,7 @@ const TIPO_LABEL = {
 const TIPO_ICONE = {
   problema: '⚠️',
   sugestao: '💡',
+  pergunta: '❓',
   institucional: '📢',
   individual: '✉️'
 };

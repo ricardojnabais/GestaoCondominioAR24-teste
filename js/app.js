@@ -25,7 +25,8 @@ const adminAvisos = () => import('./ui/admin/avisos.js');   // v03.01 · carrega
 const adminPlanos = () => import('./ui/admin/planos.js');   // v03.01 · carregada só quando a página abre
 const adminAnalise = () => import('./ui/admin/analise.js');   // v03.01 · carregada só quando a página abre
 const adminOrcamento = () => import('./ui/admin/orcamento.js');   // v03.01 · carregada só quando a página abre
-const adminDefinicoesDados = () => import('./ui/admin/definicoes-condominio.js');   // v03.01 · carregada só quando a página abre
+const adminDefinicoesDados = () => import('./ui/admin/definicoes-condominio.js');
+const paginaAjuda = () => import('./ui/ajuda.js');   // v03.03 · assistente de ajuda (admin e condómino)   // v03.01 · carregada só quando a página abre
 const adminComunicacoes = () => import('./ui/admin/comunicacoes.js');   // v03.01 · carregada só quando a página abre
 const adminCondominos = () => import('./ui/admin/condominos.js');   // v03.01 · carregada só quando a página abre
 const adminImportarDados = () => import('./ui/admin/importar-dados.js');   // v03.01 · carregada só quando a página abre
@@ -51,7 +52,7 @@ const adminFecho = () => import('./ui/admin/fecho.js');   // v03.01 · carregada
 // ─── Bootstrap ────────────────────────────────────────────
 
 async function main() {
-  console.log('[app] Gestão do Condomínio AR24 · v03.02 · produção');
+  console.log('[app] Gestão do Condomínio AR24 · v03.03 · produção');
   console.log('[app] Backend: Firestore (Via B · login seguro + RGPD)');
 
   // 1. Montar SVG sprite (ícones disponíveis para toda a app)
@@ -120,6 +121,8 @@ async function main() {
   router.register('admin/fecho',           adminFecho,           { requiresAuth: 'admin' });  // v2.15
 
   router.register('condomino/comunicacoes', condominoComunicacoes, { requiresAuth: 'condomino' });
+  router.register('admin/ajuda', paginaAjuda, { requiresAuth: 'admin' });
+  router.register('condomino/ajuda', paginaAjuda, { requiresAuth: 'condomino' });
 
   // 5. Rota inicial
   // Se há hash na URL e está autenticado, vai para esse hash; senão para login.

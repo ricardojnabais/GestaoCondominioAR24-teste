@@ -32,8 +32,8 @@ const ESTADOS_VALIDOS = ['aberto', 'em_curso', 'completo'];
  */
 export async function criarPorCondomino(data) {
   if (!data.tenantId) throw new Error('Falta o condómino remetente.');
-  if (!['problema', 'sugestao'].includes(data.tipo)) {
-    throw new Error('Tipo inválido. Usa "problema" ou "sugestao".');
+  if (!['problema', 'sugestao', 'pergunta'].includes(data.tipo)) {   // v03.03 · 'pergunta' vem da Ajuda
+    throw new Error('Tipo inválido. Usa "problema", "sugestao" ou "pergunta".');
   }
   if (!data.assunto?.trim()) throw new Error('Indica um assunto.');
   if (!data.mensagem?.trim()) throw new Error('Escreve a mensagem.');

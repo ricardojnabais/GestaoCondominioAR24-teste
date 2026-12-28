@@ -15,7 +15,7 @@ let containerRef = null;
 let currentTenantId = null;
 let currentTenantName = null;
 
-const TIPO_ICONE = { problema: '⚠️', sugestao: '💡', institucional: '📢', individual: '✉️' };
+const TIPO_ICONE = { problema: '⚠️', sugestao: '💡', pergunta: '❓', institucional: '📢', individual: '✉️' };
 const ESTADO_LABEL = { aberto: 'Aberto', em_curso: 'Em curso', completo: 'Concluído' };
 
 export async function render(container) {

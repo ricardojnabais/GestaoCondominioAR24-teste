@@ -18,7 +18,7 @@ let state = {
   tipo: ''       // '' | 'problema' | 'sugestao' | 'institucional' | 'individual'
 };
 
-const TIPO_ICONE = { problema: '⚠️', sugestao: '💡', institucional: '📢', individual: '✉️' };
+const TIPO_ICONE = { problema: '⚠️', sugestao: '💡', pergunta: '❓', institucional: '📢', individual: '✉️' };
 const ESTADO_LABEL = { aberto: 'Aberto', em_curso: 'Em curso', completo: 'Concluído' };
 
 export async function render(container) {
@@ -84,6 +84,7 @@ function renderFilters() {
         <option value="">— Todos —</option>
         <option value="problema" ${state.tipo === 'problema' ? 'selected' : ''}>Problema</option>
         <option value="sugestao" ${state.tipo === 'sugestao' ? 'selected' : ''}>Sugestão</option>
+        <option value="pergunta" ${state.tipo === 'pergunta' ? 'selected' : ''}>Pergunta (Ajuda)</option>
         <option value="institucional" ${state.tipo === 'institucional' ? 'selected' : ''}>Institucional</option>
         <option value="individual" ${state.tipo === 'individual' ? 'selected' : ''}>Individual</option>
       </select>

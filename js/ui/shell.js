@@ -27,6 +27,7 @@ const I = {
   assembleia: sv('<path d="M4 5h16v15H4z"/><path d="M4 9h16M9 3v4M15 3v4"/>'),
   eu: sv('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>'),
   msg: sv('<path d="M4 5h16v11H8l-4 4z"/>'),
+  ajuda: sv('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 0 1 5 .9c0 1.7-2.5 2.2-2.5 3.9"/><path d="M12 17.2v.1"/>'),
   plus: sv('<path d="M12 5v14M5 12h14"/>', 26),
   search: sv('<circle cx="11" cy="11" r="6"/><path d="m20 20-4-4"/>', 18),
   sair: sv('<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>', 18),
@@ -47,7 +48,7 @@ const ICONE_ROTA = {
   'admin/avisos': 'aviso', 'admin/declaracoes': 'decl', 'admin/despesas': 'despesas', 'admin/banco': 'banco',
   'admin/reunioes': 'assembleia', 'admin/orcamento': 'orc', 'admin/fecho': 'fecho', 'admin/analise': 'predio',
   'admin/simulador': 'sim', 'admin/condominos': 'eu', 'admin/comunicacoes': 'msg', 'admin/manutencao': 'assembleia',
-  'admin/seguros': 'seguro', 'admin/definicoes-dados': 'cog', 'admin/rubricas': 'rub', 'admin/importar-dados': 'backup',
+  'admin/seguros': 'seguro', 'admin/definicoes-dados': 'cog', 'admin/rubricas': 'rub', 'admin/importar-dados': 'backup', 'admin/ajuda': 'ajuda',
 };
 // páginas que pertencem a outra entrada do menu (para a marcar como ativa)
 const PAI = {
@@ -95,6 +96,7 @@ export function aplicar(path, container) {
     barraInferior('v3-tab-c', TAB_COND, ativo, false);
     ['v3-side', 'v3-tab-a', 'v3-fab'].forEach(id => document.getElementById(id)?.remove());
     if (path !== 'condomino/comunicacoes') atalhoMensagens(container);
+    if (path !== 'condomino/ajuda') atalhoAjuda(container);
     sinalSeguro();
     contadorTopo();
   }
@@ -167,7 +169,7 @@ function barraInferior(id, tabs, ativo, comMais) {
     bar.setAttribute('aria-label', 'Navegação');
     bar.innerHTML = (comMais ? '' : `<a href="#" class="v3-tab-logo" data-r="condomino/home" aria-label="Início"><img src="assets/logo-mark-azul.png" alt=""><b>AR24</b></a>`)
       + tabs.map(([r, ic, l]) => `<a href="#" data-r="${r}">${I[ic]}<span>${l}</span></a>`).join('')
-      + (comMais ? `<a href="#" data-mais>${I.mais}<span>Mais</span></a>` : `<a href="#" class="v3-tab-msg" data-r="condomino/comunicacoes" aria-label="Mensagens">${I.msg}</a>`);
+      + (comMais ? `<a href="#" data-mais>${I.mais}<span>Mais</span></a>` : `<a href="#" class="v3-tab-msg v3-tab-ajuda" data-r="condomino/ajuda" aria-label="Ajuda">${I.ajuda}</a><a href="#" class="v3-tab-msg" data-r="condomino/comunicacoes" aria-label="Mensagens">${I.msg}</a>`);
     document.body.appendChild(bar);
     bar.addEventListener('click', (e) => {
       const a = e.target.closest('a'); if (!a) return;
@@ -195,9 +197,21 @@ function barraInferior(id, tabs, ativo, comMais) {
 }
 
 // ─────────────── portal · atalho de mensagens no cabeçalho ───────────────
+// v03.03 · portal: botão "?" (Ajuda) ao lado das mensagens, em todas as páginas
+function atalhoAjuda(container) {
+  const msg = container.querySelector('.v3-msg');
+  const acoes = msg?.parentElement || container.querySelector('.page-header') || container.querySelector('.pt-head') || container.querySelector('.header .header-actions');
+  if (!acoes || acoes.querySelector('.v3-ajuda')) return;
+  const btn = document.createElement('a');
+  btn.href = '#'; btn.className = 'v3-msg v3-ajuda'; btn.setAttribute('aria-label', 'Ajuda');
+  btn.innerHTML = I.ajuda;
+  btn.addEventListener('click', (e) => { e.preventDefault(); router.navigate('condomino/ajuda'); });
+  if (msg) acoes.insertBefore(btn, msg); else acoes.appendChild(btn);
+}
+
 async function atalhoMensagens(container) {
   // v03.01 · o cabeçalho com o logótipo fica escondido no portal (repetia-se em todas as páginas): o atalho vai para o título da página
-  const acoes = container.querySelector('.page-header') || container.querySelector('.header .header-actions');
+  const acoes = container.querySelector('.page-header') || container.querySelector('.pt-head') || container.querySelector('.header .header-actions');
   if (!acoes || acoes.querySelector('.v3-msg')) return;
   const s = auth.getSession();
   const btn = document.createElement('a');
@@ -231,7 +245,7 @@ async function sinalSeguro() {
 
 // contador de mensagens por ler na barra de topo (computador)
 async function contadorTopo() {
-  const topo = document.querySelector('#v3-tab-c .v3-tab-msg');
+  const topo = document.querySelector('#v3-tab-c .v3-tab-msg:not(.v3-tab-ajuda)');
   if (!topo) return;
   try {
     const com = await import('../modules/comunicacoes.js');

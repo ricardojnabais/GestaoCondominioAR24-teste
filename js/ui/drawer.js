@@ -119,6 +119,7 @@ export const GRUPOS_ADMIN = [
     { route: 'admin/definicoes-dados',icon: 'ic-settings',    label: 'Dados do condomínio' },
     { route: 'admin/rubricas',        icon: 'ic-settings',    label: 'Rúbricas' },
     { route: 'admin/importar-dados',  icon: 'ic-settings',    label: 'Cópia de segurança / importar' },
+    { route: 'admin/ajuda',           icon: 'ic-settings',    label: 'Ajuda' },
   ] },
 ];
 
