@@ -57,7 +57,17 @@ export async function render(container) {
   let tab = 'quotas';
   try { const t = sessionStorage.getItem('ar24:contaTab'); if (t) { tab = t; sessionStorage.removeItem('ar24:contaTab'); } } catch (e) { /* ignora */ }
   const pagas = matriz.filter(m => m.status === 'pago').length;
-  const anoOpts = [String(Number(state.ano) - 1), state.ano].map(a => `<option value="${a}" ${a === state.ano ? 'selected' : ''}>${a}</option>`).join('');
+  // v03.03 · todos os anos com quotas registadas até ao ano atual (antes: só o ano escolhido e o anterior,
+  // e depois de escolher 2026 já não se voltava a 2027)
+  // Começa no ano anterior ao início da gestão na app (2025): antes disso a app não tem os pagamentos
+  // e os meses apareceriam, sem razão, "em atraso".
+  const anoAtual = new Date().getFullYear();
+  let anoMin = 2025;
+  try { const ini = (await store.getDoc('meta', 'config'))?.dataInicioGestao; if (ini) anoMin = Number(String(ini).slice(0, 4)) - 1; } catch (e) { /* fica 2025 */ }
+  const anos = [];
+  for (let a = anoAtual; a >= anoMin; a--) anos.push(String(a));
+  if (!anos.includes(state.ano)) anos.push(state.ano);
+  const anoOpts = anos.map(a => `<option value="${a}" ${a === state.ano ? 'selected' : ''}>${a}</option>`).join('');
 
   container.innerHTML = `
     <div class="app pt">

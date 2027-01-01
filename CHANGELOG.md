@@ -3,6 +3,7 @@
 Cada versão indica se mexeu em **regras** (Firestore), **autenticação** ou **dados pessoais**.
 
 ## v03.03 · 28/12/2026 (teste)
+- **Correção · A minha conta (portal):** o seletor de ano mostra todos os anos desde 2025 (ano anterior ao início da gestão) até ao ano atual. Antes mostrava só o ano escolhido e o anterior: depois de escolher 2026 já não se conseguia voltar a 2027.
 - **Ajuda (assistente sem IA):** página `admin/ajuda` e `condomino/ajuda` com perguntas frequentes por perfil (17 condómino, 12 admin), pesquisa por palavras (sem acentos, plurais) e botão para a página certa. Respostas fixas escritas e revistas — não inventam, sem dados pessoais nem pedidos para fora da app (`js/modules/ajuda.js`, `js/ui/ajuda.js`).
 - Portal: botão "?" ao lado das mensagens em todas as páginas (no PC, na barra de topo); a página Conta passa a ter também o atalho das mensagens. Admin: "Ajuda" no menu.
 - Sem resposta, o condómino pode "Enviar a pergunta à administração": cria uma mensagem do tipo novo `pergunta` (❓), visível em Comunicações (filtro "Pergunta (Ajuda)"). Regras do Firestore sem alterações (o tipo não é validado nas regras).
